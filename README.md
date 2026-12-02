@@ -31,7 +31,7 @@ Node 24 (see `.nvmrc`).
 npm install
 npm run build:preview   # static preview with fake data in dist/web-preview
 npm run preview         # local preview at http://localhost:5178/game.html
-npm run dev             # playtest on Reddit (needs `npm run login` and a test subreddit in devvit.json)
+npm run dev             # playtest on Reddit (needs `npm run login`; see docs/reddit-setup.md)
 npm test                # unit tests
 ```
 

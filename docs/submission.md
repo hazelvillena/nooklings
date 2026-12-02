@@ -9,8 +9,8 @@ Rules: [redditgameofday2026.devpost.com/rules](https://redditgameofday2026.devpo
 | Devvit Web game using Interactive Posts | Built | Runs in preview; needs a Reddit playtest |
 | Text description of features | Draft below | Paste into Devpost |
 | README.md in the repo root | Done | |
-| App listing link `developers.reddit.com/apps/{app}` | Waiting on login | `npx devvit upload` after [setup](reddit-setup.md) |
-| Demo post in a public subreddit under 200 members (or private + devvit-dev-bot) | Waiting on login | Judges score from this link, so it must explain itself |
+| App listing link `developers.reddit.com/apps/{app}` | Waiting on login | The first `npx devvit upload` creates it; see [setup](reddit-setup.md) |
+| Demo post in the test subreddit | Waiting on login | The private test subreddit the CLI creates is fine (organizers confirmed); also install devvit-dev-bot there. Judges score from this link, so it must explain itself |
 
 ## Optional
 
