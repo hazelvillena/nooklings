@@ -1,4 +1,4 @@
-import { BODIES, CREATURE_PALETTES, CROWNS, EYES, PATTERNS, PLACES, type Body, type Crown, type CreaturePalette, type Eyes, type Pattern, type Place } from './palettes';
+import { BODIES, CREATURE_PALETTES, CROWNS, EYES, PATTERNS, PLACES, type Body, type Crown, type CreaturePalette, type Eyes, type Hideout, type Pattern, type Place } from './palettes';
 import { createRandom, hashString, pick, shuffled } from './random';
 
 /**
@@ -17,11 +17,36 @@ export type Creature = {
   plumpness: number;
   name: string;
   temperament: string;
+  rarity: Rarity;
+  /** Field-guide size in centimetres, for the journal card. */
+  size: number;
 };
 
-const NAME_STARTS = ['Pip', 'Bram', 'Moss', 'Tum', 'Fen', 'Wick', 'Dew', 'Nib', 'Clo', 'Bur', 'Ploo', 'Sor'];
-const NAME_ENDS = ['wort', 'ling', 'kin', 'bun', 'pod', 'let', 'sy', 'ble', 'nook', 'puff', 'tot', 'mop'];
+/** How rare today's nookling is. Rarer ones sparkle and get a gold card. */
+export type Rarity = 'common' | 'uncommon' | 'rare' | 'legendary';
+
+export const RARITY_LABELS: Record<Rarity, string> = {
+  common: 'Common',
+  uncommon: 'Uncommon',
+  rare: 'Rare',
+  legendary: 'Legendary',
+};
+
+function rollRarity(roll: number): Rarity {
+  if (roll < 0.03) return 'legendary';
+  if (roll < 0.15) return 'rare';
+  if (roll < 0.45) return 'uncommon';
+  return 'common';
+}
+
+export type Day = { creature: Creature; place: Place; hideout: Hideout };
+
+const NAME_STARTS = ['Pip', 'Bram', 'Moss', 'Tum', 'Fen', 'Wick', 'Dew', 'Nib', 'Clo', 'Bur', 'Grub', 'Sor', 'Thorn', 'Rok', 'Flint', 'Bog'];
+const NAME_ENDS = ['wort', 'ling', 'kin', 'bun', 'pod', 'let', 'nub', 'ble', 'nook', 'puff', 'tusk', 'mop', 'snout', 'bark'];
 const TEMPERAMENTS = [
+  'bold and nosy',
+  'a fearless explorer',
+  'grumpy until fed',
   'shy but greedy',
   'very curious',
   'sleepy',
@@ -33,7 +58,7 @@ const TEMPERAMENTS = [
 ];
 
 /** Same seed, same nookling and place, on every device and on the server. */
-export function generateDay(seed: string): { creature: Creature; place: Place } {
+export function generateDay(seed: string): Day {
   const random = createRandom(hashString(`look:${seed}`));
   const creature: Creature = {
     body: pick(random, BODIES),
@@ -44,6 +69,8 @@ export function generateDay(seed: string): { creature: Creature; place: Place } 
     plumpness: random(),
     name: `${pick(random, NAME_STARTS)}${pick(random, NAME_ENDS)}`,
     temperament: pick(random, TEMPERAMENTS),
+    rarity: rollRarity(random()),
+    size: 8 + Math.round(random() * 14),
   };
   const place = pick(random, PLACES);
   // Pick a body color that stands out from the hedge, so the nookling never
@@ -52,7 +79,8 @@ export function generateDay(seed: string): { creature: Creature; place: Place } 
   creature.palette = candidates.reduce((best, palette) =>
     colorDistance(palette.base, place.hedge) > colorDistance(best.base, place.hedge) * 1.35 ? palette : best
   , candidates[0] ?? fallbackPalette());
-  return { creature, place };
+  const hideout = pick(random, place.hideouts);
+  return { creature, place, hideout };
 }
 
 /** UTC calendar date, YYYY-MM-DD. One puzzle per UTC day. */

@@ -34,9 +34,9 @@ export function createMockApi(initialSeed = getUtcDate()) {
     { id: 'c', text: "Don't bother with the acorn.", likes: 3, likedByMe: false },
   ];
   const journal: JournalEntry[] = [
-    { seed: '2026-11-29', date: '2026-11-29', tries: 3 },
-    { seed: '2026-11-30', date: '2026-11-30', tries: 4 },
-    { seed: '2026-12-01', date: '2026-12-01', tries: 2 },
+    { seed: '2026-12-01', date: '2026-12-01', tries: 2, befriended: true },
+    { seed: '2026-11-30', date: '2026-11-30', tries: 5, befriended: false },
+    { seed: '2026-11-29', date: '2026-11-29', tries: 3, befriended: true },
   ];
 
   /** Preview-only answer; the real one is salted on the server. */
@@ -73,12 +73,12 @@ export function createMockApi(initialSeed = getUtcDate()) {
         });
         if (game.finished) {
           stats.players += 1;
+          const tries = game.rows.length;
           if (game.befriended) {
-            const tries = game.rows.length;
             stats.befriended += 1;
             stats.distribution[tries - 1] = (stats.distribution[tries - 1] ?? 0) + 1;
-            journal.unshift({ seed, date: seed, tries });
           }
+          journal.unshift({ seed, date: seed, tries, befriended: game.befriended });
         }
         return ok({ result, game, stats, hedge, streak: 5 });
       }

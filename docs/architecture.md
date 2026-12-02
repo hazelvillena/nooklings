@@ -9,8 +9,8 @@ src/
   shared/              Pure code used by client and server
     nooklings.ts       Barrel: import shared code from here
     rules.ts           Lures, reactions, offer scoring, note phrases
-    day.ts             Daily content engine: seed -> nookling + place
-    palettes.ts        Creature parts, body colors, places (design data)
+    day.ts             Daily content engine: seed -> nookling + place + hiding spot
+    palettes.ts        Creature parts, body colors, places, hiding spots, props
     random.ts          Seeded randomness (FNV-1a + mulberry32)
     api.ts             Request/response types, share grid
   server/
@@ -25,7 +25,8 @@ src/
   client/
     splash.*           Feed card (inline view)
     game.*             Expanded game
-    scene.ts           Animated pixel scene (hedge, nook, reactions)
+    world.ts           Paints a day's world: ground, water, props, hiding spot
+    scene.ts           Animated pixel scene at device resolution (world, creature, reactions)
     pixels.ts          Pixel grids: nooklings, lures, outlines
     journeys.ts        Analytics events
     design/            Design system: tokens, components, theme, motion, dom
@@ -62,7 +63,8 @@ All in `src/server/core/store.ts` (`keys`) and `core/post.ts`: `nk:game:{post}:{
 | `npm run dev` | Devvit playtest in the subreddit set in devvit.json |
 | `npm run build` | Build client and server |
 | `npm run preview` | Local preview with fake data at http://localhost:5178/game.html |
-| `node tools/preview/drive.mjs /tmp/shots` | Headless playthrough screenshots (preview must be running) |
+| `node tools/preview/drive.mjs /tmp/shots` | Headless playthrough screenshots at 2x (preview must be running) |
+| `node tools/preview/drive.mjs /tmp/places --places` | One scene screenshot per place |
 | `npm test` | Unit tests |
 | `npm run type-check` / `npm run lint` | Types and lint |
 

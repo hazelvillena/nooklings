@@ -1,15 +1,22 @@
 /**
  * Drive the preview in headless Chrome and save screenshots of key moments.
- * Usage: node tools/preview/drive.mjs [outDir]  (preview server must be running)
+ *
+ *   node tools/preview/drive.mjs [outDir] [seed]          full play-through
+ *   node tools/preview/drive.mjs [outDir] --places        one scene per place
+ *
+ * The preview server (npm run preview) must be running on :5178.
  * Uses the Chrome DevTools Protocol directly; no extra dependencies.
  */
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
 const out = process.argv[2] ?? '/tmp/nooklings-shots';
-const seed = process.argv[3] ?? '2026-12-03';
+const mode = process.argv[3] ?? '2026-12-03';
+const base = 'http://localhost:5178';
+const chromePath = process.env.CHROME ?? '/opt/pw-browsers/chromium';
 mkdirSync(out, { recursive: true });
-const chrome = spawn('google-chrome', ['--headless=new', '--no-sandbox', '--disable-gpu', '--hide-scrollbars', '--remote-debugging-port=9333', '--window-size=420,900', 'about:blank'], { stdio: 'ignore' });
+
+const chrome = spawn(chromePath, ['--headless=new', '--no-sandbox', '--disable-gpu', '--hide-scrollbars', '--remote-debugging-port=9333', 'about:blank'], { stdio: 'ignore' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 await sleep(1500);
 const targets = await (await fetch('http://127.0.0.1:9333/json')).json();
@@ -20,56 +27,98 @@ let id = 0;
 const pending = new Map();
 ws.addEventListener('message', (event) => {
   const msg = JSON.parse(event.data);
-  if (msg.id && pending.has(msg.id)) { pending.get(msg.id)(msg); pending.delete(msg.id); }
+  if (msg.id && pending.has(msg.id)) {
+    pending.get(msg.id)(msg);
+    pending.delete(msg.id);
+  }
 });
-const send = (method, params = {}) => new Promise((resolve) => { id += 1; pending.set(id, resolve); ws.send(JSON.stringify({ id, method, params })); });
+const send = (method, params = {}) =>
+  new Promise((resolve) => {
+    id += 1;
+    pending.set(id, resolve);
+    ws.send(JSON.stringify({ id, method, params }));
+  });
 const evaluate = async (expression) => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result?.result?.value;
-const shot = async (name) => {
-  const { result } = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+const viewport = (height) => send('Emulation.setDeviceMetricsOverride', { width: 400, height, deviceScaleFactor: 2, mobile: true });
+const shot = async (name, clipSelector) => {
+  const params = { format: 'png' };
+  if (clipSelector) {
+    const box = await evaluate(`(() => { const r = document.querySelector(${JSON.stringify(clipSelector)}).getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })()`);
+    params.clip = { ...box, scale: 1 };
+  }
+  const { result } = await send('Page.captureScreenshot', params);
   writeFileSync(`${out}/${name}.png`, Buffer.from(result.data, 'base64'));
 };
-await send('Emulation.setDeviceMetricsOverride', { width: 420, height: 900, deviceScaleFactor: 1, mobile: true });
-await send('Page.navigate', { url: `http://localhost:5178/game.html?seed=${seed}` });
-await sleep(1500);
-await shot('01-start');
-const answer = (await (await fetch('http://localhost:5178/api/answer')).json()).answer;
-const all = ['berry', 'acorn', 'bell', 'feather', 'honey', 'lamp'];
-const labels = { berry: 'Berry', acorn: 'Acorn', bell: 'Bell', feather: 'Feather', honey: 'Honey', lamp: 'Moth-lamp' };
-const wrong = all.filter((l) => !answer.includes(l));
-const offers = [
-  [wrong[0], answer[1], wrong[1]],
-  [answer[0], answer[2], answer[1]],
-  answer,
-];
-const pickAndOffer = async (offer, name) => {
-  for (const lure of offer) {
-    await evaluate(`[...document.querySelectorAll('#basket button')].find(b => b.textContent.includes(${JSON.stringify(labels[lure])})).click()`);
-    await sleep(150);
-  }
-  await shot(`${name}-picked`);
-  await evaluate(`document.querySelector('#offer-button').click()`);
-  await sleep(900);
-  await shot(`${name}-reacting`);
-  await sleep(3200);
-  await shot(`${name}-after`);
+const open = async (seed, { fresh = true } = {}) => {
+  if (fresh) await send('Network.clearBrowserCookies');
+  await send('Page.navigate', { url: `${base}/game.html?seed=${seed}` });
+  await sleep(1600);
 };
-await pickAndOffer(offers[0], '02-offer1');
-await evaluate(`document.querySelector('#tab-notes').click()`);
-await sleep(800);
-await shot('03-notes');
-await evaluate(`document.querySelector('#tab-offer').click()`);
-await pickAndOffer(offers[1], '04-offer2');
-await pickAndOffer(offers[2], '05-offer3');
-await sleep(800);
-await send('Emulation.setDeviceMetricsOverride', { width: 420, height: 1200, deviceScaleFactor: 1, mobile: true });
-await sleep(400);
-await shot('06-result');
-await evaluate(`document.querySelector('#note-button').click()`);
-await sleep(500);
-await shot('07-note-form');
-await evaluate(`document.querySelector('#journal-button').click()`);
-await sleep(1200);
-await shot('08-journal');
+const click = (selector) => evaluate(`document.querySelector(${JSON.stringify(selector)})?.click()`);
+
+await send('Page.enable');
+await viewport(860);
+
+if (mode === '--places') {
+  // Walk days until every place has been seen once; save the scene window.
+  const seen = new Set();
+  for (let day = 1; day <= 60 && seen.size < 7; day += 1) {
+    const date = new Date(Date.UTC(2026, 11, day)).toISOString().slice(0, 10);
+    await open(date);
+    await click('#intro-start');
+    await sleep(300);
+    const place = await evaluate(`document.querySelector('#place-name').textContent`);
+    if (!place || seen.has(place)) continue;
+    seen.add(place);
+    await shot(`place-${seen.size}-${place.toLowerCase().replace(/\W+/g, '-')}`, '.scene-window');
+  }
+  console.log('places:', [...seen].join(', '));
+} else {
+  const seed = mode;
+  await evaluate(`localStorage.clear()`);
+  await open(seed);
+  await shot('01-onboarding');
+  await click('#intro-start');
+  await sleep(500);
+  await shot('02-start');
+
+  const answer = (await (await fetch(`${base}/api/answer`)).json()).answer;
+  const all = ['berry', 'acorn', 'bell', 'feather', 'honey', 'lamp'];
+  const wrong = all.filter((l) => !answer.includes(l));
+  const offers = [[wrong[0], answer[1], wrong[1]], [answer[0], answer[2], answer[1]], answer];
+  const pickAndOffer = async (offer, name) => {
+    for (const lure of offer) {
+      const index = all.indexOf(lure);
+      await evaluate(`document.querySelectorAll('#basket button')[${index}].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))`);
+      await sleep(150);
+    }
+    await shot(`${name}-picked`);
+    await click('#offer-button');
+    await sleep(1100);
+    await shot(`${name}-reacting`);
+    await sleep(3000);
+    await shot(`${name}-after`);
+  };
+  await pickAndOffer(offers[0], '03-offer1');
+  await pickAndOffer(offers[1], '04-offer2');
+  await click('#tab-notes');
+  await sleep(800);
+  await shot('05-tips');
+  await click('#tab-play');
+  await sleep(300);
+  await pickAndOffer(offers[2], '06-offer3');
+  await sleep(1200);
+  await shot('07-reveal');
+  await click('#reveal-close');
+  await sleep(600);
+  await viewport(1300);
+  await sleep(400);
+  await shot('08-result');
+  await click('#tab-journal');
+  await sleep(1200);
+  await shot('09-journal');
+}
+
 ws.close();
 chrome.kill();
 console.log('saved to', out);

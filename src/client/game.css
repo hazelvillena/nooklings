@@ -15,11 +15,14 @@
   background: var(--place-ground);
   justify-content: center;
   border-bottom: var(--border);
+  aspect-ratio: 200 / 128;
   overflow: hidden;
 }
 
 #scene {
   display: block;
+  width: 100%;
+  height: auto;
 }
 
 .status {

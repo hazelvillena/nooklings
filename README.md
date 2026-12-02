@@ -1,6 +1,6 @@
 # Nooklings
 
-**A cozy daily creature puzzle for Reddit.** Every day a new nookling hides in the hedge. Offer it 3 lures in the right order, read its reactions, and befriend it within 5 tries. Lures it ignores stay in the hedge for everyone, and you can leave a note for the next visitor.
+**A cozy daily creature puzzle for Reddit.** Every day a new nookling hides somewhere new: a hedge, a stump, a log, mossy rocks or tree roots, in one of 7 places. Offer it 3 lures in the right order, read its reactions, and befriend it within 5 tries. Lures it ignores stay in the hedge for everyone, and you can leave a note for the next visitor.
 
 Built on Devvit Web for Reddit's Game of the Day Hackathon 2026.
 
@@ -11,8 +11,9 @@ Built on Devvit Web for Reddit's Game of the Day Hackathon 2026.
    - ♥ loves it in that spot
    - ? wants it, but in another spot
    - z isn't interested
-3. Every heart brings it further out of the nook. Get all three right within 5 offers to befriend it.
-4. Share your result to the comments, leave a note, and see it in your field journal. A new nookling arrives at 00:00 UTC.
+3. Every heart brings it further out and fills your Trust meter. Get all three right within 5 offers to befriend it.
+4. Get its card (name, rarity, field facts) for your journal. Missed it? It's still logged as *spotted*.
+5. Share your result to the comments and leave a tip. A new nookling arrives at 00:00 UTC.
 
 ## Why it's fun together
 
@@ -35,4 +36,4 @@ npm test                # unit tests
 
 ## Docs
 
-Plan, game design, architecture, design system and decision records live in [`docs/`](docs/README.md). Started from Reddit's [daily game demo](https://github.com/sir-axolotl-alot/devvit-daily-game-demo) (BSD-3-Clause, see `LICENSE`).
+Plan, game design, UX audit, architecture, design system and decision records live in [`docs/`](docs/README.md). Started from Reddit's [daily game demo](https://github.com/sir-axolotl-alot/devvit-daily-game-demo) (BSD-3-Clause, see `LICENSE`).

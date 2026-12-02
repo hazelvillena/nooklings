@@ -1,0 +1,375 @@
+import {
+  createRandom,
+  hashString,
+  pick,
+  type Hideout,
+  type Place,
+  type Prop,
+} from '../shared/nooklings';
+import { ellipse, emptyGrid, get, outline, set, type Grid } from './pixels';
+
+/**
+ * Worldbuilding: turns a day's place and hideout into pixel layers.
+ *
+ *   ground  - grass, path, water, scattered props (static, drawn once)
+ *   hideout - the hiding place with its dark opening (static)
+ *   rim     - the lip of the opening, drawn over the nookling so it peeks
+ *
+ * Everything is seeded, so every player sees the same world for the day.
+ */
+export const WORLD_WIDTH = 200;
+export const WORLD_HEIGHT = 128;
+
+/** The dark opening the nookling peeks out of. */
+export const HOLE = { x: WORLD_WIDTH / 2, y: 62, rx: 20, ry: 15 };
+export const HOLE_BOTTOM = HOLE.y + HOLE.ry - 1;
+
+type Material = { light: string; base: string; shade: string };
+const BARK: Material = { light: '#c08a55', base: '#8a5a34', shade: '#5c3a22' };
+const STONE: Material = { light: '#d3cebf', base: '#a29d90', shade: '#6f6b62' };
+const CREAM = '#f3efe2';
+
+export type World = { ground: Grid; rim: Grid };
+
+/** Paint `layer` onto `base` wherever the layer has color. */
+function stamp(base: Grid, layer: Grid, dx = 0, dy = 0): void {
+  layer.forEach((row, y) =>
+    row.forEach((color, x) => {
+      if (color) set(base, x + dx, y + dy, color);
+    })
+  );
+}
+
+function rect(grid: Grid, x0: number, y0: number, x1: number, y1: number, color: string): void {
+  for (let y = Math.round(y0); y <= y1; y += 1) for (let x = Math.round(x0); x <= x1; x += 1) set(grid, x, y, color);
+}
+
+/** Shade a filled area: light on the upper-left, shade on the lower-right. */
+function shadeShape(grid: Grid, color: string, m: Material, cx: number, cy: number, rx: number, ry: number): void {
+  for (let y = 0; y < grid.length; y += 1) {
+    for (let x = 0; x < (grid[y]?.length ?? 0); x += 1) {
+      if (get(grid, x, y) !== color) continue;
+      const d = (x - cx) / rx + (y - cy) / ry;
+      if (d > 0.9) set(grid, x, y, m.shade);
+      else if (d < -0.85) set(grid, x, y, m.light);
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Ground, water and path                                              */
+/* ------------------------------------------------------------------ */
+
+function paintGround(grid: Grid, place: Place, random: () => number): void {
+  for (let y = 0; y < WORLD_HEIGHT; y += 1) {
+    for (let x = 0; x < WORLD_WIDTH; x += 1) {
+      set(grid, x, y, (x * 7 + y * 13) % 29 === 0 ? place.groundDots : place.ground);
+    }
+  }
+  // Soft grass texture: little two-pixel blades.
+  for (let index = 0; index < 120; index += 1) {
+    const x = Math.floor(random() * WORLD_WIDTH);
+    const y = Math.floor(random() * WORLD_HEIGHT);
+    set(grid, x, y, place.groundDots);
+    set(grid, x + 1, y - 1, place.groundDots);
+  }
+
+  if (place.water === 'river') {
+    for (let x = 0; x < WORLD_WIDTH; x += 1) {
+      const top = 6 + Math.round(Math.sin(x / 17) * 3);
+      for (let y = top; y < top + 16; y += 1) set(grid, x, y, place.waterColor);
+      set(grid, x, top - 1, place.path);
+      set(grid, x, top + 16, place.path);
+      if ((x + top) % 9 === 0) set(grid, x, top + 5 + (x % 3), CREAM);
+    }
+  } else if (place.water === 'paddies') {
+    for (let col = 0; col < 5; col += 1) {
+      for (let row = 0; row < 2; row += 1) {
+        const x0 = col * 42 - 4;
+        const y0 = 2 + row * 14;
+        rect(grid, x0, y0, x0 + 37, y0 + 10, place.waterColor);
+        for (let tuft = 0; tuft < 6; tuft += 1) {
+          const tx = x0 + 4 + tuft * 6;
+          set(grid, tx, y0 + 5, place.hedgeLight);
+          set(grid, tx, y0 + 4, place.hedgeLight);
+          set(grid, tx + 1, y0 + 3, place.hedgeLight);
+        }
+      }
+    }
+  } else if (place.water === 'pond') {
+    const pond = emptyGrid(WORLD_WIDTH, WORLD_HEIGHT);
+    ellipse(pond, 26, 104, 22, 10, place.waterColor);
+    ellipse(pond, 22, 101, 8, 2.5, CREAM);
+    stamp(grid, outline(pond, place.outline));
+  }
+
+  // A path from the bottom edge up to the hideout.
+  for (let y = HOLE_BOTTOM + 4; y < WORLD_HEIGHT; y += 1) {
+    const wobble = Math.sin(y / 10) * 9;
+    const half = 8 + (y - HOLE_BOTTOM) / 5;
+    for (let x = Math.floor(HOLE.x + wobble - half); x <= HOLE.x + wobble + half; x += 1) {
+      set(grid, x, y, (x + y) % 13 === 0 ? place.groundDots : place.path);
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Props                                                               */
+/* ------------------------------------------------------------------ */
+
+function propGrid(prop: Prop, place: Place, random: () => number): Grid {
+  const g = emptyGrid(28, 34);
+  switch (prop) {
+    case 'tree': {
+      rect(g, 12, 18, 15, 31, BARK.base);
+      rect(g, 12, 18, 12, 31, BARK.light);
+      ellipse(g, 14, 12, 11, 9, place.hedge);
+      ellipse(g, 10, 9, 5, 4, place.hedgeLight);
+      ellipse(g, 18, 16, 5, 3, place.hedgeShade);
+      break;
+    }
+    case 'pine': {
+      rect(g, 13, 26, 14, 32, BARK.base);
+      for (let tier = 0; tier < 3; tier += 1) {
+        const top = 2 + tier * 7;
+        for (let y = 0; y < 11; y += 1) {
+          const half = Math.round(y * 0.8) + tier;
+          rect(g, 14 - half, top + y, 13 + half, top + y, y < 3 ? place.hedgeLight : place.hedge);
+        }
+      }
+      if (place.name === 'Pine ridge') {
+        set(g, 13, 2, CREAM);
+        set(g, 14, 2, CREAM);
+        rect(g, 11, 10, 16, 10, CREAM);
+      }
+      break;
+    }
+    case 'stone': {
+      ellipse(g, 14, 28, 6 + random() * 3, 4, STONE.base);
+      shadeShape(g, STONE.base, STONE, 14, 28, 8, 4);
+      break;
+    }
+    case 'flowers': {
+      for (let index = 0; index < 3; index += 1) {
+        const x = 7 + index * 6 + Math.round(random() * 2);
+        const y = 24 + Math.round(random() * 6);
+        rect(g, x, y + 1, x, y + 4, place.hedgeShade);
+        for (const [dx, dy] of [[0, -1], [-1, 0], [1, 0], [0, 1]]) set(g, x + (dx ?? 0), y + (dy ?? 0), place.flower);
+        set(g, x, y, place.flowerCenter);
+      }
+      break;
+    }
+    case 'mushroom': {
+      rect(g, 12, 22, 15, 31, CREAM);
+      ellipse(g, 13.5, 20, 9, 5, place.flower);
+      rect(g, 5, 20, 22, 21, place.flower);
+      for (const [x, y] of [[9, 18], [15, 17], [19, 20], [12, 21]]) set(g, x ?? 0, y ?? 0, CREAM);
+      break;
+    }
+    case 'reeds': {
+      for (let index = 0; index < 4; index += 1) {
+        const x = 8 + index * 4;
+        const height = 12 + Math.round(random() * 8);
+        rect(g, x, 32 - height, x, 32, place.hedge);
+        rect(g, x, 32 - height - 3, x + 1, 32 - height, BARK.base);
+      }
+      break;
+    }
+    case 'fence': {
+      for (const x of [3, 13, 23]) rect(g, x, 18, x + 2, 32, BARK.base);
+      rect(g, 0, 21, 27, 22, BARK.light);
+      rect(g, 0, 27, 27, 28, BARK.light);
+      break;
+    }
+    case 'pillar': {
+      const height = 12 + Math.round(random() * 10);
+      rect(g, 9, 32 - height, 18, 32, STONE.base);
+      rect(g, 9, 32 - height, 10, 32, STONE.light);
+      rect(g, 17, 32 - height, 18, 32, STONE.shade);
+      rect(g, 7, 30, 20, 32, STONE.shade);
+      ellipse(g, 12, 32 - height, 4, 2, place.hedgeLight);
+      break;
+    }
+    case 'pole': {
+      rect(g, 13, 0, 15, 32, STONE.base);
+      rect(g, 13, 0, 13, 32, STONE.light);
+      rect(g, 7, 4, 21, 5, STONE.shade);
+      for (const x of [8, 12, 16, 20]) set(g, x, 3, CREAM);
+      break;
+    }
+    case 'leaves': {
+      for (let index = 0; index < 7; index += 1) {
+        const x = 3 + Math.round(random() * 22);
+        const y = 18 + Math.round(random() * 14);
+        set(g, x, y, index % 2 ? place.hedge : place.hedgeLight);
+        set(g, x + 1, y, index % 2 ? place.hedge : place.hedgeLight);
+      }
+      return g;
+    }
+    case 'snow': {
+      ellipse(g, 14, 29, 11, 3, CREAM);
+      ellipse(g, 10, 28, 5, 2, '#ffffff');
+      return outline(g, '#b9cfd2');
+    }
+    case 'tuft': {
+      for (let index = 0; index < 5; index += 1) {
+        const x = 9 + index * 2;
+        const height = 3 + (index % 3) * 2;
+        rect(g, x, 32 - height, x, 32, index % 2 ? place.hedge : place.hedgeLight);
+      }
+      break;
+    }
+  }
+  return outline(g, place.outline);
+}
+
+/** Scatter props around the edges, keeping the hideout and path clear. */
+function paintProps(grid: Grid, place: Place, random: () => number): void {
+  const spots: { x: number; y: number; prop: Prop }[] = [];
+  const scattered = place.props.filter((prop) => prop !== 'pole');
+  let attempts = 0;
+  while (spots.length < 16 && attempts < 300) {
+    attempts += 1;
+    const x = Math.floor(random() * (WORLD_WIDTH - 20)) - 4;
+    const y = Math.floor(10 + random() * (WORLD_HEIGHT - 40));
+    const cx = x + 14;
+    const feet = y + 32;
+    const nearHideout = Math.abs(cx - HOLE.x) < 52 && feet > HOLE.y - 30 && feet < HOLE.y + 40;
+    const onPath = feet > HOLE_BOTTOM && Math.abs(cx - HOLE.x) < 24;
+    const crowded = spots.some((spot) => Math.abs(spot.x - x) < 18 && Math.abs(spot.y - y) < 14);
+    if (nearHideout || onPath || crowded) continue;
+    spots.push({ x, y, prop: pick(random, scattered) });
+  }
+  // Poles are landmarks, not scatter: two of them, carrying wires across the sky.
+  if (place.props.includes('pole')) {
+    const wireY = (x: number): number => 30 + Math.round(Math.sin(x / 60) * 2);
+    for (let x = 0; x < WORLD_WIDTH; x += 1) {
+      set(grid, x, wireY(x), STONE.shade);
+      set(grid, x, wireY(x) + 4, STONE.shade);
+    }
+    for (const x of [6, WORLD_WIDTH - 34]) spots.push({ x, y: wireY(x + 14) - 3, prop: 'pole' });
+  }
+  spots.sort((a, b) => a.y - b.y).forEach(({ x, y, prop }) => stamp(grid, propGrid(prop, place, random), x, y));
+}
+
+/* ------------------------------------------------------------------ */
+/* Hideouts                                                            */
+/* ------------------------------------------------------------------ */
+
+function hideoutGrid(hideout: Hideout, place: Place, random: () => number): { body: Grid; rimMaterial: Material } {
+  const g = emptyGrid(WORLD_WIDTH, WORLD_HEIGHT);
+  const leafy: Material = { light: place.hedgeLight, base: place.hedge, shade: place.hedgeShade };
+  switch (hideout) {
+    case 'hedge': {
+      for (let index = 0; index < 30; index += 1) {
+        const x = 28 + random() * (WORLD_WIDTH - 56);
+        const y = 44 + random() * 30;
+        const r = 10 + random() * 9;
+        ellipse(g, x, y, r, r / 1.15, place.hedgeShade);
+        ellipse(g, x - 1, y - 1.5, r - 1.5, (r - 1.5) / 1.15, place.hedge);
+        ellipse(g, x - 3, y - 4, r * 0.45, r * 0.4, place.hedgeLight);
+      }
+      for (let index = 0; index < 220; index += 1) {
+        const x = Math.floor(random() * WORLD_WIDTH);
+        const y = Math.floor(random() * WORLD_HEIGHT);
+        const here = get(g, x, y);
+        if (!here || !get(g, x + 2, y) || !get(g, x + 1, y + 1)) continue;
+        const mark = here === place.hedgeLight ? place.hedge : place.hedgeShade;
+        set(g, x, y, mark);
+        set(g, x + 2, y, mark);
+        set(g, x + 1, y + 1, mark);
+      }
+      return { body: g, rimMaterial: leafy };
+    }
+    case 'stump': {
+      rect(g, HOLE.x - 30, 40, HOLE.x + 30, 88, BARK.base);
+      ellipse(g, HOLE.x - 34, 86, 9, 5, BARK.base);
+      ellipse(g, HOLE.x + 34, 86, 9, 5, BARK.base);
+      shadeShape(g, BARK.base, BARK, HOLE.x, 64, 30, 40);
+      for (let x = HOLE.x - 26; x < HOLE.x + 28; x += 7) rect(g, x, 46, x, 84, BARK.shade);
+      ellipse(g, HOLE.x, 40, 30, 7, BARK.light);
+      ellipse(g, HOLE.x, 40, 22, 4.5, '#e0b07a');
+      ellipse(g, HOLE.x, 40, 13, 2.5, BARK.light);
+      ellipse(g, HOLE.x - 14, 37, 7, 3, place.hedgeLight);
+      return { body: g, rimMaterial: BARK };
+    }
+    case 'log': {
+      rect(g, 26, 46, 172, 84, BARK.base);
+      ellipse(g, 26, 65, 7, 19, BARK.base);
+      ellipse(g, 172, 65, 9, 19, '#e0b07a');
+      ellipse(g, 172, 65, 6, 13, BARK.light);
+      ellipse(g, 172, 65, 3, 7, '#e0b07a');
+      shadeShape(g, BARK.base, BARK, 100, 65, 80, 19);
+      for (let x = 32; x < 166; x += 9) rect(g, x, 50 + (x % 3), x + 4, 50 + (x % 3), BARK.shade);
+      for (let x = 30; x < 166; x += 11) rect(g, x, 79 - (x % 2), x + 5, 79 - (x % 2), BARK.shade);
+      ellipse(g, 60, 45, 10, 3, place.hedgeLight);
+      ellipse(g, 140, 46, 7, 2.5, place.hedge);
+      return { body: g, rimMaterial: BARK };
+    }
+    case 'rocks': {
+      const boulders = [
+        [HOLE.x - 34, 70, 18, 14],
+        [HOLE.x + 34, 72, 19, 14],
+        [HOLE.x - 16, 46, 17, 13],
+        [HOLE.x + 18, 44, 18, 14],
+        [HOLE.x, 36, 14, 10],
+        [HOLE.x - 50, 84, 12, 8],
+        [HOLE.x + 52, 86, 12, 8],
+      ];
+      for (const [x = 0, y = 0, rx = 0, ry = 0] of boulders) {
+        const one = emptyGrid(WORLD_WIDTH, WORLD_HEIGHT);
+        ellipse(one, x, y, rx, ry, STONE.base);
+        shadeShape(one, STONE.base, STONE, x, y, rx, ry);
+        ellipse(one, x - rx * 0.3, y - ry * 0.7, rx * 0.5, ry * 0.25, place.hedgeLight);
+        stamp(g, outline(one, place.outline));
+      }
+      return { body: g, rimMaterial: STONE };
+    }
+    case 'roots': {
+      rect(g, HOLE.x - 22, 0, HOLE.x + 22, 80, BARK.base);
+      for (const side of [-1, 1]) {
+        for (let step = 0; step < 18; step += 1) {
+          ellipse(g, HOLE.x + side * (24 + step * 1.6), 70 + step * 0.9, 5 - step * 0.2, 4, BARK.base);
+        }
+      }
+      shadeShape(g, BARK.base, BARK, HOLE.x, 40, 22, 60);
+      for (let y = 4; y < 76; y += 6) rect(g, HOLE.x - 14 + (y % 4), y, HOLE.x - 14 + (y % 4), y + 4, BARK.shade);
+      for (let y = 8; y < 70; y += 7) rect(g, HOLE.x + 12 - (y % 3), y, HOLE.x + 12 - (y % 3), y + 3, BARK.light);
+      for (let index = 0; index < 9; index += 1) {
+        ellipse(g, HOLE.x - 50 + index * 12.5, 2 + (index % 3) * 4, 14, 10, place.hedge);
+        ellipse(g, HOLE.x - 54 + index * 12.5, 0 + (index % 3) * 4, 6, 4, place.hedgeLight);
+      }
+      return { body: g, rimMaterial: BARK };
+    }
+  }
+}
+
+function paintHole(grid: Grid, place: Place): void {
+  ellipse(grid, HOLE.x, HOLE.y, HOLE.rx, HOLE.ry, place.hedgeShade);
+  ellipse(grid, HOLE.x, HOLE.y + 1, HOLE.rx - 2, HOLE.ry - 1.5, place.outline);
+}
+
+function rimGrid(material: Material, place: Place): Grid {
+  const rim = emptyGrid(WORLD_WIDTH, WORLD_HEIGHT);
+  for (let step = 0; step <= 11; step += 1) {
+    const angle = (step / 11) * Math.PI;
+    const x = HOLE.x + Math.cos(angle) * (HOLE.rx - 1);
+    const y = HOLE.y + Math.sin(angle) * (HOLE.ry - 1) + 2;
+    ellipse(rim, x, y, 4.4, 4, material.base);
+    ellipse(rim, x - 1, y - 1.6, 1.9, 1.5, material.light);
+  }
+  return outline(rim, place.outline);
+}
+
+/** Build the static world for a day. Cheap enough to run once per load. */
+export function buildWorld(seed: string, place: Place, hideout: Hideout): World {
+  const random = createRandom(hashString(`world:${seed}`));
+  const ground = emptyGrid(WORLD_WIDTH, WORLD_HEIGHT);
+  paintGround(ground, place, random);
+  paintProps(ground, place, random);
+  const { body, rimMaterial } = hideoutGrid(hideout, place, random);
+  const shell = hideout === 'rocks' ? body : outline(body, place.outline);
+  paintHole(shell, place);
+  stamp(ground, outline(shell, place.outline));
+  return { ground, rim: rimGrid(rimMaterial, place) };
+}

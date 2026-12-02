@@ -10,6 +10,11 @@
   box-sizing: border-box;
 }
 
+/* The hidden attribute always wins over a component's display. */
+[hidden] {
+  display: none !important;
+}
+
 body {
   margin: 0;
   font-family: var(--font-family);
@@ -413,5 +418,472 @@ body {
   100% {
     transform: none;
     opacity: 1;
+  }
+}
+
+/* ===================================================================== */
+/* Components added in the UX audit (docs/ux-audit.md).                  */
+/* ===================================================================== */
+
+/* Icon button: a small square in a titlebar (help). */
+.icon-button {
+  font: inherit;
+  font-size: var(--text-md);
+  font-weight: var(--weight-bold);
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  color: var(--color-ink);
+  background: var(--color-highlight);
+  border: var(--border);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+}
+
+.icon-button:active {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+
+/* HUD: the two meters a player needs, always visible. */
+.hud {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-3) var(--space-5);
+  border-bottom: 1px dashed var(--color-paper-line);
+}
+
+.hud-group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.hud-label {
+  font-size: var(--text-sm);
+  color: var(--color-ink-soft);
+}
+
+.pips {
+  display: inline-flex;
+  gap: var(--space-2);
+}
+
+.pip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.pip-heart {
+  font-size: var(--text-lg);
+  color: var(--color-paper-line);
+}
+
+.pip-heart.is-on {
+  color: var(--color-loves);
+  text-shadow: 1px 1px 0 var(--color-ink);
+}
+
+.pip-dot {
+  width: 10px;
+  height: 10px;
+  border: var(--border);
+  background: transparent;
+}
+
+.pip-dot.is-on {
+  background: var(--color-ink);
+}
+
+.pip.is-new {
+  animation: pip-pop var(--duration-slow) var(--ease-pop);
+}
+
+/* Badge: a tiny count on a tab ("new tips", "+1"). */
+.badge {
+  display: inline-block;
+  min-width: 16px;
+  margin-left: var(--space-1);
+  padding: 0 var(--space-2);
+  font-size: var(--text-xs);
+  line-height: 16px;
+  text-align: center;
+  color: var(--color-highlight);
+  background: var(--color-loves);
+  border: 1px solid var(--color-ink);
+  vertical-align: 2px;
+}
+
+.badge[hidden] {
+  display: none;
+}
+
+.badge.is-new {
+  animation: badge-bounce var(--duration-slow) var(--ease-pop);
+}
+
+/* Legend line: the three reactions, always in view under the dish. */
+.legend-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: var(--space-5) 0 0;
+  font-size: var(--text-sm);
+  color: var(--color-ink-soft);
+}
+
+.legend-line .mark {
+  margin-left: var(--space-3);
+}
+
+.legend-line .mark:first-child {
+  margin-left: 0;
+}
+
+/* Big button: the one action on screen. */
+.button-big {
+  font-size: var(--text-lg);
+  padding: var(--space-4) var(--space-6);
+  min-width: 96px;
+}
+
+/* Tile order: the 1-2-3 badge on a picked lure. */
+.tile {
+  position: relative;
+}
+
+.tile-order {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 18px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-xs);
+  color: var(--color-highlight);
+  background: var(--color-ink);
+  border: 1px solid var(--color-highlight);
+  animation: pop var(--duration-base) var(--ease-pop);
+}
+
+/* Next slot: breathes so the eye knows where the pick lands. */
+.slot.is-next {
+  border-style: dashed;
+  border-color: var(--color-ink);
+  color: var(--color-ink);
+  animation: breathe 1.4s var(--ease-out) infinite;
+}
+
+/* Pending marks: hidden until the creature reacts to that lure. */
+.mark.is-pending {
+  visibility: hidden;
+}
+
+.mark.is-flipping {
+  animation: flip-in var(--duration-base) var(--ease-pop) both;
+}
+
+/* Modal: a window that floats over the game. */
+.modal {
+  width: min(360px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  padding: 0;
+  color: var(--color-ink);
+  font-family: var(--font-family);
+  overflow: auto;
+}
+
+.modal[open] {
+  animation: modal-in var(--duration-base) var(--ease-pop);
+}
+
+.modal::backdrop {
+  background: var(--color-scrim);
+}
+
+.modal-cta {
+  display: block;
+  width: calc(100% - 2 * var(--space-6));
+  margin: var(--space-5) var(--space-6) var(--space-6);
+}
+
+/* Steps: onboarding lines, icon on the left. */
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: var(--space-6) var(--space-6) 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.steps li {
+  display: grid;
+  grid-template-columns: 76px 1fr;
+  align-items: center;
+  gap: var(--space-5);
+  animation: rise var(--duration-base) var(--ease-out) both;
+}
+
+.steps li:nth-child(2) {
+  animation-delay: var(--stagger);
+}
+
+.steps li:nth-child(3) {
+  animation-delay: calc(var(--stagger) * 2);
+}
+
+.step-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: 48px;
+  background: var(--place-ground);
+  border: var(--border);
+}
+
+.step-marks {
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) 0;
+  background: var(--color-highlight);
+}
+
+.step-marks .mark {
+  width: 14px;
+  height: 14px;
+  font-size: var(--text-xs);
+}
+
+/* Reveal: the reward card after a befriend (or a miss). */
+.reveal {
+  text-align: center;
+  position: fixed;
+}
+
+.reveal-art {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  margin: var(--space-6) var(--space-6) 0;
+  padding: var(--space-5) 0 var(--space-3);
+  background-color: var(--place-ground);
+  background-image: radial-gradient(var(--place-ground-dots) 1px, transparent 1.2px);
+  background-size: 9px 9px;
+  border: var(--border);
+}
+
+.reveal[open] .reveal-art canvas {
+  animation: reveal-hop var(--duration-slow) var(--ease-pop) both;
+  animation-delay: var(--duration-fast);
+}
+
+.reveal-name {
+  margin: var(--space-5) 0 0;
+  font-size: var(--text-2xl);
+  letter-spacing: var(--tracking-title);
+}
+
+.rarity {
+  display: inline-block;
+  margin: var(--space-3) 0 0;
+  padding: var(--space-1) var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--color-highlight);
+  background: var(--rarity-color, var(--color-rarity-common));
+  border: var(--border);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+[data-rarity='common'] {
+  --rarity-color: var(--color-rarity-common);
+}
+
+[data-rarity='uncommon'] {
+  --rarity-color: var(--color-rarity-uncommon);
+}
+
+[data-rarity='rare'] {
+  --rarity-color: var(--color-rarity-rare);
+}
+
+[data-rarity='legendary'] {
+  --rarity-color: var(--color-rarity-legendary);
+}
+
+.reveal[data-rarity='legendary'] .rarity {
+  animation: shimmer 1.6s linear infinite;
+}
+
+/* Facts: a two-column field record. */
+.facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-2) var(--space-5);
+  margin: var(--space-5) var(--space-6) 0;
+  padding: var(--space-4) var(--space-5);
+  text-align: left;
+  font-size: var(--text-sm);
+  background: var(--color-highlight);
+  border: 1px dashed var(--color-paper-line);
+}
+
+.facts dt {
+  color: var(--color-ink-soft);
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.stamp-big {
+  top: 52px;
+  right: var(--space-6);
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-md);
+  border-width: var(--border-width);
+  animation-delay: var(--duration-slow);
+}
+
+.reveal.is-spotted .stamp-big {
+  color: var(--color-ink-soft);
+  border-color: var(--color-ink-soft);
+}
+
+.reveal.is-spotted .reveal-art canvas {
+  filter: saturate(0.5);
+}
+
+/* Card variants: spotted (missed) and rarity borders. */
+.card-meta {
+  font-size: var(--text-xs);
+  color: var(--color-ink-soft);
+}
+
+.card-spotted {
+  background: var(--color-paper-deep);
+}
+
+.card-spotted canvas {
+  filter: grayscale(0.85);
+  opacity: 0.7;
+}
+
+.card-spotted .stamp {
+  color: var(--color-ink-soft);
+  border-color: var(--color-ink-soft);
+}
+
+.card-rare {
+  box-shadow: inset 0 0 0 2px var(--color-rarity-rare);
+}
+
+.card-legendary {
+  box-shadow: inset 0 0 0 2px var(--color-rarity-legendary);
+}
+
+.card-legendary:not(.card-spotted) {
+  background-image: linear-gradient(135deg, transparent 40%, var(--color-sheen) 50%, transparent 60%);
+  background-size: 300% 300%;
+  animation:
+    stick var(--duration-base) var(--ease-pop) both,
+    sheen 3s linear infinite;
+}
+
+@keyframes pip-pop {
+  0% {
+    transform: scale(0.4);
+  }
+  60% {
+    transform: scale(1.5);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes badge-bounce {
+  0% {
+    transform: translateY(0) scale(0.6);
+  }
+  50% {
+    transform: translateY(-5px) scale(1.15);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    background: transparent;
+  }
+  50% {
+    background: var(--color-highlight);
+  }
+}
+
+@keyframes modal-in {
+  0% {
+    transform: translateY(12px) scale(0.96);
+    opacity: 0;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes reveal-hop {
+  0% {
+    transform: translateY(24px) scale(0.7);
+    opacity: 0;
+  }
+  70% {
+    transform: translateY(-6px) scale(1.05);
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes shimmer {
+  0%,
+  100% {
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(1.25);
+  }
+}
+
+@keyframes sheen {
+  0% {
+    background-position: 100% 100%;
+  }
+  100% {
+    background-position: 0% 0%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slot.is-next,
+  .reveal[data-rarity='legendary'] .rarity,
+  .card-legendary:not(.card-spotted) {
+    animation: none;
   }
 }

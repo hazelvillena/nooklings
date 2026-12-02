@@ -2,12 +2,13 @@
 
 ## The daily loop
 
-1. **Feed card:** today's place, the hedge (already full of other players' dropped lures) and a nookling's shadow in the nook. One button: *Coax it out*.
-2. **Offer:** pick 3 of 6 lures (berry, acorn, bell, feather, honey, moth-lamp) in order.
-3. **React:** each lure floats up and the nookling reacts. ♥ loves it there, ? wants it elsewhere, z ignores it.
-4. **Reveal:** the first heart brings it out of shadow; every heart lifts it higher.
-5. **Befriend** within 5 offers: it hops out and is stamped into the journal.
-6. **Result:** offers used, % of today's visitors who befriended it, streak, everyone's tries; share to comments, leave a note, open journal.
+1. **Feed card:** today's place and hiding spot (already ringed with other players' dropped lures) and a nookling's shadow inside. One button: *Coax it out*.
+2. **First visit only:** a three-line how-to card (*A nookling is hiding. Offer 3 lures in order. Read its reaction.*). The **?** button reopens it.
+3. **Offer:** tap 3 of 6 lures (berry, acorn, bell, feather, honey, moth-lamp) in order. Picks show 1-2-3 badges and the next slot breathes; the button counts down *Pick 3, Pick 2, Pick 1, Offer!*
+4. **React:** each lure floats up, the nookling reacts, and only then does that lure's mark flip in: ♥ right spot, ? wrong spot, z not wanted. The legend stays on screen.
+5. **Trust:** the HUD shows Trust (3 hearts, the most ♥ in one offer so far) and Offers left (5 pips). The first heart brings the nookling out of shadow; each heart lifts it higher.
+6. **Befriend** within 5 offers: it hops out with hearts, then a **reward card** shows its name, rarity and field facts. A miss gives a **Spotted** card instead. Either way it goes in the journal.
+7. **Result:** offers used, % of today's visitors who befriended it, streak, everyone's tries; share to comments, leave a tip, open the journal.
 7. **Tomorrow:** a new nookling in a new place at 00:00 UTC (7 PM ET).
 
 ## Why it's rewarding
@@ -15,16 +16,20 @@
 | Hook | Mechanic |
 | --- | --- |
 | Anticipation | A shadow with shining eyes: who is it today? |
-| Variable reward | Every nookling is new: body, crown, pattern, eyes, colors, name, temperament |
+| Variable reward | Every nookling is new: body, crown, pattern, eyes, colors, name, temperament, size and rarity (common 55%, uncommon 30%, rare 12%, legendary 3%) |
+| A world to discover | 7 places, each with its own water, props and lore, and 5 hiding spots: hedge, tree stump, fallen log, mossy rocks, roots of a big tree |
+| A moment to finish on | The reward card: the creature hops in, rarity tag, stamp thump |
+| No empty-handed days | A miss becomes a greyed *Spotted* journal entry |
 | Progress you can see | It climbs out of the nook as you get closer |
 | Collection | Journal pages of 7 with empty slots to fill |
 | Social proof | "71% of today's 42 visitors befriended it" and the tries chart |
-| Gentle streaks | Missing a day restarts at 1, never punishes mid-day |
+| Gentle streaks | Missing a day restarts at 1, never punishes mid-day. Only befriends extend it. |
+| For everyone | Warm, earthy palettes; coral hearts; green, blue and gold rarity; crowns include horns, spikes and leaf crests |
 
 ## Network effects (each player makes it better for the next)
 
 - **Growing hedge:** lures a nookling ignores fall into the hedge and stay for everyone. Bare at midnight, full by evening.
-- **Field notes:** after finishing, leave one note from fixed phrases ("The honey goes first."). Notes unlock for others after 2 offers; likes rank them.
+- **Field notes (Tips tab):** after finishing, leave one note from fixed phrases ("The honey goes first."). Notes unlock for others after 2 offers; likes rank them.
 - **Score replies:** results post as the player's reply under the post's one pinned comment, so the thread is a conversation, not spam.
 - **Crowd naming:** the pinned comment invites name suggestions; the top-voted name becomes canon (planned: shown on journal cards).
 

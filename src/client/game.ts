@@ -1,5 +1,6 @@
 import {
   generateDay,
+  HIDEOUT_LABELS,
   isReaction,
   isValidOffer,
   LURE_LABELS,
@@ -7,10 +8,12 @@ import {
   MAX_TRIES,
   NOTE_SLOTS,
   NOTE_TEMPLATES,
+  RARITY_LABELS,
   renderNote,
   SLOTS,
   templateNeedsLure,
   templateNeedsSlot,
+  type Day,
   type DayStats,
   type Hedge,
   type JournalEntry,
@@ -22,30 +25,32 @@ import {
   type PuzzleResponse,
   type Reaction,
 } from '../shared/nooklings';
-import { creatureGrid, gridCanvas, lureGrid } from './pixels';
-import { Scene, SCENE_WIDTH } from './scene';
+import { creatureGrid, gridCanvas, lureGrid, silhouette } from './pixels';
+import { Scene } from './scene';
 import { journeys } from './journeys';
 import { h, query, replay } from './design/dom';
-import { haptic, motion } from './design/motion';
+import { haptic, motion, wait } from './design/motion';
 import { applyTheme } from './design/theme';
 
 /**
  * Expanded game controller. The server is the source of truth for the
- * answer, progress and community state; this file renders it and gathers
- * the player's picks.
+ * answer, progress and community state; this file renders it, gathers the
+ * player's picks, and choreographs the feedback and reward moments.
  */
 
 const $ = query;
 
 const els = {
-  sceneFrame: $<HTMLDivElement>('#scene-frame'),
   scene: $<HTMLCanvasElement>('#scene'),
   placeName: $<HTMLSpanElement>('#place-name'),
   status: $<HTMLParagraphElement>('#status'),
+  trust: $<HTMLSpanElement>('#trust'),
+  offersLeft: $<HTMLSpanElement>('#offers-left'),
   basket: $<HTMLDivElement>('#basket'),
   dish: $<HTMLDivElement>('#dish'),
   offerButton: $<HTMLButtonElement>('#offer-button'),
   playArea: $<HTMLDivElement>('#play-area'),
+  legend: $<HTMLParagraphElement>('#legend'),
   history: $<HTMLOListElement>('#history'),
   result: $<HTMLDivElement>('#result'),
   resultTitle: $<HTMLHeadingElement>('#result-title'),
@@ -53,7 +58,6 @@ const els = {
   bars: $<HTMLDivElement>('#bars'),
   shareButton: $<HTMLButtonElement>('#share-button'),
   noteButton: $<HTMLButtonElement>('#note-button'),
-  journalButton: $<HTMLButtonElement>('#journal-button'),
   noteForm: $<HTMLFormElement>('#note-form'),
   noteTemplate: $<HTMLSelectElement>('#note-template'),
   noteLure: $<HTMLSelectElement>('#note-lure'),
@@ -61,12 +65,29 @@ const els = {
   notePreview: $<HTMLParagraphElement>('#note-preview'),
   notes: $<HTMLUListElement>('#notes'),
   notesIntro: $<HTMLParagraphElement>('#notes-intro'),
+  notesBadge: $<HTMLSpanElement>('#notes-badge'),
   journal: $<HTMLDivElement>('#journal'),
   journalIntro: $<HTMLParagraphElement>('#journal-intro'),
+  journalBadge: $<HTMLSpanElement>('#journal-badge'),
+  intro: $<HTMLDialogElement>('#intro'),
+  introCreature: $<HTMLSpanElement>('#intro-creature'),
+  introLures: $<HTMLSpanElement>('#intro-lures'),
+  reveal: $<HTMLDialogElement>('#reveal'),
+  revealKicker: $<HTMLHeadingElement>('#reveal-kicker'),
+  revealArt: $<HTMLDivElement>('#reveal-art'),
+  revealTitle: $<HTMLHeadingElement>('#reveal-title'),
+  revealRarity: $<HTMLParagraphElement>('#reveal-rarity'),
+  revealFacts: $<HTMLElement>('#reveal-facts'),
+  revealStamp: $<HTMLSpanElement>('#reveal-stamp'),
+  revealClose: $<HTMLButtonElement>('#reveal-close'),
 };
+
+const INTRO_SEEN_KEY = 'nooklings:intro-seen';
+const INTRO_LURES: readonly Lure[] = ['berry', 'bell', 'honey'];
 
 let puzzle: PuzzleResponse;
 let game: PlayerGame;
+let today: Day;
 let scene: Scene;
 let picks: Lure[] = [];
 let busy = false;
@@ -89,7 +110,7 @@ async function api(path: string, init?: RequestInit): Promise<unknown> {
   try {
     body = JSON.parse(text);
   } catch {
-    body = { error: `The hedge is quiet right now (${response.status}). Try again in a moment.` };
+    body = { error: `The woods are quiet right now (${response.status}). Try again in a moment.` };
   }
   if (!response.ok) {
     const message = isRecord(body) && typeof body.error === 'string' ? body.error : 'Something went wrong.';
@@ -145,8 +166,28 @@ function isPuzzle(value: unknown): value is PuzzleResponse {
   );
 }
 
+function isNote(value: unknown): value is PublicNote {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.text === 'string' &&
+    typeof value.likes === 'number' &&
+    typeof value.likedByMe === 'boolean'
+  );
+}
+
+function isJournalEntry(value: unknown): value is JournalEntry {
+  return (
+    isRecord(value) &&
+    typeof value.seed === 'string' &&
+    typeof value.date === 'string' &&
+    typeof value.tries === 'number' &&
+    typeof value.befriended === 'boolean'
+  );
+}
+
 /* ------------------------------------------------------------------ */
-/* Rendering                                                           */
+/* Small renders                                                       */
 /* ------------------------------------------------------------------ */
 
 function setStatus(text: string): void {
@@ -154,46 +195,61 @@ function setStatus(text: string): void {
   replay(els.status, 'is-new');
 }
 
-function day() {
-  return generateDay(puzzle.seed);
+function trustLevel(rows: OfferResult[] = game.rows): number {
+  return rows.reduce((best, row) => Math.max(best, row.reactions.filter((r) => r === 'loves').length), 0);
 }
 
-/** Scale the scene canvas by whole pixels to fit the window width. */
-function fitScene(): void {
-  const available = els.sceneFrame.clientWidth;
-  const scale = Math.max(1, Math.floor(available / SCENE_WIDTH));
-  els.scene.style.width = `${SCENE_WIDTH * scale}px`;
-}
-
-function bestReveal(): number {
-  return game.rows.reduce(
-    (best, row) => Math.max(best, row.reactions.filter((reaction) => reaction === 'loves').length),
-    0
+/** Trust: 3 hearts that fill as the best offer gets more right. Offers: 5 pips. */
+function renderHud(trust = trustLevel()): void {
+  els.trust.replaceChildren(
+    ...Array.from({ length: SLOTS }, (_, index) =>
+      h('span', { className: `pip pip-heart${index < trust ? ' is-on' : ''}`, text: '♥' })
+    )
   );
+  els.trust.setAttribute('aria-label', `Trust ${trust} of ${SLOTS}`);
+  const left = MAX_TRIES - game.rows.length;
+  els.offersLeft.replaceChildren(
+    ...Array.from({ length: MAX_TRIES }, (_, index) => h('span', { className: `pip pip-dot${index < left ? ' is-on' : ''}` }))
+  );
+  els.offersLeft.setAttribute('aria-label', `${left} of ${MAX_TRIES} offers left`);
+}
+
+const REACTION_TEXT: Record<Reaction, { symbol: string; label: string }> = {
+  loves: { symbol: '♥', label: 'right spot' },
+  curious: { symbol: '?', label: 'wrong spot' },
+  ignores: { symbol: 'z', label: 'not wanted' },
+};
+
+function reactionMark(reaction: Reaction): HTMLSpanElement {
+  const { symbol, label } = REACTION_TEXT[reaction];
+  return h('span', { className: `mark mark-${reaction}`, text: symbol, attrs: { 'aria-label': label } });
 }
 
 function renderBasket(): void {
   els.basket.replaceChildren(
-    ...LURES.map((lure) =>
-      h(
+    ...LURES.map((lure) => {
+      const order = picks.indexOf(lure);
+      const button = h(
         'button',
         {
           className: 'tile',
-          attrs: { type: 'button', 'aria-pressed': String(picks.includes(lure)) },
-          on: { click: () => toggleLure(lure) },
+          attrs: { type: 'button', 'aria-pressed': String(order >= 0), 'aria-label': LURE_LABELS[lure] },
+          on: { pointerdown: () => toggleLure(lure) },
         },
-        [gridCanvas(lureGrid(lure), 3, LURE_LABELS[lure]), h('span', { text: LURE_LABELS[lure] })]
-      )
-    )
+        [gridCanvas(lureGrid(lure), 4, LURE_LABELS[lure]), h('span', { text: LURE_LABELS[lure] })]
+      );
+      if (order >= 0) button.append(h('span', { className: 'tile-order', text: String(order + 1) }));
+      button.disabled = game.finished || busy;
+      return button;
+    })
   );
-  for (const button of els.basket.querySelectorAll('button')) button.disabled = game.finished || busy;
 
   els.dish.replaceChildren(
     ...Array.from({ length: SLOTS }, (_, index) => {
       const lure = picks[index];
       const slot = h('button', {
-        className: `slot${lure ? ' is-filled' : ''}`,
-        attrs: { type: 'button', 'aria-label': lure ? `${LURE_LABELS[lure]}, tap to remove` : `Empty spot ${index + 1}` },
+        className: `slot${lure ? ' is-filled' : ''}${!lure && index === picks.length ? ' is-next' : ''}`,
+        attrs: { type: 'button', 'aria-label': lure ? `${LURE_LABELS[lure]}, tap to remove` : `Spot ${index + 1}` },
         ...(lure ? { on: { click: () => toggleLure(lure) } } : {}),
       });
       slot.append(lure ? gridCanvas(lureGrid(lure), 3, LURE_LABELS[lure]) : String(index + 1));
@@ -205,59 +261,38 @@ function renderBasket(): void {
   const ready = picks.length === SLOTS && !busy && !game.finished;
   if (ready && els.offerButton.disabled) replay(els.offerButton, 'is-ready');
   els.offerButton.disabled = !ready;
+  els.offerButton.textContent = busy ? '...' : ready ? 'Offer!' : `Pick ${SLOTS - picks.length}`;
 }
 
-const REACTION_TEXT: Record<Reaction, { symbol: string; label: string }> = {
-  loves: { symbol: '♥', label: 'loves it here' },
-  curious: { symbol: '?', label: 'wants it elsewhere' },
-  ignores: { symbol: 'z', label: 'ignores it' },
-};
-
-function reactionMark(reaction: Reaction, delay = 0): HTMLSpanElement {
-  const { symbol, label } = REACTION_TEXT[reaction];
-  return h('span', {
-    className: `mark mark-${reaction}`,
-    text: symbol,
-    attrs: { 'aria-label': label },
-    style: { 'animation-delay': `${delay}ms` },
+function historyRow(row: OfferResult, rowIndex: number, pending = false): HTMLLIElement {
+  const cells = row.offer.map((lure, index) => {
+    const reaction = row.reactions[index];
+    const mark = reaction ? reactionMark(reaction) : h('span', { className: 'mark' });
+    if (pending) mark.classList.add('is-pending');
+    return h('span', { className: 'cell' }, [gridCanvas(lureGrid(lure), 2, LURE_LABELS[lure]), mark]);
   });
+  return h('li', {}, [h('span', { className: 'try', text: `${rowIndex + 1}` }), ...cells]);
 }
 
-/** Rows render instantly on load; the newest row flips in after an offer. */
-function renderHistory(animateLast = false): void {
-  els.history.replaceChildren(
-    ...game.rows.map((row, rowIndex) => {
-      const isNew = animateLast && rowIndex === game.rows.length - 1;
-      const cells = row.offer.map((lure, index) => {
-        const reaction = row.reactions[index];
-        return h('span', { className: 'cell' }, [
-          gridCanvas(lureGrid(lure), 2, LURE_LABELS[lure]),
-          ...(reaction ? [reactionMark(reaction, index * motion.stagger)] : []),
-        ]);
-      });
-      return h('li', { className: isNew ? 'is-revealing' : '' }, [
-        h('span', { className: 'try', text: `${rowIndex + 1}.` }),
-        ...cells,
-      ]);
-    })
-  );
+function renderHistory(): void {
+  els.history.replaceChildren(...game.rows.map((row, index) => historyRow(row, index)));
 }
 
 function renderResult(): void {
   els.result.hidden = !game.finished;
   els.playArea.hidden = game.finished;
   if (!game.finished) return;
-  const { creature } = day();
+  const { creature } = today;
   const stats = puzzle.stats;
   const percent = stats.players ? Math.round((stats.befriended / stats.players) * 100) : 100;
   if (game.befriended) {
-    els.resultTitle.textContent = `You befriended ${creature.name}!`;
+    els.resultTitle.textContent = `${creature.name} trusts you!`;
     els.resultCopy.textContent =
-      `${game.rows.length}/${MAX_TRIES} offers. ${percent}% of today's ${stats.players} visitors befriended it.` +
-      (puzzle.streak > 1 ? ` ${puzzle.streak}-day streak.` : '');
+      `${game.rows.length}/${MAX_TRIES} offers. ${percent}% of today's ${stats.players} visitors made friends with it.` +
+      (puzzle.streak > 1 ? ` ${puzzle.streak}-day streak!` : '');
   } else {
-    els.resultTitle.textContent = `${creature.name} stayed in the hedge`;
-    els.resultCopy.textContent = `It's ${creature.temperament}. ${percent}% of today's visitors coaxed it out. Try the notes tomorrow!`;
+    els.resultTitle.textContent = `You spotted ${creature.name}`;
+    els.resultCopy.textContent = `It slipped back inside, but it's in your journal as spotted. ${percent}% of visitors befriended it today.`;
   }
 
   const max = Math.max(1, ...stats.distribution);
@@ -275,15 +310,44 @@ function renderResult(): void {
       ])
     )
   );
-
   els.noteButton.disabled = puzzle.noteLeft;
-  if (puzzle.noteLeft) els.noteButton.textContent = 'Note pinned';
+  if (puzzle.noteLeft) els.noteButton.textContent = 'Tip pinned';
 }
 
-function renderAll(animateLast = false): void {
+function renderAll(): void {
+  renderHud();
   renderBasket();
-  renderHistory(animateLast);
+  renderHistory();
   renderResult();
+}
+
+/* ------------------------------------------------------------------ */
+/* Onboarding                                                          */
+/* ------------------------------------------------------------------ */
+
+function hasSeenIntro(): boolean {
+  try {
+    return window.localStorage.getItem(INTRO_SEEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function showIntro(): void {
+  els.introCreature.replaceChildren(
+    gridCanvas(silhouette(creatureGrid(today.creature, 'idle'), today.place.hedgeShade), 2, 'A hidden nookling')
+  );
+  els.introLures.replaceChildren(...INTRO_LURES.map((lure) => gridCanvas(lureGrid(lure), 2, LURE_LABELS[lure])));
+  els.intro.showModal();
+}
+
+function closeIntro(): void {
+  els.intro.close();
+  try {
+    window.localStorage.setItem(INTRO_SEEN_KEY, '1');
+  } catch {
+    // Private mode: the intro will show again next time, which is fine.
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -302,77 +366,144 @@ function toggleLure(lure: Lure): void {
 async function offer(): Promise<void> {
   if (picks.length !== SLOTS || busy) return;
   busy = true;
+  const offered = picks;
   renderBasket();
   setStatus('You hold out your offering...');
   try {
-    const reply = await api('/offer', { method: 'POST', body: JSON.stringify({ offer: picks }) });
+    const reply = await api('/offer', { method: 'POST', body: JSON.stringify({ offer: offered }) });
     if (!isRecord(reply) || !isOfferResult(reply.result) || !isPlayerGame(reply.game) || !isStats(reply.stats) || !isHedge(reply.hedge)) {
-      throw new Error('The hedge answered in riddles. Try again.');
+      throw new Error('The woods answered in riddles. Try again.');
     }
-    await scene.playOffer(reply.result.offer, reply.result.reactions);
+    const result = reply.result;
+
+    // The new row appears with hidden marks; each flips as the nookling reacts.
+    const row = historyRow(result, game.rows.length, true);
+    els.history.append(row);
+    picks = [];
+    renderBasket();
+    let liveTrust = trustLevel();
+    let lovesThisOffer = 0;
+    await scene.playOffer(result.offer, result.reactions, (index) => {
+      const mark = row.querySelectorAll<HTMLElement>('.mark')[index];
+      if (mark) {
+        mark.classList.remove('is-pending');
+        replay(mark, 'is-flipping');
+      }
+      if (result.reactions[index] === 'loves') {
+        lovesThisOffer += 1;
+        if (lovesThisOffer > liveTrust) {
+          liveTrust = lovesThisOffer;
+          renderHud(liveTrust);
+          els.trust.querySelectorAll('.pip')[liveTrust - 1]?.classList.add('is-new');
+        }
+      }
+    });
+
     game = reply.game;
     puzzle.game = game;
     puzzle.stats = reply.stats;
     puzzle.hedge = reply.hedge;
     if (typeof reply.streak === 'number') puzzle.streak = reply.streak;
     scene.setHedge(reply.hedge);
-    scene.setReveal(bestReveal());
-    picks = [];
+    scene.setReveal(trustLevel());
     journeys.offerCommitted(game.rows.length);
 
-    const { creature } = day();
-    const loved = reply.result.reactions.filter((reaction) => reaction === 'loves').length;
+    const { creature } = today;
     if (game.befriended) {
       scene.setBefriended(true);
-      setStatus(`${creature.name} hops out and sniffs your hand. Befriended!`);
+      setStatus(`${creature.name} hops out and sniffs your hand!`);
       journeys.finish(true, game.rows.length);
+      await wait(motion.hop + 500);
+      showReveal(true);
     } else if (game.finished) {
-      setStatus(`${creature.name} rustles off deeper into the hedge. See you tomorrow?`);
+      scene.setReveal(3);
+      setStatus(`${creature.name} takes one long look at you, then slips back inside.`);
       journeys.finish(false, game.rows.length);
+      await wait(900);
+      showReveal(false);
     } else {
       const left = MAX_TRIES - game.rows.length;
-      const mood = loved === 2 ? 'It is almost out!' : loved === 1 ? 'It edges a little closer.' : 'It watches you warily.';
-      setStatus(`${mood} ${left} ${left === 1 ? 'offer' : 'offers'} left.${game.rows.length >= 2 ? ' Notes are unlocked.' : ''}`);
+      const loved = result.reactions.filter((r) => r === 'loves').length;
+      const mood =
+        loved === 2 ? 'So close! It is almost out.' : loved === 1 ? 'It edges a little closer.' : result.reactions.includes('curious') ? 'It sniffs the air, curious.' : 'It watches you warily.';
+      setStatus(`${mood} ${left} ${left === 1 ? 'offer' : 'offers'} left.`);
+      if (game.rows.length === 2) void loadNotes(true);
     }
   } catch (error) {
     setStatus(error instanceof Error ? error.message : 'Could not offer that.');
   } finally {
     busy = false;
-    renderAll(true);
+    renderAll();
   }
 }
 
 /* ------------------------------------------------------------------ */
-/* Notes, journal, sharing                                             */
+/* Reward card                                                         */
 /* ------------------------------------------------------------------ */
 
-function isNote(value: unknown): value is PublicNote {
-  return (
-    isRecord(value) &&
-    typeof value.id === 'string' &&
-    typeof value.text === 'string' &&
-    typeof value.likes === 'number' &&
-    typeof value.likedByMe === 'boolean'
-  );
+function showReveal(befriended: boolean): void {
+  const { creature, place, hideout } = today;
+  els.reveal.classList.toggle('is-spotted', !befriended);
+  els.reveal.dataset.rarity = creature.rarity;
+  els.revealKicker.textContent = befriended ? 'NEW FRIEND!' : 'SPOTTED!';
+  els.revealStamp.textContent = befriended ? 'FRIEND' : 'SPOTTED';
+  els.revealArt.replaceChildren(gridCanvas(creatureGrid(creature, befriended ? 'loves' : 'idle'), 5, creature.name));
+  els.revealTitle.textContent = creature.name;
+  els.revealRarity.textContent = RARITY_LABELS[creature.rarity];
+  const stats = puzzle.stats;
+  const percent = stats.players ? Math.round((stats.befriended / stats.players) * 100) : 100;
+  const facts: [string, string][] = [
+    ['Found', `${HIDEOUT_LABELS[hideout]}, ${place.name.toLowerCase()}`],
+    ['Size', `${creature.size} cm`],
+    ['Nature', creature.temperament],
+    ['Today', `${percent}% befriended it`],
+  ];
+  els.revealFacts.replaceChildren(...facts.flatMap(([term, value]) => [h('dt', { text: term }), h('dd', { text: value })]));
+  els.revealClose.textContent = 'Add to journal';
+  els.reveal.showModal();
+  haptic(befriended ? [20, 40, 20, 40, 60] : 15);
 }
 
-async function loadNotes(): Promise<void> {
-  els.notes.replaceChildren();
-  els.notesIntro.textContent = 'Reading the hedge...';
+function closeReveal(): void {
+  els.reveal.close();
+  els.journalBadge.textContent = '+1';
+  els.journalBadge.hidden = false;
+  replay(els.journalBadge, 'is-new');
+}
+
+/* ------------------------------------------------------------------ */
+/* Tips, journal, sharing                                              */
+/* ------------------------------------------------------------------ */
+
+async function loadNotes(badgeOnly = false): Promise<void> {
+  if (!badgeOnly) {
+    els.notes.replaceChildren();
+    els.notesIntro.textContent = 'Reading the tips...';
+  }
   try {
     const reply = await api('/notes');
-    if (!isRecord(reply) || !Array.isArray(reply.notes)) throw new Error('Could not read the notes.');
-    if (reply.locked === true) {
-      els.notesIntro.textContent = 'Notes unlock after your 2nd offer. Give it a try first!';
+    if (!isRecord(reply) || !Array.isArray(reply.notes)) throw new Error('Could not read the tips.');
+    const notes = reply.notes.filter(isNote);
+    if (badgeOnly) {
+      if (reply.locked !== true && notes.length) {
+        els.notesBadge.textContent = String(notes.length);
+        els.notesBadge.hidden = false;
+        replay(els.notesBadge, 'is-new');
+        setStatus(`${els.status.textContent ?? ''} Stuck? ${notes.length} tips unlocked.`);
+      }
       return;
     }
-    const notes = reply.notes.filter(isNote);
+    els.notesBadge.hidden = true;
+    if (reply.locked === true) {
+      els.notesIntro.textContent = 'Tips unlock after your 2nd offer. Have a go first!';
+      return;
+    }
     els.notesIntro.textContent = notes.length
-      ? 'Left by earlier visitors. Like the helpful ones so they rise to the top.'
-      : 'No notes yet. Finish today and leave the first one.';
+      ? 'Left by earlier visitors. Tap ♥ on the helpful ones so they rise to the top.'
+      : 'No tips yet. Finish today and leave the first one.';
     notes.forEach((note, index) => els.notes.append(noteItem(note, index)));
   } catch (error) {
-    els.notesIntro.textContent = error instanceof Error ? error.message : 'Could not read the notes.';
+    if (!badgeOnly) els.notesIntro.textContent = error instanceof Error ? error.message : 'Could not read the tips.';
   }
 }
 
@@ -403,6 +534,47 @@ function noteItem(note: PublicNote, index: number): HTMLLIElement {
     },
     [h('span', { className: 'sticky-text', text: note.text }), like]
   );
+}
+
+async function loadJournal(): Promise<void> {
+  els.journal.replaceChildren();
+  els.journalBadge.hidden = true;
+  try {
+    const reply = await api('/journal');
+    const entries = isRecord(reply) && Array.isArray(reply.entries) ? reply.entries.filter(isJournalEntry) : [];
+    const friends = entries.filter((entry) => entry.befriended).length;
+    els.journalIntro.textContent = entries.length
+      ? `${friends} befriended, ${entries.length - friends} spotted.${puzzle.streak > 1 ? ` ${puzzle.streak}-day streak.` : ''}`
+      : 'Empty for now. Meet today’s nookling to fill your first page.';
+    entries.forEach((entry, index) => {
+      const { creature, place } = generateDay(entry.seed);
+      els.journal.append(
+        h(
+          'div',
+          {
+            className: `card${entry.befriended ? '' : ' card-spotted'} card-${creature.rarity}`,
+            style: { '--card-ground': place.ground, 'animation-delay': `${index * motion.stagger}ms` },
+          },
+          [
+            gridCanvas(creatureGrid(creature, 'idle'), 2, creature.name),
+            h('span', { className: 'card-name', text: creature.name }),
+            h('span', { className: 'card-meta', text: `${RARITY_LABELS[creature.rarity]} · ${entry.date.slice(5)}` }),
+            h('span', {
+              className: 'stamp',
+              text: entry.befriended ? 'FRIEND' : 'SPOTTED',
+              style: { 'animation-delay': `${index * motion.stagger + motion.base}ms` },
+            }),
+          ]
+        )
+      );
+    });
+    const empties = (7 - (entries.length % 7)) % 7 || (entries.length === 0 ? 7 : 0);
+    for (let index = 0; index < empties; index += 1) {
+      els.journal.append(h('div', { className: 'card card-empty', text: '?' }));
+    }
+  } catch (error) {
+    els.journalIntro.textContent = error instanceof Error ? error.message : 'Could not open the journal.';
+  }
 }
 
 function setupNoteForm(): void {
@@ -439,14 +611,13 @@ function setupNoteForm(): void {
       await api('/notes', { method: 'POST', body: JSON.stringify(readNoteDraft()) });
       puzzle.noteLeft = true;
       els.noteForm.hidden = true;
-      setStatus('Your note is pinned to the hedge for the next visitor.');
+      setStatus('Your tip is pinned for the next visitor.');
       renderResult();
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Could not pin that note.');
     }
   });
 }
-
 function readNoteDraft(): NoteDraft {
   const template = Number(els.noteTemplate.value) || 0;
   const draft: NoteDraft = { template };
@@ -457,40 +628,6 @@ function readNoteDraft(): NoteDraft {
   if (templateNeedsSlot(template)) draft.slot = Number(els.noteSlot.value) || 0;
   return draft;
 }
-
-function isJournalEntry(value: unknown): value is JournalEntry {
-  return isRecord(value) && typeof value.seed === 'string' && typeof value.date === 'string' && typeof value.tries === 'number';
-}
-
-async function loadJournal(): Promise<void> {
-  els.journal.replaceChildren();
-  try {
-    const reply = await api('/journal');
-    const entries = isRecord(reply) && Array.isArray(reply.entries) ? reply.entries.filter(isJournalEntry) : [];
-    els.journalIntro.textContent = entries.length
-      ? `${entries.length} ${entries.length === 1 ? 'nookling' : 'nooklings'} befriended.${puzzle.streak > 1 ? ` ${puzzle.streak}-day streak.` : ''}`
-      : 'Empty for now. Befriend today’s nookling to fill your first page.';
-    entries.forEach((entry, index) => {
-      const { creature, place } = generateDay(entry.seed);
-      els.journal.append(
-        h('div', { className: 'card', style: { '--card-ground': place.ground, 'animation-delay': `${index * motion.stagger}ms` } }, [
-          gridCanvas(creatureGrid(creature, 'idle'), 2, creature.name),
-          h('span', { className: 'card-name', text: creature.name }),
-          h('span', { text: `${entry.date.slice(5)} · ${entry.tries}/${MAX_TRIES}` }),
-          h('span', { className: 'stamp', text: 'FRIEND', style: { 'animation-delay': `${index * motion.stagger + motion.base}ms` } }),
-        ])
-      );
-    });
-    // Empty slots make the week's page feel like something to complete.
-    const empties = (7 - (entries.length % 7)) % 7 || (entries.length === 0 ? 7 : 0);
-    for (let index = 0; index < empties; index += 1) {
-      els.journal.append(h('div', { className: 'card card-empty', text: '?' }));
-    }
-  } catch (error) {
-    els.journalIntro.textContent = error instanceof Error ? error.message : 'Could not open the journal.';
-  }
-}
-
 async function share(): Promise<void> {
   els.shareButton.disabled = true;
   try {
@@ -511,8 +648,8 @@ async function share(): Promise<void> {
 /* Tabs and startup                                                    */
 /* ------------------------------------------------------------------ */
 
-type TabName = 'offer' | 'notes' | 'journal' | 'help';
-const TABS: readonly TabName[] = ['offer', 'notes', 'journal', 'help'];
+type TabName = 'play' | 'notes' | 'journal';
+const TABS: readonly TabName[] = ['play', 'notes', 'journal'];
 
 function showTab(name: TabName): void {
   for (const tab of TABS) {
@@ -521,7 +658,6 @@ function showTab(name: TabName): void {
   }
   if (name === 'notes') void loadNotes();
   if (name === 'journal') void loadJournal();
-  if (name === 'help') journeys.helpOpened();
 }
 
 function bindControls(): void {
@@ -530,37 +666,45 @@ function bindControls(): void {
   els.noteButton.addEventListener('click', () => {
     els.noteForm.hidden = !els.noteForm.hidden;
   });
-  els.journalButton.addEventListener('click', () => showTab('journal'));
-  $('#tab-offer').addEventListener('click', () => showTab('offer'));
-  $('#tab-notes').addEventListener('click', () => showTab('notes'));
-  $('#tab-journal').addEventListener('click', () => showTab('journal'));
-  $('#tab-help').addEventListener('click', () => showTab('help'));
-  window.addEventListener('resize', fitScene);
+  $('#help-button').addEventListener('click', () => {
+    journeys.helpOpened();
+    showIntro();
+  });
+  $('#intro-start').addEventListener('click', closeIntro);
+  els.intro.addEventListener('cancel', closeIntro);
+  els.revealClose.addEventListener('click', closeReveal);
+  els.reveal.addEventListener('cancel', closeReveal);
+  for (const tab of TABS) $(`#tab-${tab}`).addEventListener('click', () => showTab(tab));
   setupNoteForm();
 }
 
 async function start(): Promise<void> {
   try {
     const reply = await api('/puzzle');
-    if (!isPuzzle(reply)) throw new Error('The hedge answered in riddles. Reload to try again.');
+    if (!isPuzzle(reply)) throw new Error('The woods answered in riddles. Reload to try again.');
     puzzle = reply;
     game = reply.game;
-    const { creature, place } = day();
+    today = generateDay(puzzle.seed);
+    const { creature, place, hideout } = today;
     applyTheme(place, creature);
-    els.placeName.textContent = `${place.name} · ${puzzle.date}`;
-    scene = new Scene(els.scene, puzzle.seed, creature, place, puzzle.hedge);
-    scene.setReveal(bestReveal(), true);
+    els.placeName.textContent = place.name;
+    els.scene.setAttribute('aria-label', `A nookling hiding in ${HIDEOUT_LABELS[hideout]}, ${place.name}`);
+    scene = new Scene(els.scene, puzzle.seed, today, puzzle.hedge);
+    scene.setReveal(game.finished ? 3 : trustLevel(), true);
     if (game.befriended) scene.setBefriended(true);
-    fitScene();
     bindControls();
     renderAll();
 
     const visitors = puzzle.stats.players;
-    if (game.befriended) setStatus(`${creature.name} is already your friend. Come back tomorrow for a new one.`);
-    else if (game.finished) setStatus(`${creature.name} stayed hidden today. A new nookling comes tomorrow.`);
+    if (game.befriended) setStatus(`${creature.name} is your friend. A new nookling comes tomorrow.`);
+    else if (game.finished) setStatus(`${creature.name} is hiding again. A new nookling comes tomorrow.`);
     else if (game.rows.length) setStatus(`${creature.name} is still watching you. ${MAX_TRIES - game.rows.length} offers left.`);
-    else setStatus(`Something is rustling in the ${place.name.toLowerCase()}. ${visitors ? `${visitors} visitors so far today.` : 'You are the first visitor today!'}`);
+    else
+      setStatus(
+        `Something is hiding in ${HIDEOUT_LABELS[hideout]}. ${visitors ? `${visitors} visitors so far today.` : 'You are the first visitor today!'}`
+      );
 
+    if (!hasSeenIntro() && !game.finished) showIntro();
     journeys.appReady();
     if (!game.finished) journeys.start();
   } catch (error) {

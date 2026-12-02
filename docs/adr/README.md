@@ -10,3 +10,5 @@ One file per decision, numbered, never rewritten; supersede with a new ADR inste
 | [0004](0004-pixel-art-in-code-no-engine.md) | Draw pixel art in code with canvas, no game engine | Accepted |
 | [0005](0005-design-tokens-and-daily-theme.md) | Design tokens, component CSS and a per-day theme | Accepted |
 | [0006](0006-community-mechanics.md) | Growing hedge, fixed-phrase notes, replies under one pinned comment | Accepted |
+| [0007](0007-worldbuilding-and-hd-rendering.md) | Places with their own hiding spots, rendered at device resolution | Accepted |
+| [0008](0008-onboarding-reward-card-spotted.md) | Brief onboarding, a reward card, and "spotted" entries for misses | Accepted |

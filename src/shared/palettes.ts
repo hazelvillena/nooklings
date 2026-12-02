@@ -7,7 +7,7 @@
 
 /** The parts a nookling is assembled from. */
 export const BODIES = ['round', 'pear', 'wide', 'bean'] as const;
-export const CROWNS = ['petals', 'bunny', 'sprout', 'round-ears', 'antennae', 'tuft'] as const;
+export const CROWNS = ['petals', 'bunny', 'sprout', 'round-ears', 'antennae', 'tuft', 'horns', 'spikes', 'leaf-crest'] as const;
 export const PATTERNS = ['plain', 'belly', 'spots', 'stripe', 'cheeks'] as const;
 export const EYES = ['dot', 'big', 'sleepy'] as const;
 
@@ -32,9 +32,33 @@ export const CREATURE_PALETTES: readonly CreaturePalette[] = [
 ];
 
 
-/** A place is a full scene palette: sky/ground, path, hedge and outline. */
+/** Where today's nookling hides. Every hideout has a dark opening it peeks out of. */
+export const HIDEOUTS = ['hedge', 'stump', 'log', 'rocks', 'roots'] as const;
+export type Hideout = (typeof HIDEOUTS)[number];
+
+export const HIDEOUT_LABELS: Record<Hideout, string> = {
+  hedge: 'a hollow in the hedge',
+  stump: 'an old tree stump',
+  log: 'a fallen log',
+  rocks: 'a pile of mossy rocks',
+  roots: 'the roots of a big tree',
+};
+
+/** Scenery scattered around the hideout to build the place. */
+export const PROPS = ['tree', 'pine', 'stone', 'flowers', 'mushroom', 'reeds', 'fence', 'pillar', 'pole', 'leaves', 'snow', 'tuft'] as const;
+export type Prop = (typeof PROPS)[number];
+
+/** Water feature along the top of the scene, if any. */
+export type Water = 'none' | 'river' | 'paddies' | 'pond';
+
+/**
+ * A place is a full scene palette plus what grows there and where a
+ * nookling can hide. Earthy, varied places keep the look for everyone.
+ */
 export type Place = {
   name: string;
+  /** One line of field-guide flavour for the place. */
+  lore: string;
   ground: string;
   groundDots: string;
   path: string;
@@ -44,11 +68,16 @@ export type Place = {
   outline: string;
   flower: string;
   flowerCenter: string;
+  water: Water;
+  waterColor: string;
+  hideouts: readonly Hideout[];
+  props: readonly Prop[];
 };
 
 export const PLACES: readonly Place[] = [
   {
     name: 'Meadow',
+    lore: 'Warm grass, bees, and a path everyone takes.',
     ground: '#b8de6f',
     groundDots: '#8cbf4a',
     path: '#e6d79c',
@@ -58,33 +87,65 @@ export const PLACES: readonly Place[] = [
     outline: '#1a1f16',
     flower: '#e0552e',
     flowerCenter: '#ffd23f',
+    water: 'none',
+    waterColor: '#7fd3e0',
+    hideouts: ['hedge', 'stump', 'roots'],
+    props: ['tree', 'flowers', 'flowers', 'stone', 'tuft', 'fence'],
+  },
+  {
+    name: 'Pine ridge',
+    lore: 'Cold air, deep shade, snow that never quite melts.',
+    ground: '#8fb5a0',
+    groundDots: '#6f9584',
+    path: '#e8efe9',
+    hedgeLight: '#5f9a76',
+    hedge: '#2f6b55',
+    hedgeShade: '#1d4a3d',
+    outline: '#141e1f',
+    flower: '#f3efe2',
+    flowerCenter: '#7fd3e0',
+    water: 'none',
+    waterColor: '#a8dbe8',
+    hideouts: ['rocks', 'log', 'roots'],
+    props: ['pine', 'pine', 'snow', 'stone', 'snow', 'tuft'],
+  },
+  {
+    name: 'Riverbank',
+    lore: 'Smooth pebbles, reeds, and the sound of water.',
+    ground: '#c9d77a',
+    groundDots: '#a7b85a',
+    path: '#efe2b4',
+    hedgeLight: '#88b84f',
+    hedge: '#5a8f3c',
+    hedgeShade: '#3a6630',
+    outline: '#1b2016',
+    flower: '#7f67d6',
+    flowerCenter: '#ffd23f',
+    water: 'river',
+    waterColor: '#5fb7c9',
+    hideouts: ['log', 'roots', 'rocks'],
+    props: ['reeds', 'reeds', 'stone', 'tree', 'tuft', 'flowers'],
   },
   {
     name: 'Mushroom grove',
+    lore: 'Damp moss and caps taller than a nookling.',
     ground: '#2fae95',
     groundDots: '#1f8a76',
-    path: '#5fe39f',
-    hedgeLight: '#ff9cc2',
-    hedge: '#e2629a',
-    hedgeShade: '#a8406f',
+    path: '#9ee6b4',
+    hedgeLight: '#6fd0a0',
+    hedge: '#2e8f6d',
+    hedgeShade: '#1d6250',
     outline: '#16222a',
-    flower: '#ffffff',
-    flowerCenter: '#ff9cc2',
-  },
-  {
-    name: 'Paddy at dusk',
-    ground: '#5b78d9',
-    groundDots: '#4560bf',
-    path: '#e9dcae',
-    hedgeLight: '#5fb38f',
-    hedge: '#2f8a74',
-    hedgeShade: '#1f5f5a',
-    outline: '#1b1d3a',
-    flower: '#f4e9c8',
-    flowerCenter: '#ffb3c7',
+    flower: '#e2629a',
+    flowerCenter: '#fff3c4',
+    water: 'none',
+    waterColor: '#7fd3e0',
+    hideouts: ['stump', 'hedge', 'log'],
+    props: ['mushroom', 'mushroom', 'mushroom', 'tuft', 'stone', 'flowers'],
   },
   {
     name: 'Autumn lane',
+    lore: 'Crunchy leaves and a fence that leans a little.',
     ground: '#e3b45c',
     groundDots: '#c9913c',
     path: '#f3e2b0',
@@ -94,5 +155,43 @@ export const PLACES: readonly Place[] = [
     outline: '#2a1a14',
     flower: '#fff3c4',
     flowerCenter: '#7f2f24',
+    water: 'none',
+    waterColor: '#7fd3e0',
+    hideouts: ['hedge', 'log', 'stump'],
+    props: ['leaves', 'leaves', 'fence', 'tree', 'stone', 'mushroom'],
+  },
+  {
+    name: 'Mossy ruins',
+    lore: 'Old stones nobody remembers stacking.',
+    ground: '#9db58a',
+    groundDots: '#7f9870',
+    path: '#d8d3c0',
+    hedgeLight: '#9cc26a',
+    hedge: '#5f8a45',
+    hedgeShade: '#3f6234',
+    outline: '#1c1f1a',
+    flower: '#ffd23f',
+    flowerCenter: '#e0552e',
+    water: 'pond',
+    waterColor: '#5f9fb3',
+    hideouts: ['rocks', 'roots', 'hedge'],
+    props: ['pillar', 'pillar', 'stone', 'tuft', 'flowers', 'tree'],
+  },
+  {
+    name: 'Paddy at dusk',
+    lore: 'Flooded fields, humming wires, the last warm light.',
+    ground: '#5b78d9',
+    groundDots: '#4560bf',
+    path: '#e9dcae',
+    hedgeLight: '#5fb38f',
+    hedge: '#2f8a74',
+    hedgeShade: '#1f5f5a',
+    outline: '#1b1d3a',
+    flower: '#f4e9c8',
+    flowerCenter: '#ffb3c7',
+    water: 'paddies',
+    waterColor: '#4a62c9',
+    hideouts: ['hedge', 'stump', 'rocks'],
+    props: ['pole', 'tuft', 'tuft', 'reeds', 'stone', 'flowers'],
   },
 ];

@@ -5,6 +5,7 @@ import {
   colorDistance,
   evaluateOffer,
   generateDay,
+  HIDEOUTS,
   isValidNote,
   isValidOffer,
   LURES,
@@ -63,6 +64,23 @@ void describe('generateDay', () => {
   void it('visits every place over a month', () => {
     const places = new Set(Array.from({ length: 31 }, (_, day) => generateDay(`2026-12-${day}`).place.name));
     assert.equal(places.size, PLACES.length);
+  });
+
+  void it('hides only in spots its place allows, and uses every spot', () => {
+    const seen = new Set<string>();
+    for (let day = 0; day < 200; day += 1) {
+      const { place, hideout } = generateDay(`seed-${day}`);
+      assert.ok(place.hideouts.includes(hideout), `${hideout} is not allowed in ${place.name}`);
+      seen.add(hideout);
+    }
+    assert.equal(seen.size, HIDEOUTS.length);
+  });
+
+  void it('makes legendaries rare and commons common', () => {
+    const counts = { common: 0, uncommon: 0, rare: 0, legendary: 0 };
+    for (let day = 0; day < 2000; day += 1) counts[generateDay(`seed-${day}`).creature.rarity] += 1;
+    assert.ok(counts.common > counts.uncommon && counts.uncommon > counts.rare && counts.rare > counts.legendary);
+    assert.ok(counts.legendary > 0);
   });
 
   void it('keeps the nookling visibly different from its hedge', () => {

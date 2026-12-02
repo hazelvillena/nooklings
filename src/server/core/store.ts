@@ -112,7 +112,8 @@ export async function getJournal(userId: string): Promise<JournalEntry[]> {
       typeof parsed.date === 'string' &&
       typeof parsed.tries === 'number'
     ) {
-      entries.push({ seed: parsed.seed, date: parsed.date, tries: parsed.tries });
+      const befriended = typeof parsed.befriended === 'boolean' ? parsed.befriended : true;
+      entries.push({ seed: parsed.seed, date: parsed.date, tries: parsed.tries, befriended });
     }
   }
   return entries.sort((a, b) => b.date.localeCompare(a.date));

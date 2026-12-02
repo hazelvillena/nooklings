@@ -8,5 +8,6 @@ Everything about how Nooklings is designed and built. Keep it current: update th
 | [game-design.md](game-design.md) | The daily loop, rules, rewards and community mechanics |
 | [architecture.md](architecture.md) | Code map, data flow, Redis keys, API |
 | [design-system.md](design-system.md) | Tokens, components, motion, pixel art rules |
+| [ux-audit.md](ux-audit.md) | Daily and cozy game research, what fell short, what changed |
 | [adr/](adr/) | Architecture decision records, one per decision |
 | [TEMPLATE-README.md](TEMPLATE-README.md) | The original README of Reddit's demo template we started from |

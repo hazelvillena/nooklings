@@ -20,9 +20,11 @@
 | Group | Tokens |
 | --- | --- |
 | Color | `--color-ink`, `--color-paper`, `--color-paper-deep`, `--color-paper-line`, `--color-highlight`, `--color-sticky`, `--color-ink-soft` |
-| Feedback | `--color-loves` (pink ♥), `--color-curious` (yellow ?), `--color-ignores` (grey z). The only feedback colors. |
+| Feedback | `--color-loves` (coral ♥), `--color-curious` (yellow ?), `--color-ignores` (grey z). The only feedback colors. |
 | Per day | `--place-ground`, `--place-ground-dots`, `--place-hedge`, `--place-hedge-light`, `--accent`, `--accent-ink` |
-| Type | `--font-family` (Pixelify Sans, OFL), `--text-xs` 11 to `--text-xl` 21, `--weight-regular`, `--weight-bold` |
+| Rarity | `--color-rarity-common` (stone), `-uncommon` (green), `-rare` (blue), `-legendary` (gold) |
+| Overlay | `--color-scrim` (dialog backdrop), `--color-sheen` (legendary card shine) |
+| Type | `--font-family` (Pixelify Sans, OFL), `--text-xs` 11 to `--text-2xl` 26, `--weight-regular`, `--weight-bold` |
 | Space | `--space-1` 2px to `--space-6` 16px, on a 2px pixel grid |
 | Border, shadow | `--border` 2px ink; `--shadow-sm/md/lg` 2/3/4px hard offsets, never blurred |
 | Motion | `--duration-instant` 80, `fast` 140, `base` 240, `slow` 420 ms; `--stagger` 90 ms; `--ease-out`, `--ease-pop` (overshoot) |
@@ -43,26 +45,46 @@
 | `.chip-toggle` | Small toggle (like); `aria-pressed` |
 | `.card`, `.card-name`, `.card-empty`, `.stamp` | Journal entry; background via `--card-ground` |
 | `.select` | Pixel-styled select |
+| `.icon-button` | Small square button in a titlebar (help **?**) |
+| `.hud`, `.hud-group`, `.hud-label` | Always-visible meters under the scene |
+| `.pips`, `.pip`, `.pip-heart`, `.pip-dot`, `.is-on`, `.is-new` | Count display; `is-new` pops a pip when it fills |
+| `.badge`, `.is-new` | Count on a tab ("3", "+1"); bounces when it appears |
+| `.legend-line` | Inline ♥ ? z legend that stays on screen |
+| `.button-big` | The one main action on a screen |
+| `.tile-order` | 1-2-3 badge on a picked tile |
+| `.slot.is-next` | The slot the next pick lands in; breathes |
+| `.mark.is-pending`, `.is-flipping` | A mark waits hidden until its reaction plays, then flips in |
+| `.modal`, `.modal-cta` | `<dialog>` window with a scrim and one full-width action |
+| `.steps`, `.step-icon`, `.step-marks` | Onboarding lines with an icon each; stagger in |
+| `.reveal`, `.reveal-art`, `.reveal-name`, `.is-spotted` | Reward card; `is-spotted` greys it for a miss |
+| `.rarity`, `[data-rarity]` | Rarity tag; color via `--rarity-color` set by `data-rarity` |
+| `.facts` | Two-column field record (`<dl>`) |
+| `.stamp-big` | Large stamp on the reward card; thumps in after a beat |
+| `.card-meta`, `.card-spotted`, `.card-rare`, `.card-legendary` | Journal card variants: greyed miss, blue or gold border, gold sheen |
+| `[hidden]` | Always hides, whatever the component's `display` |
 
 ## Motion principles
 
 1. **Creatures move in steps, UI moves in springs.** Sprites bob on a 520 ms two-frame cycle; UI uses `--ease-pop`.
-2. **Sequence, don't swarm.** Reactions play one lure at a time (flight 380 ms, hold 650 ms); marks and cards stagger by 90 ms.
-3. **Every action answers.** Picking a lure presses the tile, the offer button nudges when ready, likes pop, stamps thump.
-4. **Reduced motion is honored.** CSS durations and `motion.ts` timings drop to 0, and the bob stops.
-5. **Haptics are decoration.** A short tap on pick and on a heart where supported; never required.
+2. **Sequence, don't swarm.** Reactions play one lure at a time (flight 300 ms, hold 480 ms, hop 700 ms); each mark flips in only when its lure's reaction plays; onboarding lines and cards stagger by 90 ms.
+3. **One payoff per game.** The reward card waits for the hop to finish, the creature hops in, then the stamp thumps a beat later.
+4. **Every action answers.** Picking a lure reacts on pointer-down with a number badge, the next slot breathes, the offer button nudges when ready, trust hearts pop, tab badges bounce, likes pop.
+5. **Reduced motion is honored.** CSS durations and `motion.ts` timings drop to 0, and the bob stops.
+6. **Haptics are decoration.** A short tap on pick and on a heart where supported; never required.
 
 ## Pixel art rules
 
-- Draw at 1 unit = 1 pixel; scale by whole numbers only; `image-rendering: pixelated`.
+- Draw at 1 unit = 1 pixel. Small sprites (lures, cards) scale by whole numbers with `image-rendering: pixelated`.
+- The scene draws at device resolution: the canvas backing store is `devicePixelRatio` x its CSS size, the art grid is scaled by a fractional factor, and every art pixel's edges are rounded to whole device pixels, so it stays sharp with no seams. Static layers (ground, rim) are cached offscreen.
 - Every shape gets one `outline()` pass in the place's outline color, so parts read as one drawing.
 - Light from the top left: `light` on the upper-left edge, `shade` on the lower-right.
-- Nooklings are 32x32, lures 12x10, the scene 160x112.
+- Nooklings are 32x32, lures 12x10, the scene 200x128, props 28x32.
 - A nookling's body color must stand out from its hedge (enforced in `generateDay`, tested).
 - No image files and no AI-generated art. Hand-drawn assets from Hazel may replace code-drawn parts later; keep the same sizes.
 
 ## Adding things
 
-- **A place:** add an entry to `PLACES` in `src/shared/palettes.ts`. Scene, theme and UI pick it up.
+- **A place:** add an entry to `PLACES` in `src/shared/palettes.ts` with its water, props, hideouts and lore. Scene, theme and UI pick it up.
+- **A hiding spot or prop:** add it to `HIDEOUTS` or `PROPS` in `palettes.ts`, then draw it in `hideoutGrid()` or `propGrid()` in `src/client/world.ts`.
 - **A creature palette or part:** add to `CREATURE_PALETTES` or the part lists, then draw the part in `creatureGrid()`.
 - **A component:** add it to `components.css` using tokens only, then list it here.

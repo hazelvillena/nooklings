@@ -21,9 +21,19 @@
   --color-ink-soft: rgb(29 26 36 / 0.65);
 
   /* Reactions: the game's only "feedback colors". */
-  --color-loves: #ff5d8f;
+  --color-loves: #ff5a5f;
   --color-curious: #ffd23f;
   --color-ignores: #cfc6ae;
+
+  /* Rarity: a calm-to-loud ladder, readable on paper. */
+  --color-rarity-common: #8a8370;
+  --color-rarity-uncommon: #3f8f4a;
+  --color-rarity-rare: #3a6fd8;
+  --color-rarity-legendary: #d99a1e;
+
+  /* Scrim behind dialogs. */
+  --color-scrim: rgb(29 26 36 / 0.55);
+  --color-sheen: rgb(255 250 240 / 0.6);
 
   /* Per-day theme, replaced at runtime. Defaults are the Meadow. */
   --place-ground: #b8de6f;
@@ -40,6 +50,7 @@
   --text-md: 15px;
   --text-lg: 18px;
   --text-xl: 21px;
+  --text-2xl: 26px;
   --weight-regular: 400;
   --weight-bold: 600;
   --tracking-title: 2px;

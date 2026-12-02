@@ -95,10 +95,9 @@ api.post('/offer', async (c) => {
   let streak = await getStreak(userId, date);
   if (updated.finished) {
     await recordFinish(postId, updated.befriended, tries);
-    if (updated.befriended) {
-      await addToJournal(userId, { seed, date, tries });
-      if (!(await isDemoPost(postId))) streak = await bumpStreak(userId, date);
-    }
+    // Misses still go in the journal as "spotted", so every day adds a page.
+    await addToJournal(userId, { seed, date, tries, befriended: updated.befriended });
+    if (updated.befriended && !(await isDemoPost(postId))) streak = await bumpStreak(userId, date);
   }
 
   const [stats, hedge] = await Promise.all([getStats(postId), getHedge(postId)]);

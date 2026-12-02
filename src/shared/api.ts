@@ -16,7 +16,8 @@ export type Hedge = Record<Lure, number>;
 
 export type PublicNote = { id: string; text: string; likes: number; likedByMe: boolean };
 
-export type JournalEntry = { seed: string; date: string; tries: number };
+/** A journal page entry. Missed nooklings are kept as "spotted". */
+export type JournalEntry = { seed: string; date: string; tries: number; befriended: boolean };
 
 export type PuzzleResponse = {
   date: string;

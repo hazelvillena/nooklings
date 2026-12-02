@@ -15,18 +15,18 @@ export function emptyGrid(width: number, height: number): Grid {
   return Array.from({ length: height }, () => Array.from({ length: width }, () => null));
 }
 
-function set(grid: Grid, x: number, y: number, color: string | null): void {
+export function set(grid: Grid, x: number, y: number, color: string | null): void {
   const row = grid[y];
   if (!row || x < 0 || x >= row.length) return;
   row[x] = color;
 }
 
-function get(grid: Grid, x: number, y: number): string | null {
+export function get(grid: Grid, x: number, y: number): string | null {
   return grid[y]?.[x] ?? null;
 }
 
 /** Fill an ellipse. Used for bodies, ears, petals and hedge clumps. */
-function ellipse(grid: Grid, cx: number, cy: number, rx: number, ry: number, color: string): void {
+export function ellipse(grid: Grid, cx: number, cy: number, rx: number, ry: number, color: string): void {
   for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y += 1) {
     for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x += 1) {
       const dx = (x + 0.5 - cx) / rx;
@@ -113,6 +113,29 @@ export function creatureGrid(creature: Creature, expression: Expression = 'idle'
       }
       ellipse(grid, cx - 6, cy - shape.ry - 5, 1.6, 1.6, palette.accent);
       ellipse(grid, cx + 6, cy - shape.ry - 5, 1.6, 1.6, palette.accent);
+      break;
+    case 'horns':
+      for (let step = 0; step < 5; step += 1) {
+        const y = Math.round(cy - shape.ry - step + 2);
+        set(grid, cx - 5 - Math.floor(step / 2), y, '#f3efe2');
+        set(grid, cx - 6 - Math.floor(step / 2), y, '#f3efe2');
+        set(grid, cx + 4 + Math.floor(step / 2), y, '#f3efe2');
+        set(grid, cx + 5 + Math.floor(step / 2), y, '#f3efe2');
+      }
+      break;
+    case 'spikes':
+      for (let index = -2; index <= 2; index += 1) {
+        const x = cx + index * 3;
+        const top = Math.round(cy - shape.ry * Math.sqrt(Math.max(0, 1 - ((x - cx) / shape.rx) ** 2)));
+        for (let y = 0; y < 4; y += 1) {
+          set(grid, x, top - y, palette.accent);
+          if (y < 2) set(grid, x - 1, top - y, palette.accent);
+        }
+      }
+      break;
+    case 'leaf-crest':
+      ellipse(grid, cx + 2, cy - shape.ry - 2, 4.5, 2.2, '#7fc04a');
+      ellipse(grid, cx - 3, cy - shape.ry - 1, 3, 1.8, '#4f9a3a');
       break;
     case 'tuft':
       for (let index = -2; index <= 2; index += 1) {
@@ -342,6 +365,11 @@ export function lureGrid(lure: Lure): Grid {
 /* Drawing                                                             */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Draw a grid at (left, top) in art pixels, each art pixel `scale` device
+ * pixels wide. Edges are rounded to whole device pixels, so the art stays
+ * crisp at any size, even when the scale is not a whole number.
+ */
 export function drawGrid(
   ctx: CanvasRenderingContext2D,
   grid: Grid,
@@ -351,12 +379,16 @@ export function drawGrid(
 ): void {
   const scale = options.scale ?? 1;
   grid.forEach((row, y) => {
-    const py = top + y * scale;
-    if (options.clipBottom !== undefined && py >= options.clipBottom) return;
+    const artY = top + y;
+    if (options.clipBottom !== undefined && artY >= options.clipBottom) return;
+    const y0 = Math.round(artY * scale);
+    const y1 = Math.round((artY + 1) * scale);
     row.forEach((color, x) => {
       if (!color) return;
+      const x0 = Math.round((left + x) * scale);
+      const x1 = Math.round((left + x + 1) * scale);
       ctx.fillStyle = color;
-      ctx.fillRect(left + x * scale, py, scale, scale);
+      ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
     });
   });
 }

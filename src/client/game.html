@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="stylesheet" href="game.css" />
     <title>Nooklings</title>
   </head>
@@ -13,53 +13,70 @@
           <span class="window-close" aria-hidden="true"></span>
           <h1 class="window-title" id="title">NOOKLINGS</h1>
           <span class="window-meta" id="place-name"></span>
+          <button class="icon-button" id="help-button" type="button" aria-label="How to play">?</button>
         </header>
-        <div class="scene-frame" id="scene-frame">
-          <canvas id="scene" class="pixel" role="img" aria-label="A nookling hiding in a hedge"></canvas>
+        <div class="scene-frame">
+          <canvas id="scene" class="pixel" role="img" aria-label="A nookling hiding"></canvas>
         </div>
-        <p class="status" id="status" role="status" aria-live="polite">Something is rustling in the hedge...</p>
+        <div class="hud" aria-live="polite">
+          <div class="hud-group">
+            <span class="hud-label">Trust</span>
+            <span class="pips" id="trust" aria-label="Trust"></span>
+          </div>
+          <div class="hud-group">
+            <span class="hud-label">Offers left</span>
+            <span class="pips" id="offers-left" aria-label="Offers left"></span>
+          </div>
+        </div>
+        <p class="status" id="status" role="status" aria-live="polite">Something is rustling...</p>
       </section>
 
       <nav class="tabs" role="tablist" aria-label="Game sections">
-        <button class="tab" role="tab" id="tab-offer" aria-selected="true" aria-controls="panel-offer">Offer</button>
-        <button class="tab" role="tab" id="tab-notes" aria-selected="false" aria-controls="panel-notes">Notes</button>
-        <button class="tab" role="tab" id="tab-journal" aria-selected="false" aria-controls="panel-journal">Journal</button>
-        <button class="tab tab-end" role="tab" id="tab-help" aria-selected="false" aria-controls="panel-help">?</button>
+        <button class="tab" role="tab" id="tab-play" aria-selected="true" aria-controls="panel-play">Play</button>
+        <button class="tab" role="tab" id="tab-notes" aria-selected="false" aria-controls="panel-notes">
+          Tips <span class="badge" id="notes-badge" hidden></span>
+        </button>
+        <button class="tab" role="tab" id="tab-journal" aria-selected="false" aria-controls="panel-journal">
+          Journal <span class="badge" id="journal-badge" hidden></span>
+        </button>
       </nav>
 
-      <section class="window panel" role="tabpanel" id="panel-offer" aria-labelledby="tab-offer">
+      <section class="window panel" role="tabpanel" id="panel-play" aria-labelledby="tab-play">
         <div id="play-area">
-          <p class="hint">Pick 3 lures in order. Watch how it reacts.</p>
-          <div class="basket" id="basket" aria-label="Lures"></div>
+          <div class="basket" id="basket" aria-label="Lures. Tap 3, in order."></div>
           <div class="dish-row">
             <div class="dish" id="dish" aria-label="Your offering, in order"></div>
-            <button class="button button-primary" id="offer-button" type="button" disabled>Offer</button>
+            <button class="button button-primary button-big" id="offer-button" type="button" disabled>Offer</button>
           </div>
+          <p class="legend-line" id="legend">
+            <span class="mark mark-loves">♥</span> right spot
+            <span class="mark mark-curious">?</span> wrong spot
+            <span class="mark mark-ignores">z</span> not wanted
+          </p>
         </div>
         <ol class="history" id="history" aria-label="Your offers so far"></ol>
         <div class="result" id="result" hidden>
           <h2 id="result-title"></h2>
           <p id="result-copy"></p>
-          <div class="meters" id="bars" aria-label="How many tries everyone needed today"></div>
+          <div class="meters" id="bars" aria-label="How many offers everyone needed today"></div>
           <div class="actions">
             <button class="button button-primary" id="share-button" type="button">Share to comments</button>
-            <button class="button" id="note-button" type="button">Leave a note</button>
-            <button class="button" id="journal-button" type="button">Journal</button>
+            <button class="button" id="note-button" type="button">Leave a tip</button>
           </div>
           <form class="note-form" id="note-form" hidden>
-            <label for="note-template">Leave a note for the next visitor</label>
+            <label for="note-template">Leave a tip for the next visitor</label>
             <select class="select" id="note-template"></select>
             <select class="select" id="note-lure" hidden></select>
             <select class="select" id="note-slot" hidden></select>
             <p class="note-preview" id="note-preview"></p>
-            <button class="button button-primary" type="submit">Pin note to the hedge</button>
+            <button class="button button-primary" type="submit">Pin it</button>
           </form>
           <p class="tomorrow">A new nookling arrives at 7 PM ET.</p>
         </div>
       </section>
 
       <section class="window panel" role="tabpanel" id="panel-notes" aria-labelledby="tab-notes" hidden>
-        <h2>Notes on the hedge</h2>
+        <h2>Tips from today's visitors</h2>
         <p class="hint" id="notes-intro"></p>
         <ul class="notes" id="notes"></ul>
       </section>
@@ -69,18 +86,39 @@
         <p class="hint" id="journal-intro"></p>
         <div class="journal" id="journal"></div>
       </section>
-
-      <section class="window panel" role="tabpanel" id="panel-help" aria-labelledby="tab-help" hidden>
-        <h2>How to befriend a nookling</h2>
-        <p>Each day one new nookling hides in the hedge, the same one for everybody. It wants 3 of the 6 lures, in a certain order.</p>
-        <ul class="legend">
-          <li><span class="mark mark-loves">♥</span> It loves that lure in that spot.</li>
-          <li><span class="mark mark-curious">?</span> It wants that lure, but somewhere else.</li>
-          <li><span class="mark mark-ignores">z</span> Not interested at all.</li>
-        </ul>
-        <p>You have 5 offers. Lures it ignores fall into the hedge for everyone to see. Stuck after 2 offers? Read the notes earlier visitors left.</p>
-      </section>
     </main>
+
+    <!-- First-visit onboarding: one card, three lines, one button. -->
+    <dialog class="window modal" id="intro" aria-labelledby="intro-title">
+      <header class="window-titlebar">
+        <span class="window-close" aria-hidden="true"></span>
+        <h2 class="window-title" id="intro-title">HOW TO PLAY</h2>
+      </header>
+      <ol class="steps">
+        <li><span class="step-icon" id="intro-creature"></span><span><b>A nookling is hiding.</b> A new one every day.</span></li>
+        <li><span class="step-icon" id="intro-lures"></span><span><b>Offer 3 lures in order.</b> It wants a secret 3.</span></li>
+        <li>
+          <span class="step-icon step-marks"><span class="mark mark-loves">♥</span><span class="mark mark-curious">?</span><span class="mark mark-ignores">z</span></span>
+          <span><b>Read its reaction</b> and try again. 5 offers to win its trust.</span>
+        </li>
+      </ol>
+      <button class="button button-primary button-big modal-cta" id="intro-start" type="button">Let's go</button>
+    </dialog>
+
+    <!-- Reward card: shown after a befriend, or a "spotted" card after a miss. -->
+    <dialog class="window modal reveal" id="reveal" aria-labelledby="reveal-title">
+      <header class="window-titlebar">
+        <span class="window-close" aria-hidden="true"></span>
+        <h2 class="window-title" id="reveal-kicker">NEW FRIEND!</h2>
+      </header>
+      <div class="reveal-art" id="reveal-art"></div>
+      <h3 class="reveal-name" id="reveal-title"></h3>
+      <p class="rarity" id="reveal-rarity"></p>
+      <dl class="facts" id="reveal-facts"></dl>
+      <span class="stamp stamp-big" id="reveal-stamp">FRIEND</span>
+      <button class="button button-primary button-big modal-cta" id="reveal-close" type="button">Add to journal</button>
+    </dialog>
+
     <script type="module" src="game.ts"></script>
   </body>
 </html>

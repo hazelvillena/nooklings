@@ -1,5 +1,5 @@
 import { requestExpandedMode } from '@devvit/web/client';
-import { emptyHedge, generateDay, getUtcDate, LURES, type Hedge } from '../shared/nooklings';
+import { emptyHedge, generateDay, getUtcDate, HIDEOUT_LABELS, LURES, type Hedge } from '../shared/nooklings';
 import { Scene } from './scene';
 import { applyTheme } from './design/theme';
 
@@ -43,18 +43,17 @@ async function load(): Promise<{ seed: string; hedge: Hedge; players: number; be
 
 async function start(): Promise<void> {
   const { seed, hedge, players, befriended } = await load();
-  const { creature, place } = generateDay(seed);
+  const day = generateDay(seed);
+  const { creature, place, hideout } = day;
   applyTheme(place, creature);
   if (canvas) {
-    const scene = new Scene(canvas, seed, creature, place, hedge);
+    const scene = new Scene(canvas, seed, day, hedge);
     if (befriended) scene.setBefriended(true);
   }
   if (line) {
     line.textContent = befriended
       ? `${creature.name} is your friend. New one tomorrow!`
-      : players
-        ? `Something rustles in the ${place.name.toLowerCase()}. ${players} visitors today.`
-        : `Something rustles in the ${place.name.toLowerCase()}...`;
+      : `Something is hiding in ${HIDEOUT_LABELS[hideout]}.${players ? ` ${players} visitors today.` : ''}`;
   }
   if (startButton && befriended) startButton.textContent = 'Open journal';
 }
