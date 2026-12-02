@@ -1,0 +1,377 @@
+import { createRandom, hashString, type Creature, type Lure } from '../shared/nooklings';
+
+/**
+ * Pixel art drawn in code. A Grid is rows of CSS colors (or null for clear).
+ * Everything is built at 1 pixel = 1 grid cell and scaled up by the canvas
+ * with image-rendering: pixelated, so edges stay crisp at any size.
+ */
+export type Grid = (string | null)[][];
+
+export const INK = '#1d1a24';
+const WHITE = '#fffaf0';
+const BLUSH = '#ff8fa8';
+
+export function emptyGrid(width: number, height: number): Grid {
+  return Array.from({ length: height }, () => Array.from({ length: width }, () => null));
+}
+
+function set(grid: Grid, x: number, y: number, color: string | null): void {
+  const row = grid[y];
+  if (!row || x < 0 || x >= row.length) return;
+  row[x] = color;
+}
+
+function get(grid: Grid, x: number, y: number): string | null {
+  return grid[y]?.[x] ?? null;
+}
+
+/** Fill an ellipse. Used for bodies, ears, petals and hedge clumps. */
+function ellipse(grid: Grid, cx: number, cy: number, rx: number, ry: number, color: string): void {
+  for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y += 1) {
+    for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x += 1) {
+      const dx = (x + 0.5 - cx) / rx;
+      const dy = (y + 0.5 - cy) / ry;
+      if (dx * dx + dy * dy <= 1) set(grid, x, y, color);
+    }
+  }
+}
+
+/** Wrap every shape in a 1px ink outline, the look of the reference art. */
+export function outline(grid: Grid, color = INK): Grid {
+  const result = grid.map((row) => [...row]);
+  for (let y = 0; y < grid.length; y += 1) {
+    const row = grid[y] ?? [];
+    for (let x = 0; x < row.length; x += 1) {
+      if (get(grid, x, y)) continue;
+      const touches = get(grid, x - 1, y) || get(grid, x + 1, y) || get(grid, x, y - 1) || get(grid, x, y + 1);
+      if (touches) set(result, x, y, color);
+    }
+  }
+  return result;
+}
+
+/* ------------------------------------------------------------------ */
+/* Nooklings                                                           */
+/* ------------------------------------------------------------------ */
+
+export const CREATURE_SIZE = 32;
+
+export type Expression = 'idle' | 'blink' | 'loves' | 'curious' | 'ignores';
+
+/**
+ * Build one nookling from its parts. Layers go back to front: crown behind,
+ * body, pattern, face, then a single outline pass so the parts read as one
+ * hand-drawn creature rather than stacked stickers.
+ */
+export function creatureGrid(creature: Creature, expression: Expression = 'idle'): Grid {
+  const size = CREATURE_SIZE;
+  const grid = emptyGrid(size, size);
+  const { palette } = creature;
+  const random = createRandom(hashString(`${creature.name}:${creature.body}:${creature.crown}`));
+  const plump = creature.plumpness;
+
+  const cx = 16;
+  const cy = 20;
+  const shape = {
+    round: { rx: 8.5 + plump, ry: 8 + plump * 0.5 },
+    pear: { rx: 8 + plump, ry: 9 },
+    wide: { rx: 10.5 + plump, ry: 7 },
+    bean: { rx: 7.5 + plump * 0.5, ry: 9 + plump * 0.5 },
+  }[creature.body];
+
+  // Crown sits behind the body so the outline merges with it.
+  switch (creature.crown) {
+    case 'petals': {
+      const petals = 8;
+      for (let index = 0; index < petals; index += 1) {
+        const angle = (index / petals) * Math.PI * 2 + 0.3;
+        ellipse(grid, cx + Math.cos(angle) * (shape.rx - 1), cy + Math.sin(angle) * (shape.ry - 1), 3.6, 3.6, palette.base);
+      }
+      break;
+    }
+    case 'bunny':
+      ellipse(grid, cx - 4, cy - shape.ry - 3, 2.2, 5, palette.base);
+      ellipse(grid, cx + 4, cy - shape.ry - 3, 2.2, 5, palette.base);
+      ellipse(grid, cx - 4, cy - shape.ry - 3, 0.9, 3, palette.accent);
+      ellipse(grid, cx + 4, cy - shape.ry - 3, 0.9, 3, palette.accent);
+      break;
+    case 'sprout':
+      for (let y = 0; y < 5; y += 1) set(grid, cx, Math.round(cy - shape.ry - y), '#4f9a3a');
+      ellipse(grid, cx - 3, cy - shape.ry - 5, 3, 1.6, '#7fc04a');
+      ellipse(grid, cx + 3, cy - shape.ry - 6, 3, 1.6, '#7fc04a');
+      break;
+    case 'round-ears':
+      ellipse(grid, cx - shape.rx + 2, cy - shape.ry + 1, 3.2, 3.2, palette.base);
+      ellipse(grid, cx + shape.rx - 2, cy - shape.ry + 1, 3.2, 3.2, palette.base);
+      ellipse(grid, cx - shape.rx + 2, cy - shape.ry + 1, 1.5, 1.5, palette.accent);
+      ellipse(grid, cx + shape.rx - 2, cy - shape.ry + 1, 1.5, 1.5, palette.accent);
+      break;
+    case 'antennae':
+      for (let step = 0; step < 5; step += 1) {
+        set(grid, cx - 3 - Math.floor(step / 2), Math.round(cy - shape.ry - step), INK);
+        set(grid, cx + 3 + Math.floor(step / 2), Math.round(cy - shape.ry - step), INK);
+      }
+      ellipse(grid, cx - 6, cy - shape.ry - 5, 1.6, 1.6, palette.accent);
+      ellipse(grid, cx + 6, cy - shape.ry - 5, 1.6, 1.6, palette.accent);
+      break;
+    case 'tuft':
+      for (let index = -2; index <= 2; index += 1) {
+        const height = 4 - Math.abs(index);
+        for (let y = 0; y < height; y += 1) set(grid, cx + index, Math.round(cy - shape.ry - y), palette.shade);
+      }
+      break;
+  }
+
+  // Body with a soft highlight and shade, like gouache on a pixel grid.
+  ellipse(grid, cx, cy, shape.rx, shape.ry, palette.base);
+  if (creature.body === 'pear') ellipse(grid, cx, cy + 3, shape.rx + 1.5, shape.ry - 3, palette.base);
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      if (get(grid, x, y) !== palette.base) continue;
+      const dx = (x - cx) / shape.rx;
+      const dy = (y - cy) / shape.ry;
+      if (dx + dy > 0.95) set(grid, x, y, palette.shade);
+      else if (dx + dy < -0.9) set(grid, x, y, palette.light);
+    }
+  }
+
+  switch (creature.pattern) {
+    case 'belly':
+      ellipse(grid, cx, cy + shape.ry * 0.45, shape.rx * 0.55, shape.ry * 0.4, palette.light);
+      break;
+    case 'spots':
+      for (let index = 0; index < 5; index += 1) {
+        const x = Math.round(cx + (random() - 0.5) * shape.rx * 1.3);
+        const y = Math.round(cy + random() * shape.ry * 0.7);
+        if (get(grid, x, y)) {
+          set(grid, x, y, palette.accent);
+          set(grid, x + 1, y, palette.accent);
+        }
+      }
+      break;
+    case 'stripe':
+      for (let x = 0; x < size; x += 1) {
+        const y = Math.round(cy - shape.ry * 0.55);
+        if (get(grid, x, y)) set(grid, x, y, palette.shade);
+        if (get(grid, x, y + 1)) set(grid, x, y + 1, palette.shade);
+      }
+      break;
+    case 'cheeks':
+      break;
+    case 'plain':
+      break;
+  }
+
+  // Feet: two little nubs under the body.
+  const footY = Math.round(cy + shape.ry);
+  ellipse(grid, cx - 4, footY, 2, 1.2, palette.shade);
+  ellipse(grid, cx + 4, footY, 2, 1.2, palette.shade);
+
+  drawFace(grid, creature, expression, cx, cy - 1);
+  return outline(grid);
+}
+
+function drawFace(grid: Grid, creature: Creature, expression: Expression, cx: number, cy: number): void {
+  const eyeY = Math.round(cy - 1);
+  const left = cx - 4;
+  const right = cx + 3;
+
+  const happy = expression === 'loves';
+  const closed = expression === 'blink' || expression === 'ignores' || creature.eyes === 'sleepy';
+
+  for (const x of [left, right]) {
+    if (happy) {
+      // ^ ^ shaped happy eyes.
+      set(grid, x, eyeY, INK);
+      set(grid, x + 1, eyeY - 1, INK);
+      set(grid, x + 2, eyeY, INK);
+    } else if (closed) {
+      set(grid, x, eyeY, INK);
+      set(grid, x + 1, eyeY, INK);
+      set(grid, x + 2, eyeY, INK);
+    } else if (creature.eyes === 'big') {
+      for (let dy = -1; dy <= 1; dy += 1) for (let dx = 0; dx < 3; dx += 1) set(grid, x + dx, eyeY + dy, WHITE);
+      set(grid, x + 1, eyeY, INK);
+      set(grid, x + 2, eyeY, INK);
+      set(grid, x + 1, eyeY + 1, INK);
+      set(grid, x + 2, eyeY + 1, INK);
+    } else {
+      set(grid, x + 1, eyeY, INK);
+      set(grid, x + 1, eyeY + 1, INK);
+      set(grid, x + 2, eyeY, INK);
+      set(grid, x + 2, eyeY + 1, INK);
+      set(grid, x + 2, eyeY, WHITE);
+    }
+  }
+
+  if (creature.pattern === 'cheeks' || happy) {
+    set(grid, left - 1, eyeY + 2, BLUSH);
+    set(grid, left, eyeY + 2, BLUSH);
+    set(grid, right + 2, eyeY + 2, BLUSH);
+    set(grid, right + 3, eyeY + 2, BLUSH);
+  }
+
+  // Mouth: a tiny w when pleased, an o when curious, flat otherwise.
+  const mouthY = eyeY + 3;
+  if (expression === 'curious') {
+    set(grid, cx, mouthY, INK);
+    set(grid, cx, mouthY + 1, INK);
+  } else if (happy || expression === 'idle' || expression === 'blink') {
+    set(grid, cx - 1, mouthY, INK);
+    set(grid, cx, mouthY + 1, INK);
+    set(grid, cx + 1, mouthY, INK);
+  } else {
+    set(grid, cx - 1, mouthY + 1, INK);
+    set(grid, cx, mouthY + 1, INK);
+  }
+}
+
+/**
+ * A shadow version of a sprite: every pixel becomes one dark tone except the
+ * white eye glints, for the mysterious first look in the nook.
+ */
+export function silhouette(grid: Grid, shadow: string): Grid {
+  return grid.map((row) => row.map((color) => (color === null ? null : color === WHITE ? WHITE : shadow)));
+}
+
+/* ------------------------------------------------------------------ */
+/* Lures: 12x12 hand-placed sprites                                    */
+/* ------------------------------------------------------------------ */
+
+const LURE_ART: Record<Lure, { art: string[]; colors: Record<string, string> }> = {
+  berry: {
+    colors: { g: '#4f9a3a', r: '#e8443a', d: '#a82a2e', w: '#ffd1c4' },
+    art: [
+      '.....gg.....',
+      '....g..g....',
+      '...g....g...',
+      '..rrr..rrr..',
+      '.rwrrrrwrrr.',
+      '.rrrrdrrrrr.',
+      '.rrrdd.rrrd.',
+      '..rdd...rd..',
+      '...........',
+    ],
+  },
+  acorn: {
+    colors: { b: '#7a4a2a', c: '#b5793e', l: '#e0a860', s: '#5a3a20' },
+    art: [
+      '.....s......',
+      '...bbbbbb...',
+      '..bbbbbbbb..',
+      '..ssssssss..',
+      '...clllcc...',
+      '...cllccc...',
+      '...ccccc....',
+      '....ccc.....',
+      '.....c......',
+    ],
+  },
+  bell: {
+    colors: { y: '#ffd23f', o: '#e0a020', w: '#fff3c4', r: '#e8443a' },
+    art: [
+      '.....rr.....',
+      '....yyyy....',
+      '...ywyyyy...',
+      '...ywyyyy...',
+      '..yyyyyyyo..',
+      '..yyyyyyoo..',
+      '.yyyyyyyyoo.',
+      '.oooooooooo.',
+      '.....oo.....',
+    ],
+  },
+  feather: {
+    colors: { b: '#4a8fe0', l: '#8fc9ff', w: '#f3efe2', s: '#2d5aa3' },
+    art: [
+      '.........ll.',
+      '.......llbb.',
+      '......lbbb..',
+      '.....lbbs...',
+      '....lbbs....',
+      '...lbbs.....',
+      '..lbbs......',
+      '..bbs.......',
+      '.w..........',
+    ],
+  },
+  honey: {
+    colors: { j: '#f08c2e', h: '#ffc76b', w: '#fff3c4', l: '#b35a1f', c: '#e0d6c0' },
+    art: [
+      '...cccccc...',
+      '...llllll...',
+      '..jjjjjjjj..',
+      '..jwhhhhhj..',
+      '..jwhhhhhj..',
+      '..jhhhhhhj..',
+      '..jhhhhhjj..',
+      '...jjjjjj...',
+      '............',
+    ],
+  },
+  lamp: {
+    colors: { m: '#7a6a5a', y: '#fff3a0', o: '#ffd23f', g: '#e0a020', k: '#3a3440' },
+    art: [
+      '.....kk.....',
+      '....kkkk....',
+      '...kyyyyk...',
+      '..kyooooyk..',
+      '..kyooooyk..',
+      '..kyogggyk..',
+      '...kyyyyk...',
+      '....kkkk....',
+      '............',
+    ],
+  },
+};
+
+export function lureGrid(lure: Lure): Grid {
+  const { art, colors } = LURE_ART[lure];
+  const grid = emptyGrid(12, 10);
+  art.forEach((line, y) => {
+    for (let x = 0; x < line.length; x += 1) {
+      const key = line[x] ?? '.';
+      const color = colors[key];
+      if (color) set(grid, x, y + 1, color);
+    }
+  });
+  return outline(grid);
+}
+
+/* ------------------------------------------------------------------ */
+/* Drawing                                                             */
+/* ------------------------------------------------------------------ */
+
+export function drawGrid(
+  ctx: CanvasRenderingContext2D,
+  grid: Grid,
+  left: number,
+  top: number,
+  options: { clipBottom?: number; scale?: number } = {}
+): void {
+  const scale = options.scale ?? 1;
+  grid.forEach((row, y) => {
+    const py = top + y * scale;
+    if (options.clipBottom !== undefined && py >= options.clipBottom) return;
+    row.forEach((color, x) => {
+      if (!color) return;
+      ctx.fillStyle = color;
+      ctx.fillRect(left + x * scale, py, scale, scale);
+    });
+  });
+}
+
+/** Render a grid into its own small canvas, for buttons and journal cards. */
+export function gridCanvas(grid: Grid, scale: number, label: string): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  const height = grid.length;
+  const width = grid[0]?.length ?? 0;
+  canvas.width = width * scale;
+  canvas.height = height * scale;
+  canvas.className = 'pixel';
+  canvas.setAttribute('role', 'img');
+  canvas.setAttribute('aria-label', label);
+  const ctx = canvas.getContext('2d');
+  if (ctx) drawGrid(ctx, grid, 0, 0, { scale });
+  return canvas;
+}

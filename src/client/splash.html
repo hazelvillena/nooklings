@@ -4,22 +4,20 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="stylesheet" href="splash.css" />
-    <title>Daily Word</title>
+    <title>Nooklings</title>
   </head>
-  <body>
-    <!--
-      This is the lightweight inline/feed entry point. Keep it independent of
-      the full game bundle so Reddit can render a quick card in the feed.
-    -->
-    <main class="splash-card">
-      <div class="brand-mark" aria-hidden="true"><span>W</span></div>
-      <p class="eyebrow">A new puzzle every day</p>
-      <h1>Daily Word</h1>
-      <p class="intro">Guess the five-letter word in six tries. Share your spoiler-free score with the community.</p>
-      <button id="start-button" type="button">Play today’s word <span aria-hidden="true">→</span></button>
-      <p class="footnote">One word. Six guesses. Come back tomorrow.</p>
+  <body class="ground">
+    <!-- The feed card: today's scene with the nookling peeking, and one button. -->
+    <main class="feed">
+      <canvas id="scene" class="pixel" role="img" aria-label="Today's nookling peeking out of a hedge"></canvas>
+      <div class="feed-bar">
+        <div>
+          <h1>Nooklings</h1>
+          <p id="line">Something is rustling in the hedge...</p>
+        </div>
+        <button class="button button-primary" id="start-button" type="button">Coax it out</button>
+      </div>
     </main>
-    <!-- The splash controller only requests Devvit's expanded game entry. -->
     <script type="module" src="splash.ts"></script>
   </body>
 </html>

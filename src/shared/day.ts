@@ -1,0 +1,79 @@
+import { BODIES, CREATURE_PALETTES, CROWNS, EYES, PATTERNS, PLACES, type Body, type Crown, type CreaturePalette, type Eyes, type Pattern, type Place } from './palettes';
+import { createRandom, hashString, pick, shuffled } from './random';
+
+/**
+ * The daily content engine. A seed (the UTC date for daily posts) decides the
+ * nookling's parts, colors, name and temperament, plus the place it hides in.
+ * The answer is deliberately NOT derived here: see server/core/puzzle.ts.
+ */
+
+export type Creature = {
+  body: Body;
+  crown: Crown;
+  pattern: Pattern;
+  eyes: Eyes;
+  palette: CreaturePalette;
+  /** Small per-creature shape variation, 0..1. */
+  plumpness: number;
+  name: string;
+  temperament: string;
+};
+
+const NAME_STARTS = ['Pip', 'Bram', 'Moss', 'Tum', 'Fen', 'Wick', 'Dew', 'Nib', 'Clo', 'Bur', 'Ploo', 'Sor'];
+const NAME_ENDS = ['wort', 'ling', 'kin', 'bun', 'pod', 'let', 'sy', 'ble', 'nook', 'puff', 'tot', 'mop'];
+const TEMPERAMENTS = [
+  'shy but greedy',
+  'very curious',
+  'sleepy',
+  'a little vain',
+  'easily startled',
+  'fond of shiny things',
+  'picky',
+  'friendly once fed',
+];
+
+/** Same seed, same nookling and place, on every device and on the server. */
+export function generateDay(seed: string): { creature: Creature; place: Place } {
+  const random = createRandom(hashString(`look:${seed}`));
+  const creature: Creature = {
+    body: pick(random, BODIES),
+    crown: pick(random, CROWNS),
+    pattern: pick(random, PATTERNS),
+    eyes: pick(random, EYES),
+    palette: CREATURE_PALETTES[0] ?? fallbackPalette(),
+    plumpness: random(),
+    name: `${pick(random, NAME_STARTS)}${pick(random, NAME_ENDS)}`,
+    temperament: pick(random, TEMPERAMENTS),
+  };
+  const place = pick(random, PLACES);
+  // Pick a body color that stands out from the hedge, so the nookling never
+  // blends in. Palettes are tried in a seeded order; the most distant wins.
+  const candidates = shuffled(random, CREATURE_PALETTES);
+  creature.palette = candidates.reduce((best, palette) =>
+    colorDistance(palette.base, place.hedge) > colorDistance(best.base, place.hedge) * 1.35 ? palette : best
+  , candidates[0] ?? fallbackPalette());
+  return { creature, place };
+}
+
+/** UTC calendar date, YYYY-MM-DD. One puzzle per UTC day. */
+export function getUtcDate(date = new Date()): string {
+  return date.toISOString().slice(0, 10);
+}
+
+function fallbackPalette(): CreaturePalette {
+  const palette = CREATURE_PALETTES[0];
+  if (!palette) throw new Error('No creature palettes defined.');
+  return palette;
+}
+
+/** Rough perceptual distance between two #rrggbb colors (redmean formula). */
+export function colorDistance(a: string, b: string): number {
+  const parse = (hex: string) => [1, 3, 5].map((index) => parseInt(hex.slice(index, index + 2), 16) || 0);
+  const [r1 = 0, g1 = 0, b1 = 0] = parse(a);
+  const [r2 = 0, g2 = 0, b2 = 0] = parse(b);
+  const mean = (r1 + r2) / 2;
+  const dr = r1 - r2;
+  const dg = g1 - g2;
+  const db = b1 - b2;
+  return Math.sqrt((2 + mean / 256) * dr * dr + 4 * dg * dg + (2 + (255 - mean) / 256) * db * db);
+}

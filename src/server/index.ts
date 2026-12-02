@@ -5,7 +5,6 @@ import { api } from './routes/api';
 import { menu } from './routes/menu';
 import { triggers } from './routes/triggers';
 import { journeys } from './routes/journeys';
-import { forms } from './routes/forms';
 
 // `app` handles browser/API traffic. `internal` holds callbacks that Devvit
 // invokes for menus, forms, and scheduled or lifecycle triggers.
@@ -14,7 +13,6 @@ const internal = new Hono();
 
 // These suffixes match the endpoint paths registered in devvit.json.
 internal.route('/menu', menu);
-internal.route('/form', forms);
 internal.route('/triggers', triggers);
 
 // Game requests are made by the expanded client. Internal actions are invoked

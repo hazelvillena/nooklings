@@ -4,9 +4,9 @@ import { createDailyPost } from '../core/post';
 export const triggers = new Hono();
 
 /**
- * Scheduler target configured by the daily-word-post task in devvit.json.
+ * Scheduler target configured by the daily-nookling-post task in devvit.json.
  * The trigger has no request body: date and answer selection come from the
- * server's UTC clock and the bundled daily-words.json schedule.
+ * server UTC clock.
  */
 triggers.post('/daily-post', async (c) => {
   try {

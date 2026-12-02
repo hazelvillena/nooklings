@@ -1,52 +1,36 @@
-You are writing a Devvit web application that will be executed on Reddit.com.
+You are working on **Nooklings**, a Devvit Web daily game that runs on Reddit.com.
 
-## Tech Stack
+## Read first
 
-- **Frontend**: Phaser, Vite
-- **Backend**: Node.js v22 serverless environment (Devvit), Hono, TRPC
-- **Communication**: tRPC v11 for end-to-end type safety
+- `README.md` for what the game is.
+- `docs/` for plan, game design, architecture, design system and ADRs.
 
-## Layout & Architecture
+## Keep docs current
 
-- `/src/server`: **Backend Code**. This runs in a secure, serverless environment.
-  - `trpc.ts`: Defines the API router and procedures.
-  - `index.ts`: Main server entry point (Hono app).
-  - Access `redis`, `reddit`, and `context` here via `@devvit/web/server`.
-- `/src/client`: **Frontend Code**. This is executed inside of an iFrame on reddit.com
-  - To add an entrypoint, create a HTML file and add to the mapping inside of `devvit.json`
-  - Entrypoints:
-    - `game.html`: The main React entry point (Expanded View).
-    - `splash.html`: The initial React entry point (Inline View). This will be shown in the reddit.com feed. Please keep it fast and keep heavy dependencies inside of `game.html`
-- `/src/shared`: **Shared Code**. Code to share between the client and server
+- Update the matching page in `docs/` in the same change.
+- Add an ADR in `docs/adr/` (copy `0000-template.md`) for any decision someone may later ask "why?" about, and list it in `docs/adr/README.md`.
 
-## Frontend
+## Tech
 
-### Rules
+- Client: plain TypeScript + canvas, built by Vite (`src/client`). No React, no Phaser.
+- Server: Hono on Devvit's serverless Node runtime, Redis via `@devvit/web/server` (`src/server`).
+- Shared pure code: `src/shared` (import from `src/shared/nooklings.ts`).
 
-- Instead of `window.location` or `window.assign`, use `navigateTo` from `@devvit/web/client`
+## Rules
 
-### Limitations
-
-- `window.alert`: Use `showToast` or `showForm` from `@devvit/web/client`
-- File downloads: Use clipboard API with `showToast` to confirm
-- Geolocation, camera, microphone, and notifications web APIs: No alternatives
-- Inline script tags inside of `html` files: Use a script tag and separate js/ts file
+- Never send the answer to the client. It is computed only in `src/server/core/puzzle.ts`.
+- Styles: raw colors, sizes and durations only in `src/client/design/tokens.css`. Components in `components.css`. Screens do layout only.
+- Build dynamic DOM with `h()` from `src/client/design/dom.ts`. Animation timings come from `design/motion.ts`.
+- Use `navigateTo`, `showToast`, `showForm` from `@devvit/web/client` instead of `window.location` or `alert`.
+- No inline scripts in HTML. Keep the feed card (`splash.*`) light.
+- New menu endpoints must be registered in `devvit.json`.
+- Prefer type aliases, named exports, and no type casts.
+- Do not use `@devvit/public-api` or blocks code; this is Devvit Web only.
 
 ## Commands
 
-- `npm run type-check`: Check typescript types
-- `npm run lint`: Check the linter
-- `npm run test -- my-file-name`: Run tests isolated to a file
+- `npm run type-check`, `npm run lint`, `npm test`
+- `npm run build` then `npm run preview` for a local preview with fake data
+- `npm run dev` to playtest on Reddit (needs `devvit login`)
 
-## Code Style
-
-- Prefer type aliases over interfaces when writing typescript
-- Prefer named exports over default exports
-- Never cast typescript types
-
-## Global Rules
-
-- You may find code that references blocks or `@devvit/public-api` while building a feature. Do NOT use this code as this project is configured to use Devvit web only.
-- Whenever you add an endpoint for a new menu item action, ensure that you've added the corresponding mapping to `devvit.json` so that it is properly registered
-
-Docs: https://developers.reddit.com/docs/llms.txt.
+Docs: https://developers.reddit.com/docs/llms.txt

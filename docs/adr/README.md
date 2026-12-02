@@ -1,0 +1,12 @@
+# Architecture decision records
+
+One file per decision, numbered, never rewritten; supersede with a new ADR instead. Copy [0000-template.md](0000-template.md).
+
+| # | Decision | Status |
+| --- | --- | --- |
+| [0001](0001-start-from-reddit-demo-template.md) | Start from Reddit's daily game demo template | Accepted |
+| [0002](0002-lure-order-deduction-puzzle.md) | Lure-order deduction as the core puzzle | Accepted |
+| [0003](0003-seeded-daily-content-secret-answer.md) | Generate each day from a seed; keep the answer server-side | Accepted |
+| [0004](0004-pixel-art-in-code-no-engine.md) | Draw pixel art in code with canvas, no game engine | Accepted |
+| [0005](0005-design-tokens-and-daily-theme.md) | Design tokens, component CSS and a per-day theme | Accepted |
+| [0006](0006-community-mechanics.md) | Growing hedge, fixed-phrase notes, replies under one pinned comment | Accepted |

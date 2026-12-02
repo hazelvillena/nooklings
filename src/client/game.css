@@ -1,372 +1,186 @@
-/* Theme palette and system font stack for the Reddit embedded web view. */
-:root {
-  color-scheme: light;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  color: #202124;
-  background: #f6f7f8;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-}
+/* Game screen layout. Looks come from design/components.css. */
+@import './design/components.css';
 
-* {
-  box-sizing: border-box;
-}
-
-/*
- * The expanded post is a fixed-height iframe. Scrolling the whole document
- * would hide the keyboard or end actions, so the flex layout shares the
- * available dynamic viewport instead.
- */
-html,
-body {
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  overflow: hidden;
-  background: #f6f7f8;
-}
-
-body {
-  min-width: 320px;
-  height: 100vh;
-  height: 100dvh;
-}
-
-button {
-  font: inherit;
-}
-
-/* Header stays fixed; game-area receives the rest of the iframe height. */
-.game-shell {
-  width: 100%;
-  height: 100%;
+.shell {
+  max-width: 520px;
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-5) var(--space-6);
   display: flex;
   flex-direction: column;
-  align-items: center;
+  gap: var(--space-4);
+}
+
+.scene-frame {
+  display: flex;
+  background: var(--place-ground);
+  justify-content: center;
+  border-bottom: var(--border);
   overflow: hidden;
 }
 
-.topbar {
-  position: relative;
-  flex: 0 0 clamp(48px, 8dvh, 58px);
-  width: min(100%, 560px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-bottom: 1px solid #dfe1e5;
+#scene {
+  display: block;
 }
 
-.topbar h1 {
+.status {
   margin: 0;
-  font-size: clamp(20px, 4.5vw, 23px);
-  font-weight: 800;
-  letter-spacing: .14em;
+  padding: var(--space-3) var(--space-5);
+  min-height: 2.4em;
 }
 
-.icon-button {
-  position: absolute;
-  left: 12px;
+.status.is-new {
+  animation: rise var(--duration-base) var(--ease-out);
+}
+
+.panel {
+  padding: var(--space-5);
+}
+
+.panel[hidden] {
+  display: none;
+}
+
+.panel:not([hidden]) {
+  animation: rise var(--duration-base) var(--ease-out);
+}
+
+.panel h2 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-lg);
+}
+
+.hint {
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--color-ink-soft);
+}
+
+.basket {
   display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border: 1px solid #d5d8dc;
-  border-radius: 50%;
-  background: transparent;
-  color: #444950;
-  font-size: 17px;
-  font-weight: 700;
-  cursor: pointer;
+  grid-template-columns: repeat(6, 1fr);
+  gap: var(--space-3);
 }
 
-.icon-button:hover {
-  background: #eceef0;
-}
-
-.stats-button {
-  left: auto;
-  right: 12px;
-}
-
-.game-area {
-  width: min(100%, 560px);
-  min-height: 0;
+.dish-row {
   display: flex;
+  align-items: stretch;
+  gap: var(--space-4);
+  margin-top: var(--space-5);
+}
+
+.dish {
   flex: 1;
-  flex-direction: column;
-  align-items: center;
-  padding: clamp(6px, 1.5dvh, 12px) 12px max(8px, env(safe-area-inset-bottom));
-}
-
-.date-line {
-  flex: 0 0 auto;
-  margin: 1px 0 2px;
-  color: #737983;
-  font-size: clamp(9px, 1.6dvh, 10px);
-  font-weight: 800;
-  letter-spacing: .14em;
-}
-
-.message {
-  flex: 0 0 auto;
-  min-height: clamp(18px, 3dvh, 24px);
-  margin: 0;
-  color: #40444b;
-  font-size: clamp(11px, 1.9dvh, 13px);
-  font-weight: 650;
-  text-align: center;
-}
-
-.message.error {
-  color: #b42318;
-}
-
-/* Six rows by five columns. Width responds to the screen so the board,
-   keyboard, and finished-game actions can fit together on mobile. */
-.board {
-  width: min(100%, 360px, calc(83.333dvh - 245px));
-  aspect-ratio: 5 / 6;
-  flex: 0 1 auto;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  grid-template-rows: repeat(6, minmax(0, 1fr));
-  gap: clamp(3px, 1dvh, 5px);
-  margin: 2px auto clamp(6px, 1.5dvh, 15px);
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background: var(--color-paper-deep);
+  border: var(--border-width) dashed var(--color-ink);
+  border-radius: 0 0 40px 40px / 0 0 18px 18px;
 }
 
-/* Tile color classes are shared with the keyboard and help-dialog examples. */
-.tile {
-  display: grid;
-  place-items: center;
-  border: 2px solid #d3d6da;
-  background: transparent;
-  color: #202124;
-  font-size: clamp(20px, 7vw, 30px);
-  font-weight: 800;
-  line-height: 1;
-  text-transform: uppercase;
-}
-
-.tile.filled {
-  border-color: #858b94;
-  animation: pop .08s ease-out;
-}
-
-.tile.revealed {
-  border-color: transparent;
-  color: #fff;
-}
-
-.tile.correct,
-.key.correct,
-.sample.correct {
-  background: #538d4e;
-}
-
-.tile.present,
-.key.present,
-.sample.present {
-  background: #b59f3b;
-}
-
-.tile.absent,
-.key.absent,
-.sample.absent {
-  background: #787c82;
-}
-
-/* Keep the keyboard near the bottom edge so thumbs can reach it on phones. */
-.keyboard {
-  width: min(100%, 500px);
-  flex: 0 0 auto;
-  margin-top: auto;
-  display: flex;
-  flex-direction: column;
-  gap: clamp(4px, 1dvh, 7px);
-}
-
-.key-row {
-  display: flex;
-  justify-content: center;
-  gap: clamp(3px, 1vw, 5px);
-}
-
-.key {
-  min-width: 0;
-  height: clamp(34px, 7.2dvh, 49px);
-  flex: 1;
+.history {
+  list-style: none;
+  margin: var(--space-5) 0 0;
   padding: 0;
-  border: 0;
-  border-radius: 5px;
-  background: #dfe1e5;
-  color: #202124;
-  font-size: clamp(11px, 3.5vw, 14px);
-  font-weight: 750;
-  cursor: pointer;
-}
-
-.key:hover:not(:disabled) {
-  filter: brightness(.96);
-}
-
-.key:disabled {
-  cursor: default;
-}
-
-.key-wide {
-  flex: 1.5;
-  font-size: clamp(9px, 2.8vw, 11px);
-}
-
-/* End-of-game choices are separate, explicit actions. */
-.primary-button,
-.secondary-button {
-  min-height: 42px;
-  padding: 0 18px;
-  border: 0;
-  border-radius: 999px;
-  background: #202124;
-  color: #fff;
-  font-size: 13px;
-  font-weight: 750;
-  cursor: pointer;
-}
-
-.primary-button:hover,
-.secondary-button:hover {
-  background: #3b3d42;
-}
-
-.secondary-button {
-  border: 1px solid #c9cdd2;
-  background: #fff;
-  color: #30343a;
-}
-
-.secondary-button:hover {
-  background: #f0f1f2;
-}
-
-.end-actions {
   display: flex;
-  flex: 0 0 auto;
-  max-width: 100%;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.history li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-1) var(--space-3);
+  border-top: 1px dashed var(--color-paper-line);
+}
+
+.history .try {
+  width: 22px;
+  font-size: var(--text-sm);
+  color: var(--color-ink-soft);
+}
+
+.history .cell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.result {
+  margin-top: var(--space-5);
+  padding-top: var(--space-5);
+  border-top: var(--border);
+  animation: rise var(--duration-slow) var(--ease-out);
+}
+
+.result h2 {
+  font-size: var(--text-xl);
+}
+
+.result p {
+  margin: 0 0 var(--space-4);
+}
+
+.meters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: var(--space-4) 0 var(--space-5);
+}
+
+.actions {
+  display: flex;
   flex-wrap: wrap;
-  justify-content: center;
-  gap: 9px;
-  margin-top: 5px;
+  gap: var(--space-4);
 }
 
-/* Reserve extra height for share/copy controls after the final guess. */
-.game-area.game-finished .board {
-  width: min(100%, 360px, calc(83.333dvh - 267px));
-  margin-bottom: clamp(4px, 1dvh, 8px);
+.note-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+  padding: var(--space-4);
+  background: var(--color-highlight);
+  border: var(--border);
 }
 
-[hidden] {
-  display: none !important;
+.note-preview {
+  margin: 0;
 }
 
-.dialog {
-  width: min(90vw, 390px);
-  max-height: calc(100dvh - 32px);
-  overflow: auto;
-  padding: 25px;
-  border: 0;
-  border-radius: 14px;
-  box-shadow: 0 15px 60px rgb(0 0 0 / 25%);
-  color: #30343a;
-  line-height: 1.5;
+.tomorrow {
+  margin: var(--space-5) 0 0;
+  font-size: var(--text-sm);
+  color: var(--color-ink-soft);
 }
 
-.dialog::backdrop {
-  background: rgb(20 25 30 / 55%);
+.notes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
 }
 
-.dialog h2 {
-  margin: 0 0 12px;
-  font-size: 20px;
+.journal {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: var(--space-4);
 }
 
-.dialog p,
-.dialog li {
-  font-size: 14px;
+.legend {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
 }
 
-.dialog ul {
-  padding-left: 24px;
-}
-
-.dialog-close {
-  float: right;
-  border: 0;
-  background: transparent;
-  color: #555;
-  font-size: 26px;
-  cursor: pointer;
-}
-
-.sample {
-  display: inline-grid;
-  width: 23px;
-  height: 23px;
-  place-items: center;
-  color: white;
-  font-style: normal;
-}
-
-@keyframes pop {
-  from { transform: scale(.88); }
-  to { transform: scale(1); }
-}
-
-/* In a short landscape viewport, put board and keyboard side by side. */
-@media (max-height: 520px) and (orientation: landscape) {
-  .game-area {
-    flex-direction: row;
-    justify-content: center;
-    gap: 8px;
-    padding: 6px 4px;
-  }
-
-  .date-line,
-  .message {
-    display: none;
-  }
-
-  .board {
-    width: min(38vw, 45vh, 240px);
-    margin: 0;
-  }
-
-  .keyboard {
-    width: min(55vw, 420px);
-    margin: 0;
-    gap: 4px;
-  }
-
-  .key {
-    height: clamp(28px, 10vh, 42px);
-  }
-
-  .game-area.game-finished .board {
-    width: min(28vw, 35vh, 160px);
-  }
-
-  .game-area.game-finished .keyboard {
-    width: min(43vw, 300px);
-  }
-
-  .game-area.game-finished .end-actions {
-    flex-direction: column;
-    gap: 5px;
-    margin: 0;
-  }
-
-  .game-area.game-finished .primary-button,
-  .game-area.game-finished .secondary-button {
-    min-height: 36px;
-    padding-inline: 10px;
-    white-space: nowrap;
-  }
+.legend li {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
 }

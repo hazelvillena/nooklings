@@ -1,0 +1,109 @@
+/**
+ * Fake, in-memory version of the game API for previews outside Reddit.
+ * Used by the local Node preview server and by the browser preview build.
+ * NOT shipped to Reddit: Devvit only bundles src/.
+ */
+import {
+  createRandom,
+  emptyHedge,
+  evaluateOffer,
+  getUtcDate,
+  hashString,
+  isValidNote,
+  isValidOffer,
+  LURES,
+  MAX_TRIES,
+  renderNote,
+  shuffled,
+  type JournalEntry,
+  type PlayerGame,
+  type PublicNote,
+} from '../../src/shared/nooklings';
+
+export type MockReply = { status: number; body: unknown };
+
+export function createMockApi(initialSeed = getUtcDate()) {
+  let seed = initialSeed;
+  let game: PlayerGame = { rows: [], finished: false, befriended: false };
+  let noteLeft = false;
+  const stats = { players: 41, befriended: 29, distribution: [1, 4, 11, 9, 4] };
+  const hedge = { ...emptyHedge(), berry: 7, acorn: 3, bell: 5, feather: 2, honey: 4, lamp: 6 };
+  const notes: PublicNote[] = [
+    { id: 'a', text: 'It perked up at the bell.', likes: 12, likedByMe: false },
+    { id: 'b', text: 'Be patient. It is shy.', likes: 5, likedByMe: false },
+    { id: 'c', text: "Don't bother with the acorn.", likes: 3, likedByMe: false },
+  ];
+  const journal: JournalEntry[] = [
+    { seed: '2026-11-29', date: '2026-11-29', tries: 3 },
+    { seed: '2026-11-30', date: '2026-11-30', tries: 4 },
+    { seed: '2026-12-01', date: '2026-12-01', tries: 2 },
+  ];
+
+  /** Preview-only answer; the real one is salted on the server. */
+  const answer = () => shuffled(createRandom(hashString(`preview-answer:${seed}`)), LURES).slice(0, 3);
+  const ok = (body: unknown): MockReply => ({ status: 200, body });
+  const fail = (status: number, error: string): MockReply => ({ status, body: { error } });
+
+  return {
+    get seed() {
+      return seed;
+    },
+    /** Start a fresh day (new nookling, empty progress). */
+    setSeed(next: string) {
+      seed = next;
+      game = { rows: [], finished: false, befriended: false };
+      noteLeft = false;
+    },
+    answer,
+    handle(method: string, path: string, input: unknown): MockReply {
+      if (path.startsWith('/api/telemetry')) return ok({});
+      if (path === '/api/puzzle') return ok({ date: seed, seed, game, stats, hedge, streak: 4, noteLeft });
+      if (path === '/api/offer' && method === 'POST') {
+        const offer = typeof input === 'object' && input !== null ? Reflect.get(input, 'offer') : undefined;
+        if (!isValidOffer(offer)) return fail(400, 'Offer three different lures.');
+        if (game.finished) return fail(409, 'You already finished today.');
+        const result = evaluateOffer(offer, answer());
+        game = {
+          rows: [...game.rows, result],
+          befriended: result.befriended,
+          finished: result.befriended || game.rows.length + 1 >= MAX_TRIES,
+        };
+        result.offer.forEach((lure, index) => {
+          if (result.reactions[index] === 'ignores') hedge[lure] += 1;
+        });
+        if (game.finished) {
+          stats.players += 1;
+          if (game.befriended) {
+            const tries = game.rows.length;
+            stats.befriended += 1;
+            stats.distribution[tries - 1] = (stats.distribution[tries - 1] ?? 0) + 1;
+            journal.unshift({ seed, date: seed, tries });
+          }
+        }
+        return ok({ result, game, stats, hedge, streak: 5 });
+      }
+      if (path === '/api/notes' && method === 'GET') {
+        return ok({ locked: !game.finished && game.rows.length < 2, notes: [...notes].sort((a, b) => b.likes - a.likes) });
+      }
+      if (path === '/api/notes' && method === 'POST') {
+        if (!isValidNote(input)) return fail(400, 'That note is not valid.');
+        notes.push({ id: String(notes.length), text: renderNote(input), likes: 0, likedByMe: false });
+        noteLeft = true;
+        return ok({ ok: true });
+      }
+      if (path.startsWith('/api/notes/') && method === 'POST') {
+        const note = notes.find((item) => path === `/api/notes/${item.id}/like`);
+        if (!note) return fail(404, 'That note is gone.');
+        if (!note.likedByMe) {
+          note.likes += 1;
+          note.likedByMe = true;
+        }
+        return ok({ likes: note.likes });
+      }
+      if (path === '/api/journal') return ok({ entries: journal });
+      if (path === '/api/share-score') return ok({ ok: true, alreadyShared: false });
+      if (path === '/api/answer') return ok({ answer: answer() });
+      return fail(404, 'Not found');
+    },
+  };
+}

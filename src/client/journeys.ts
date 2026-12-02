@@ -5,13 +5,13 @@ import { telemetry } from '@devvit/analytics/client/reddit';
  *
  * game.ts decides when an event happens. This adapter explains which event is
  * sent and what its fields mean, keeping analytics calls separate from board
- * rendering, keyboard input, and Wordle rules.
+ * rendering, lure picking, and puzzle rules.
  *
  * The lifecycle is:
  *   1. appReady() after puzzle data and controls have rendered.
  *   2. start() when an unfinished game is ready for the player.
- *   3. guessCommitted() after the server accepts a guess.
- *   4. finish() when the player wins or uses the final guess.
+ *   3. offerCommitted() after the server accepts an offer.
+ *   4. finish() when the player wins or uses the final offer.
  *
  * The Devvit client SDK manages the Journey ID for us. It creates or reuses an
  * active ID in browser storage, expires it after an idle window, and attaches
@@ -20,7 +20,7 @@ import { telemetry } from '@devvit/analytics/client/reddit';
  * devvit.json enables the Journeys permission, and Reddit must separately
  * allowlist the app before events are ingested.
  *
- * We deliberately send no usernames, guessed words, or answer. Telemetry is
+ * We deliberately send no usernames, offered lures, or answer. Telemetry is
  * also best effort: these SDK calls return asynchronously, and game controls
  * do not wait for a receipt before responding to the player.
  */
@@ -44,33 +44,33 @@ export const journeys = {
   },
 
   /**
-   * Report one accepted guess in two complementary ways:
-   * - Interaction is a discrete action: the player submitted a guess.
-   * - Progress is how far the player is through the six-guess experience.
+   * Report one accepted offer in two complementary ways:
+   * - Interaction is a discrete action: the player submitted an offer.
+   * - Progress is how far the player is through the five-offer experience.
    *
-   * game.ts calls this only after the server accepts the guess. The count is
-   * safe to report; the actual letters and answer stay out of telemetry.
+   * game.ts calls this only after the server accepts the offer. The count is
+   * safe to report; the actual lures and answer stay out of telemetry.
    * Progress stops at 0.95 so Journey.End represents terminal completion.
    */
-  guessCommitted(guessCount: number): void {
-    void telemetry.interaction({ action: 'guess_submitted' });
+  offerCommitted(offerCount: number): void {
+    void telemetry.interaction({ action: 'offer_submitted' });
     void telemetry.progress({
-      progress: Math.min(guessCount / 6, 0.95),
-      action: 'guess_accepted',
+      progress: Math.min(offerCount / 5, 0.95),
+      action: 'offer_accepted',
     });
   },
 
   /**
-   * Close the active Journey after a win or the sixth accepted guess.
+   * Close the active Journey after a win or the fifth accepted offer.
    * `complete` means the experience reached its natural end; `game.win`
    * distinguishes a solved puzzle from an exhausted one. Devvit's generic
-   * score field carries guesses used for a win and zero for an unsuccessful
-   * run. This summary contains no guessed letters or answer.
+   * score field carries offers used for a win and zero for an unsuccessful
+   * run. This summary contains no offered lures or answer.
    */
-  finish(won: boolean, guessCount: number): void {
+  finish(won: boolean, offerCount: number): void {
     void telemetry.endJourney({
       complete: true,
-      game: { win: won, score: won ? guessCount : 0 },
+      game: { win: won, score: won ? offerCount : 0 },
     });
   },
 

@@ -1,0 +1,191 @@
+import { redis } from '@devvit/web/server';
+import {
+  emptyHedge,
+  isReaction,
+  isValidOffer,
+  LURES,
+  MAX_TRIES,
+  type DayStats,
+  type Hedge,
+  type JournalEntry,
+  type OfferResult,
+  type PlayerGame,
+} from '../../shared/nooklings';
+
+/**
+ * Every Redis key the game uses, in one place. Keys are per post (one post
+ * is one day's puzzle) and per user where they hold personal progress.
+ */
+export const keys = {
+  game: (postId: string, userId: string) => `nk:game:${postId}:${userId}`,
+  stats: (postId: string) => `nk:stats:${postId}`,
+  hedge: (postId: string) => `nk:hedge:${postId}`,
+  notes: (postId: string) => `nk:notes:${postId}`,
+  noteBodies: (postId: string) => `nk:note-bodies:${postId}`,
+  noteLikes: (postId: string, noteId: string) => `nk:note-likes:${postId}:${noteId}`,
+  noteLeft: (postId: string, userId: string) => `nk:note-left:${postId}:${userId}`,
+  shared: (postId: string, userId: string) => `nk:shared:${postId}:${userId}`,
+  journal: (userId: string) => `nk:journal:${userId}`,
+  streak: (userId: string) => `nk:streak:${userId}`,
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isOfferResult(value: unknown): value is OfferResult {
+  return (
+    isRecord(value) &&
+    isValidOffer(value.offer) &&
+    Array.isArray(value.reactions) &&
+    value.reactions.every(isReaction) &&
+    typeof value.befriended === 'boolean'
+  );
+}
+
+export async function getGame(postId: string, userId: string): Promise<PlayerGame> {
+  const raw = await redis.get(keys.game(postId, userId));
+  if (!raw) return { rows: [], finished: false, befriended: false };
+  const parsed: unknown = JSON.parse(raw);
+  if (
+    !isRecord(parsed) ||
+    !Array.isArray(parsed.rows) ||
+    !parsed.rows.every(isOfferResult) ||
+    typeof parsed.finished !== 'boolean' ||
+    typeof parsed.befriended !== 'boolean'
+  ) {
+    throw new Error('Saved game is invalid.');
+  }
+  return { rows: parsed.rows, finished: parsed.finished, befriended: parsed.befriended };
+}
+
+export async function saveGame(postId: string, userId: string, game: PlayerGame): Promise<void> {
+  await redis.set(keys.game(postId, userId), JSON.stringify(game));
+}
+
+/** Stats live in one hash: players, befriended, and t1..t5 for tries used. */
+export async function getStats(postId: string): Promise<DayStats> {
+  const hash = await redis.hGetAll(keys.stats(postId));
+  const count = (field: string) => Number(hash[field] ?? 0) || 0;
+  return {
+    players: count('players'),
+    befriended: count('befriended'),
+    distribution: Array.from({ length: MAX_TRIES }, (_, index) => count(`t${index + 1}`)),
+  };
+}
+
+export async function recordFinish(postId: string, befriended: boolean, tries: number): Promise<void> {
+  await redis.hIncrBy(keys.stats(postId), 'players', 1);
+  if (befriended) {
+    await redis.hIncrBy(keys.stats(postId), 'befriended', 1);
+    await redis.hIncrBy(keys.stats(postId), `t${tries}`, 1);
+  }
+}
+
+export async function getHedge(postId: string): Promise<Hedge> {
+  const hash = await redis.hGetAll(keys.hedge(postId));
+  const hedge = emptyHedge();
+  for (const lure of LURES) hedge[lure] = Number(hash[lure] ?? 0) || 0;
+  return hedge;
+}
+
+/** Lures the nookling ignored drop into the hedge for everyone to see. */
+export async function dropIntoHedge(postId: string, result: OfferResult): Promise<void> {
+  const ignored = result.offer.filter((_, index) => result.reactions[index] === 'ignores');
+  for (const lure of ignored) await redis.hIncrBy(keys.hedge(postId), lure, 1);
+}
+
+/* Journal and streaks --------------------------------------------- */
+
+export async function addToJournal(userId: string, entry: JournalEntry): Promise<void> {
+  await redis.hSet(keys.journal(userId), { [entry.seed]: JSON.stringify(entry) });
+}
+
+export async function getJournal(userId: string): Promise<JournalEntry[]> {
+  const hash = await redis.hGetAll(keys.journal(userId));
+  const entries: JournalEntry[] = [];
+  for (const raw of Object.values(hash)) {
+    const parsed: unknown = JSON.parse(raw);
+    if (
+      isRecord(parsed) &&
+      typeof parsed.seed === 'string' &&
+      typeof parsed.date === 'string' &&
+      typeof parsed.tries === 'number'
+    ) {
+      entries.push({ seed: parsed.seed, date: parsed.date, tries: parsed.tries });
+    }
+  }
+  return entries.sort((a, b) => b.date.localeCompare(a.date));
+}
+
+function previousDate(date: string): string {
+  const day = new Date(`${date}T00:00:00Z`);
+  day.setUTCDate(day.getUTCDate() - 1);
+  return day.toISOString().slice(0, 10);
+}
+
+/**
+ * A streak counts consecutive daily puzzles befriended. Demo posts do not
+ * touch it. Missing a day resets to 1 on the next befriend, never to zero
+ * mid-day, so the game stays gentle.
+ */
+export async function bumpStreak(userId: string, date: string): Promise<number> {
+  const hash = await redis.hGetAll(keys.streak(userId));
+  const last = hash.last;
+  const count = Number(hash.count ?? 0) || 0;
+  if (last === date) return count;
+  const next = last === previousDate(date) ? count + 1 : 1;
+  await redis.hSet(keys.streak(userId), { last: date, count: String(next) });
+  return next;
+}
+
+export async function getStreak(userId: string, today: string): Promise<number> {
+  const hash = await redis.hGetAll(keys.streak(userId));
+  const last = hash.last;
+  if (last !== today && last !== previousDate(today)) return 0;
+  return Number(hash.count ?? 0) || 0;
+}
+
+/* Field notes --------------------------------------------------------- */
+
+/**
+ * Notes are ranked in a sorted set by likes. The text is rendered from fixed
+ * phrases on write, so the stored body is already safe to show.
+ */
+export async function addNote(postId: string, userId: string, text: string): Promise<string> {
+  const noteId = `${Date.now().toString(36)}-${userId.slice(-6)}`;
+  await redis.hSet(keys.noteBodies(postId), { [noteId]: text });
+  await redis.zAdd(keys.notes(postId), { member: noteId, score: 0 });
+  await redis.set(keys.noteLeft(postId, userId), noteId);
+  return noteId;
+}
+
+export async function hasLeftNote(postId: string, userId: string): Promise<boolean> {
+  return Boolean(await redis.get(keys.noteLeft(postId, userId)));
+}
+
+export async function getTopNotes(
+  postId: string,
+  userId: string,
+  limit = 3
+): Promise<{ id: string; text: string; likes: number; likedByMe: boolean }[]> {
+  const ranked = await redis.zRange(keys.notes(postId), 0, limit - 1, { by: 'rank', reverse: true });
+  const bodies = await redis.hGetAll(keys.noteBodies(postId));
+  const notes = [];
+  for (const { member, score } of ranked) {
+    const text = bodies[member];
+    if (!text) continue;
+    const likedByMe = Boolean(await redis.hGet(keys.noteLikes(postId, member), userId));
+    notes.push({ id: member, text, likes: score, likedByMe });
+  }
+  return notes;
+}
+
+/** One like per player per note. Returns the new like count. */
+export async function likeNote(postId: string, userId: string, noteId: string): Promise<number | undefined> {
+  const exists = await redis.zScore(keys.notes(postId), noteId);
+  if (exists === undefined) return undefined;
+  if (await redis.hGet(keys.noteLikes(postId, noteId), userId)) return exists;
+  await redis.hSet(keys.noteLikes(postId, noteId), { [userId]: '1' });
+  return redis.zIncrBy(keys.notes(postId), noteId, 1);
+}

@@ -1,0 +1,39 @@
+import type { Lure, OfferResult, Reaction } from './rules';
+
+/** Request and response shapes shared by client and server. */
+
+export type PlayerGame = { rows: OfferResult[]; finished: boolean; befriended: boolean };
+
+export type DayStats = {
+  players: number;
+  befriended: number;
+  /** Count of befriends by tries used, index 0 = first try. */
+  distribution: number[];
+};
+
+/** Lures that missed today, by lure, used to draw the growing hedge. */
+export type Hedge = Record<Lure, number>;
+
+export type PublicNote = { id: string; text: string; likes: number; likedByMe: boolean };
+
+export type JournalEntry = { seed: string; date: string; tries: number };
+
+export type PuzzleResponse = {
+  date: string;
+  seed: string;
+  game: PlayerGame;
+  stats: DayStats;
+  hedge: Hedge;
+  streak: number;
+  noteLeft: boolean;
+};
+
+export function emptyHedge(): Hedge {
+  return { berry: 0, acorn: 0, bell: 0, feather: 0, honey: 0, lamp: 0 };
+}
+
+/** Spoiler-free result line for sharing: one symbol per reaction. */
+export function shareGrid(rows: OfferResult[]): string {
+  const symbols: Record<Reaction, string> = { loves: '💚', curious: '💛', ignores: '🤍' };
+  return rows.map((row) => row.reactions.map((reaction) => symbols[reaction]).join('')).join('\n');
+}

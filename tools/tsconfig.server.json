@@ -10,9 +10,7 @@
     "rootDir": "../src/server"
   },
   "include": [
-    "../src/server/**/*",
-    "../src/server/config/daily-words.json",
-    "../src/server/game/webster-5-letter.json"
+    "../src/server/**/*"
   ],
   "exclude": [],
   "references": [

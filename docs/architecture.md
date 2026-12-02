@@ -1,0 +1,76 @@
+# Architecture
+
+Devvit Web app: a plain TypeScript client in Reddit's iframe and a Hono server in Devvit's serverless runtime, with Redis for state. No game engine, no image files: all art is drawn in code.
+
+## Code map
+
+```text
+src/
+  shared/              Pure code used by client and server
+    nooklings.ts       Barrel: import shared code from here
+    rules.ts           Lures, reactions, offer scoring, note phrases
+    day.ts             Daily content engine: seed -> nookling + place
+    palettes.ts        Creature parts, body colors, places (design data)
+    random.ts          Seeded randomness (FNV-1a + mulberry32)
+    api.ts             Request/response types, share grid
+  server/
+    index.ts           Hono app: /api, /internal (menus, triggers)
+    core/puzzle.ts     The secret answer: seed + server-only salt
+    core/post.ts       Creating daily/practice posts and the pinned comment
+    core/store.ts      Every Redis key and read/write
+    routes/api.ts      Game API
+    routes/menu.ts     Moderator menu actions
+    routes/triggers.ts Scheduler and install triggers
+    routes/journeys.ts Devvit Journeys transport
+  client/
+    splash.*           Feed card (inline view)
+    game.*             Expanded game
+    scene.ts           Animated pixel scene (hedge, nook, reactions)
+    pixels.ts          Pixel grids: nooklings, lures, outlines
+    journeys.ts        Analytics events
+    design/            Design system: tokens, components, theme, motion, dom
+tools/preview/         Local preview server + headless screenshot driver
+```
+
+## Data flow
+
+1. The scheduler (`0 0 * * *` UTC) calls `/internal/triggers/daily-post`, which creates the post with seed = date and a pinned, distinguished comment.
+2. The client fetches `GET /api/puzzle` and draws the day from the seed (`generateDay`).
+3. `POST /api/offer` scores against `getAnswer(seed)` on the server. Only reactions go back.
+4. Ignored lures increment the hedge; finishing updates stats, journal and streak.
+
+## API
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | /api/puzzle | Seed, date, my game, stats, hedge, streak |
+| POST | /api/offer | `{ offer: Lure[3] }` -> reactions, game, stats, hedge |
+| GET | /api/notes | Top notes (locked until 2 offers) |
+| POST | /api/notes | Leave a note `{ template, lure?, slot? }` (after finishing) |
+| POST | /api/notes/:id/like | Like a note once |
+| GET | /api/journal | My befriended nooklings |
+| POST | /api/share-score | Post my result as a reply to the pinned comment |
+
+## Redis keys
+
+All in `src/server/core/store.ts` (`keys`) and `core/post.ts`: `nk:game:{post}:{user}`, `nk:stats:{post}`, `nk:hedge:{post}`, `nk:notes:{post}` (sorted set by likes), `nk:note-bodies:{post}`, `nk:note-likes:{post}:{note}`, `nk:journal:{user}`, `nk:streak:{user}`, `nk:seed:{post}`, `nk:date:{post}`, `nk:root-comment:{post}`, `nk:daily-post:{date}`.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Devvit playtest in the subreddit set in devvit.json |
+| `npm run build` | Build client and server |
+| `npm run preview` | Local preview with fake data at http://localhost:5178/game.html |
+| `node tools/preview/drive.mjs /tmp/shots` | Headless playthrough screenshots (preview must be running) |
+| `npm test` | Unit tests |
+| `npm run type-check` / `npm run lint` | Types and lint |
+
+## Previews outside Reddit
+
+`tools/preview/mock-api.ts` is a fake, in-memory API shared by two previews:
+
+- `npm run preview`: Node server serving `dist/client` at http://localhost:5178.
+- `npm run build:preview`: a static build in `dist/web-preview` where `preview-mock.js` answers `/api/*` inside the page, with a small toolbar (Next day, Replay, Feed card). The day is set with the URL hash, e.g. `#2026-12-05`.
+
+The preview's answer is NOT the real one (the real answer is salted on the server).

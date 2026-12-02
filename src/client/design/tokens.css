@@ -1,0 +1,81 @@
+/*
+ * Nooklings design tokens. The single source for color, type, spacing,
+ * borders and motion. Components and screens use these variables only;
+ * no raw hex values or durations elsewhere in CSS.
+ *
+ * Per-day colors (--place-*, --accent) are overwritten at runtime from the
+ * day's Place and Creature (see design/theme.ts), so every day re-skins the
+ * whole UI without new CSS.
+ */
+@import '@fontsource/pixelify-sans/latin-400.css';
+@import '@fontsource/pixelify-sans/latin-600.css';
+
+:root {
+  /* Core palette: ink on cream paper, like a 90s PC manual. */
+  --color-ink: #1d1a24;
+  --color-paper: #fbf3dc;
+  --color-paper-deep: #eadfbe;
+  --color-paper-line: #d9cba0;
+  --color-highlight: #fffaf0;
+  --color-sticky: #fff7c2;
+  --color-ink-soft: rgb(29 26 36 / 0.65);
+
+  /* Reactions: the game's only "feedback colors". */
+  --color-loves: #ff5d8f;
+  --color-curious: #ffd23f;
+  --color-ignores: #cfc6ae;
+
+  /* Per-day theme, replaced at runtime. Defaults are the Meadow. */
+  --place-ground: #b8de6f;
+  --place-ground-dots: #8cbf4a;
+  --place-hedge: #4f9a3a;
+  --place-hedge-light: #7fc04a;
+  --accent: #e8443a;
+  --accent-ink: #fffaf0;
+
+  /* Type: one pixel family, a small fixed scale. */
+  --font-family: 'Pixelify Sans', ui-monospace, monospace;
+  --text-xs: 11px;
+  --text-sm: 13px;
+  --text-md: 15px;
+  --text-lg: 18px;
+  --text-xl: 21px;
+  --weight-regular: 400;
+  --weight-bold: 600;
+  --tracking-title: 2px;
+
+  /* Spacing: 2px pixel grid. */
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 6px;
+  --space-4: 8px;
+  --space-5: 12px;
+  --space-6: 16px;
+
+  /* Borders and shadows: hard, flat, offset. Never blurred. */
+  --border-width: 2px;
+  --border: var(--border-width) solid var(--color-ink);
+  --shadow-sm: 2px 2px 0 var(--color-ink);
+  --shadow-md: 3px 3px 0 var(--color-ink);
+  --shadow-lg: 4px 4px 0 var(--color-ink);
+
+  /* Motion: quick and springy, like a creature, never floaty. */
+  --duration-instant: 80ms;
+  --duration-fast: 140ms;
+  --duration-base: 240ms;
+  --duration-slow: 420ms;
+  --stagger: 90ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-step: steps(3, end);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-instant: 0ms;
+    --duration-fast: 0ms;
+    --duration-base: 0ms;
+    --duration-slow: 0ms;
+    --stagger: 0ms;
+  }
+}
