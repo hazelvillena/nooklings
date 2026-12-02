@@ -13,3 +13,4 @@ One file per decision, numbered, never rewritten; supersede with a new ADR inste
 | [0007](0007-worldbuilding-and-hd-rendering.md) | Places with their own hiding spots, rendered at device resolution | Accepted |
 | [0008](0008-onboarding-reward-card-spotted.md) | Brief onboarding, a reward card, and "spotted" entries for misses | Accepted |
 | [0009](0009-places-atlas-and-postcards.md) | A second collection: the places atlas, with postcards | Accepted |
+| [0010](0010-home-for-friends.md) | A home where befriended nooklings live, in one simple tab | Accepted |

@@ -9,7 +9,7 @@ Hazel asked to treat the reward loop as a whole: collecting nooklings, but also 
 
 ## Decision
 
-Add a **Places** view next to **Nooklings** in the journal. Each place has a card: locked until visited, then a code-drawn view, then a postcard once every nook (hiding spot) there has been found. Progress is derived from the journal's seeds in `src/shared/atlas.ts`, so the server stores nothing new. The reward card shows ribbons for a new place, a new nook, or an unlocked postcard. Postcard art comes from Hazel's own sketches as WebP files in `src/client/assets/postcards/`, inlined into a lazy chunk that loads only when the atlas opens. Places without art yet show a code-drawn postcard.
+Add **Places** next to the nooklings in the journal (now the Home tab, see [0010](0010-home-for-friends.md)). Each place has a card: locked until visited, then a code-drawn view, then a postcard once every nook (hiding spot) there has been found. Progress is derived from the journal's seeds in `src/shared/atlas.ts`, so the server stores nothing new. The reward card shows ribbons for a new place, a new nook, or an unlocked postcard. Postcard art comes from Hazel's own sketches as WebP files in `src/client/assets/postcards/`, inlined into a lazy chunk that loads only when the atlas opens. Places without art yet show a code-drawn postcard.
 
 ## Consequences
 

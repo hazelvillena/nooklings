@@ -47,7 +47,7 @@
   animation: rise var(--duration-base) var(--ease-out);
 }
 
-.panel h2 {
+.panel h2:not(.section-title) {
   margin: 0 0 var(--space-3);
   font-size: var(--text-lg);
 }
@@ -161,6 +161,14 @@
   margin-top: var(--space-5);
   padding-top: var(--space-5);
   border-top: 1px dashed var(--color-paper-line);
+}
+
+#home {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 200 / 128;
+  cursor: pointer;
 }
 
 .atlas {

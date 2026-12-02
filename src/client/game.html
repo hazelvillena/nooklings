@@ -37,7 +37,7 @@
           Tips <span class="badge" id="notes-badge" hidden></span>
         </button>
         <button class="tab" role="tab" id="tab-journal" aria-selected="false" aria-controls="panel-journal">
-          Journal <span class="badge" id="journal-badge" hidden></span>
+          Home <span class="badge" id="journal-badge" hidden></span>
         </button>
       </nav>
 
@@ -73,7 +73,10 @@
           </form>
           <div class="next-step" id="next-step">
             <p class="tomorrow" id="tomorrow">A new nookling arrives at 7 PM ET.</p>
-            <button class="button" id="join-button" type="button" hidden>Join for tomorrow's</button>
+            <div class="actions">
+              <button class="button" id="join-button" type="button" hidden>Join for tomorrow's</button>
+              <button class="button" id="home-button" type="button">Visit your home</button>
+            </div>
           </div>
         </div>
       </section>
@@ -85,18 +88,18 @@
       </section>
 
       <section class="window panel" role="tabpanel" id="panel-journal" aria-labelledby="tab-journal" hidden>
-        <div class="segmented" role="group" aria-label="Collections">
-          <button class="segment" id="view-nooklings" type="button" aria-pressed="true">Nooklings <span class="segment-count" id="count-nooklings"></span></button>
-          <button class="segment" id="view-places" type="button" aria-pressed="false">Places <span class="segment-count" id="count-places"></span></button>
+        <div class="frame">
+          <canvas id="home" class="pixel" role="img" aria-label="Your home, where your nookling friends live"></canvas>
         </div>
-        <div id="journal-view">
-          <p class="hint" id="journal-intro"></p>
-          <div class="journal" id="journal"></div>
-        </div>
-        <div id="atlas-view" hidden>
-          <p class="hint" id="atlas-intro"></p>
-          <div class="atlas" id="atlas"></div>
-        </div>
+        <p class="caption" id="home-caption" aria-live="polite"></p>
+
+        <h2 class="section-title">Friends <span class="count" id="count-nooklings"></span></h2>
+        <p class="hint" id="journal-intro"></p>
+        <div class="journal" id="journal"></div>
+
+        <h2 class="section-title">Places <span class="count" id="count-places"></span></h2>
+        <p class="hint" id="atlas-intro"></p>
+        <div class="atlas" id="atlas"></div>
       </section>
     </main>
 
@@ -129,7 +132,7 @@
       <ul class="ribbons" id="reveal-ribbons" aria-label="New in your collection"></ul>
       <dl class="facts" id="reveal-facts"></dl>
       <span class="stamp stamp-big" id="reveal-stamp">FRIEND</span>
-      <button class="button button-primary button-big modal-cta" id="reveal-close" type="button">Add to journal</button>
+      <button class="button button-primary button-big modal-cta" id="reveal-close" type="button">Take it home</button>
     </dialog>
 
     <script type="module" src="game.ts"></script>

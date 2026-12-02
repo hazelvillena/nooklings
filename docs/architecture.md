@@ -27,6 +27,7 @@ src/
     splash.*           Feed card (inline view)
     game.*             Expanded game
     world.ts           Paints a day's world: ground, water, props, hiding spot
+    home.ts            Home scene: befriended nooklings wander, tap to say hi
     atlas.ts           Renders the places atlas (postcards)
     postcards.ts       Hazel's postcard art, inlined into a lazy chunk
     assets/postcards/  Postcard WebP files

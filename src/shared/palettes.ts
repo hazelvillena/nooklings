@@ -72,6 +72,8 @@ export type Place = {
   waterColor: string;
   hideouts: readonly Hideout[];
   props: readonly Prop[];
+  /** What a visit leaves in the player's home: one prop in this place's colors. */
+  keepsake: Prop;
 };
 
 export const PLACES: readonly Place[] = [
@@ -91,6 +93,7 @@ export const PLACES: readonly Place[] = [
     waterColor: '#7fd3e0',
     hideouts: ['hedge', 'stump', 'roots'],
     props: ['tree', 'flowers', 'flowers', 'stone', 'tuft', 'fence'],
+    keepsake: 'tree',
   },
   {
     name: 'Pine ridge',
@@ -108,6 +111,7 @@ export const PLACES: readonly Place[] = [
     waterColor: '#a8dbe8',
     hideouts: ['rocks', 'log', 'roots'],
     props: ['pine', 'pine', 'snow', 'stone', 'snow', 'tuft'],
+    keepsake: 'pine',
   },
   {
     name: 'Riverbank',
@@ -125,6 +129,7 @@ export const PLACES: readonly Place[] = [
     waterColor: '#5fb7c9',
     hideouts: ['log', 'roots', 'rocks'],
     props: ['reeds', 'reeds', 'stone', 'tree', 'tuft', 'flowers'],
+    keepsake: 'reeds',
   },
   {
     name: 'Mushroom grove',
@@ -142,6 +147,7 @@ export const PLACES: readonly Place[] = [
     waterColor: '#7fd3e0',
     hideouts: ['stump', 'hedge', 'log'],
     props: ['mushroom', 'mushroom', 'mushroom', 'tuft', 'stone', 'flowers'],
+    keepsake: 'mushroom',
   },
   {
     name: 'Autumn lane',
@@ -159,6 +165,7 @@ export const PLACES: readonly Place[] = [
     waterColor: '#7fd3e0',
     hideouts: ['hedge', 'log', 'stump'],
     props: ['leaves', 'leaves', 'fence', 'tree', 'stone', 'mushroom'],
+    keepsake: 'tree',
   },
   {
     name: 'Mossy ruins',
@@ -176,6 +183,7 @@ export const PLACES: readonly Place[] = [
     waterColor: '#5f9fb3',
     hideouts: ['rocks', 'roots', 'hedge'],
     props: ['pillar', 'pillar', 'stone', 'tuft', 'flowers', 'tree'],
+    keepsake: 'pillar',
   },
   {
     name: 'Paddy at dusk',
@@ -193,5 +201,6 @@ export const PLACES: readonly Place[] = [
     waterColor: '#4a62c9',
     hideouts: ['hedge', 'stump', 'rocks'],
     props: ['pole', 'tuft', 'tuft', 'reeds', 'stone', 'flowers'],
+    keepsake: 'flowers',
   },
 ];

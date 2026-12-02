@@ -71,7 +71,7 @@ async function start(): Promise<void> {
       ? `${creature.name} is your friend. New one tomorrow!`
       : `Something is hiding in ${HIDEOUT_LABELS[hideout]}.${stats}`;
   }
-  if (startButton && befriended) startButton.textContent = 'Open journal';
+  if (startButton && befriended) startButton.textContent = 'Visit home';
 }
 
 void start();

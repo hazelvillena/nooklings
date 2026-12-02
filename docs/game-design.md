@@ -7,9 +7,13 @@
 3. **Offer:** tap 3 of 6 lures (berry, acorn, bell, feather, honey, moth-lamp) in order. Picks show 1-2-3 badges and the next slot breathes; the button counts down *Pick 3, Pick 2, Pick 1, Offer!*
 4. **React:** each lure floats up, the nookling reacts, and only then does that lure's mark flip in: ♥ right spot, ? wrong spot, z not wanted. The legend stays on screen.
 5. **Trust:** the HUD shows Trust (3 hearts, the most ♥ in one offer so far) and Offers left (5 pips). The first heart brings the nookling out of shadow; each heart lifts it higher.
-6. **Befriend** within 5 offers: it hops out with hearts, then a **reward card** shows its name, rarity and field facts. A miss gives a **Spotted** card instead. Either way it goes in the journal.
+6. **Befriend** within 5 offers: it hops out with hearts, then a **reward card** shows its name, rarity and field facts. **Take it home** walks it into your home. A miss gives a **Spotted** card instead, saved under Home.
 7. **Result:** offers used, % of today's visitors who befriended it, streak, everyone's tries; share to comments, leave a tip. The next step is **Join r/…** so tomorrow's nookling shows up in your feed.
 7. **Tomorrow:** a new nookling in a new place at 00:00 UTC (7 PM ET).
+
+## Keep it simple
+
+Three tabs, no menus inside them: **Play** (the puzzle and your result), **Tips** (from other players), **Home** (your friends wandering about, then your Friends cards and Places postcards in one scroll). Every button says what it does.
 
 ## The reward loop
 
@@ -17,7 +21,8 @@
 | --- | --- |
 | Seconds | Each reaction mark, a trust heart popping, the creature edging out |
 | Today | The reward card: a new nookling (or a spotted one), its rarity, and ribbons for a new place or nook |
-| Weeks | Two collections: **Nooklings** you've befriended, and **Places**: 7 places with 3 nooks each. Find all 3 in a place to earn its postcard, drawn by Hazel |
+| Home | Every befriended nookling moves into your **home**, a meadow around a big old stump, and wanders about. Tap one to say hi. Each place you visit leaves a keepsake there (a pine, a mushroom, reeds...), so the home grows with you |
+| Weeks | Two collections: **Friends** you've befriended, and **Places**: 7 places with 3 nooks each. Find all 3 in a place to earn its postcard, drawn by Hazel |
 | Together | The hedge fills with everyone's misses, tips help the next visitor, scores and names gather under one pinned comment, and **Join r/…** brings tomorrow's nookling to your feed |
 
 ## Why it's rewarding
@@ -30,7 +35,7 @@
 | A moment to finish on | The reward card: the creature hops in, rarity tag, stamp thump |
 | No empty-handed days | A miss becomes a greyed *Spotted* journal entry |
 | Progress you can see | It climbs out of the nook as you get closer |
-| Collection | Journal pages of 7 with empty slots to fill |
+| Collection | Friends cards in rows of 7 with empty slots to fill, and 7 place postcards |
 | Social proof | "71% of today's 42 visitors befriended it" and the tries chart |
 | Gentle streaks | Missing a day restarts at 1, never punishes mid-day. Only befriends extend it. |
 | For everyone | Warm, earthy palettes; coral hearts; green, blue and gold rarity; crowns include horns, spikes and leaf crests |

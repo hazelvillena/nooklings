@@ -13,7 +13,7 @@ Built on Devvit Web for Reddit's Game of the Day Hackathon 2026.
    - z isn't interested
 3. Every heart brings it further out and fills your Trust meter. Get all three right within 5 offers to befriend it.
 4. Get its card (name, rarity, field facts) for your journal. Missed it? It's still logged as *spotted*.
-5. Every place you visit goes in your atlas. Find all 3 nooks in a place to earn its postcard.
+5. Friends move into your Home and wander about. Every place you visit leaves a keepsake there and a postcard to earn: find all 3 nooks in a place.
 6. Share your result to the comments and leave a tip. A new nookling arrives at 00:00 UTC.
 
 ## Why it's fun together
@@ -21,7 +21,7 @@ Built on Devvit Web for Reddit's Game of the Day Hackathon 2026.
 - **The growing hedge:** everyone's missed lures pile up in the scene, bare at midnight, full by evening.
 - **Field notes:** one note per finisher, from fixed phrases. Unlocks for others after 2 offers; likes rank them.
 - **One pinned comment:** results are posted as your reply, and the thread names each day's species.
-- **Journal and streaks:** collect a new creature every day.
+- **Home and streaks:** a new friend moves in every day you win.
 
 ## Run it
 

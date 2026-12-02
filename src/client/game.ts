@@ -1,4 +1,5 @@
 import {
+  atlasProgress,
   discoveriesFor,
   generateDay,
   HIDEOUT_LABELS,
@@ -29,6 +30,7 @@ import {
 import { creatureGrid, gridCanvas, lureGrid, silhouette } from './pixels';
 import { Scene } from './scene';
 import { atlasSummary, renderAtlas } from './atlas';
+import { HOME_CAPACITY, HomeScene, type Friend } from './home';
 import { journeys } from './journeys';
 import { h, query, replay } from './design/dom';
 import { haptic, motion, wait } from './design/motion';
@@ -85,12 +87,11 @@ const els = {
   revealRibbons: $<HTMLUListElement>('#reveal-ribbons'),
   tomorrow: $<HTMLParagraphElement>('#tomorrow'),
   joinButton: $<HTMLButtonElement>('#join-button'),
-  viewNooklings: $<HTMLButtonElement>('#view-nooklings'),
-  viewPlaces: $<HTMLButtonElement>('#view-places'),
+  home: $<HTMLCanvasElement>('#home'),
+  homeCaption: $<HTMLParagraphElement>('#home-caption'),
+  homeButton: $<HTMLButtonElement>('#home-button'),
   countNooklings: $<HTMLSpanElement>('#count-nooklings'),
   countPlaces: $<HTMLSpanElement>('#count-places'),
-  journalView: $<HTMLDivElement>('#journal-view'),
-  atlasView: $<HTMLDivElement>('#atlas-view'),
   atlas: $<HTMLDivElement>('#atlas'),
   atlasIntro: $<HTMLParagraphElement>('#atlas-intro'),
 };
@@ -307,7 +308,7 @@ function renderResult(): void {
       (puzzle.streak > 1 ? ` ${puzzle.streak}-day streak!` : '');
   } else {
     els.resultTitle.textContent = `You spotted ${creature.name}`;
-    els.resultCopy.textContent = `It slipped back inside, but it's in your journal as spotted. ${percent}% of visitors befriended it today.`;
+    els.resultCopy.textContent = `It slipped back inside, but it's saved as spotted under Home. ${percent}% of visitors befriended it today.`;
   }
 
   const max = Math.max(1, ...stats.distribution);
@@ -521,20 +522,28 @@ function showReveal(befriended: boolean): void {
     ['Today', `${percent}% befriended it`],
   ];
   els.revealFacts.replaceChildren(...facts.flatMap(([term, value]) => [h('dt', { text: term }), h('dd', { text: value })]));
-  els.revealClose.textContent = 'Add to journal';
+  els.revealClose.textContent = befriended ? 'Take it home' : 'Keep the sighting';
   els.reveal.showModal();
   haptic(befriended ? [20, 40, 20, 40, 60] : 15);
 }
 
 function closeReveal(): void {
   els.reveal.close();
+  if (game.befriended) {
+    // "Take it home" does what it says: the new friend walks into your home.
+    newFriendSeed = puzzle.seed;
+    setStatus(`${today.creature.name} moved in! Your result and tips are under Play.`);
+    showTab('journal');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    return;
+  }
   els.journalBadge.textContent = '+1';
   els.journalBadge.hidden = false;
   replay(els.journalBadge, 'is-new');
 }
 
 /* ------------------------------------------------------------------ */
-/* Tips, journal, sharing                                              */
+/* Tips, home, sharing                                                 */
 /* ------------------------------------------------------------------ */
 
 async function loadNotes(badgeOnly = false): Promise<void> {
@@ -603,16 +612,40 @@ async function fetchJournal(): Promise<JournalEntry[]> {
   return isRecord(reply) && Array.isArray(reply.entries) ? reply.entries.filter(isJournalEntry) : [];
 }
 
-type JournalViewName = 'nooklings' | 'places';
-let journalViewName: JournalViewName = 'nooklings';
+let homeScene: HomeScene | undefined;
+/** Seed of a friend who just moved in, so the home can welcome it once. */
+let newFriendSeed: string | undefined;
 
-function showJournalView(name: JournalViewName): void {
-  journalViewName = name;
-  els.viewNooklings.setAttribute('aria-pressed', String(name === 'nooklings'));
-  els.viewPlaces.setAttribute('aria-pressed', String(name === 'places'));
-  els.journalView.hidden = name !== 'nooklings';
-  els.atlasView.hidden = name !== 'places';
-  void loadJournal();
+function friendLine(friend: Friend): string {
+  const met = new Date(`${friend.met}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  return `${friend.creature.name}, ${friend.creature.temperament}. Met ${met} in ${friend.place.toLowerCase()}.`;
+}
+
+/** Your home: every befriended nookling lives here, keepsakes from places you've visited. */
+function renderHome(entries: readonly JournalEntry[]): void {
+  const friends: Friend[] = entries
+    .filter((entry) => entry.befriended)
+    .map((entry) => {
+      const day = generateDay(entry.seed);
+      return { seed: entry.seed, creature: day.creature, met: entry.date, place: day.place.name, isNew: entry.seed === newFriendSeed };
+    });
+  const visited = atlasProgress(entries.map((entry) => entry.seed))
+    .filter((progress) => progress.visits > 0)
+    .map((progress) => progress.place);
+  homeScene ??= new HomeScene(els.home, (friend) => {
+    els.homeCaption.textContent = friendLine(friend);
+    haptic(8);
+  });
+  homeScene.set(friends, visited);
+  homeScene.start();
+  const arrived = friends.find((friend) => friend.isNew);
+  newFriendSeed = undefined;
+  if (arrived) els.homeCaption.textContent = `${arrived.creature.name} moved in! Tap a friend to say hi.`;
+  else if (friends.length === 0) els.homeCaption.textContent = 'No one lives here yet. Befriend today’s nookling and it moves in.';
+  else {
+    const extra = friends.length > HOME_CAPACITY ? ` (${HOME_CAPACITY} are out in the yard today.)` : '';
+    els.homeCaption.textContent = `${friends.length} ${friends.length === 1 ? 'friend lives' : 'friends live'} here. Tap one to say hi.${extra}`;
+  }
 }
 
 async function loadJournal(): Promise<void> {
@@ -622,18 +655,16 @@ async function loadJournal(): Promise<void> {
     const entries = await fetchJournal();
     const friends = entries.filter((entry) => entry.befriended).length;
     const atlas = atlasSummary(entries);
-    els.countNooklings.textContent = String(friends);
     els.countPlaces.textContent = `${atlas.visited}/${atlas.total}`;
-    if (journalViewName === 'places') {
-      els.atlasIntro.textContent = atlas.visited
-        ? `${atlas.visited} of ${atlas.total} places visited, ${atlas.explored} explored. Find every nook in a place to earn its postcard.`
-        : 'Every nookling hides somewhere. Each place you visit gets a page here.';
-      await renderAtlas(els.atlas, entries);
-      return;
-    }
+    els.countNooklings.textContent = String(friends);
+    renderHome(entries);
+    els.atlasIntro.textContent = atlas.visited
+      ? `${atlas.explored} of ${atlas.total} explored. Find all 3 nooks in a place to earn its postcard.`
+      : 'Each place you visit gets a postcard here.';
+    void renderAtlas(els.atlas, entries);
     els.journalIntro.textContent = entries.length
       ? `${friends} befriended, ${entries.length - friends} spotted.${puzzle.streak > 1 ? ` ${puzzle.streak}-day streak.` : ''}`
-      : 'Empty for now. Meet today’s nookling to fill your first page.';
+      : 'Empty for now. Meet today’s nookling to add your first card.';
     entries.forEach((entry, index) => {
       const { creature, place } = generateDay(entry.seed);
       els.journal.append(
@@ -661,7 +692,7 @@ async function loadJournal(): Promise<void> {
       els.journal.append(h('div', { className: 'card card-empty', text: '?' }));
     }
   } catch (error) {
-    els.journalIntro.textContent = error instanceof Error ? error.message : 'Could not open the journal.';
+    els.journalIntro.textContent = error instanceof Error ? error.message : 'Could not open your home.';
   }
 }
 
@@ -746,14 +777,17 @@ function showTab(name: TabName): void {
   }
   if (name === 'notes') void loadNotes();
   if (name === 'journal') void loadJournal();
+  else homeScene?.stop();
 }
 
 function bindControls(): void {
   els.offerButton.addEventListener('click', () => void offer());
   els.shareButton.addEventListener('click', () => void share());
   els.joinButton.addEventListener('click', () => void join());
-  els.viewNooklings.addEventListener('click', () => showJournalView('nooklings'));
-  els.viewPlaces.addEventListener('click', () => showJournalView('places'));
+  els.homeButton.addEventListener('click', () => {
+    showTab('journal');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
   els.noteButton.addEventListener('click', () => {
     els.noteForm.hidden = !els.noteForm.hidden;
   });

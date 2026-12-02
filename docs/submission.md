@@ -45,7 +45,7 @@ Rules: [redditgameofday2026.devpost.com/rules](https://redditgameofday2026.devpo
 
 Every day a new nookling hides somewhere new: in a hedge, a stump, a fallen log, mossy rocks or tree roots, in one of seven hand-drawn places. Offer it three lures in the right order. It answers each one: ♥ right spot, ? wrong spot, z not interested. Win its trust in five offers and it hops out to join your journal, with a rarity from common to legendary. Miss it, and it's still logged as spotted.
 
-Two collections bring you back: the **nooklings** you befriend, and the **places** you visit. Find every nook in a place to earn its postcard, painted by hand.
+Every friend moves into your **home**, a little meadow where they wander about; tap one to say hi. Each place you visit leaves a keepsake there, and finding every nook in a place earns its hand-drawn postcard.
 
 It gets better with more people. Lures a nookling ignores stay in the scene, so the hedge fills up through the day. Finishers leave a one-line tip for the next visitor, and the most-liked rise to the top. Scores go under one pinned comment, where the community also names each day's species. A streak and a Join button bring you back tomorrow.
 

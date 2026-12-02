@@ -2,6 +2,7 @@ import {
   createRandom,
   hashString,
   pick,
+  PLACES,
   type Hideout,
   type Place,
   type Prop,
@@ -373,3 +374,40 @@ export function buildWorld(seed: string, place: Place, hideout: Hideout): World 
   stamp(ground, outline(shell, place.outline));
   return { ground, rim: rimGrid(rimMaterial, place) };
 }
+
+/* ------------------------------------------------------------------ */
+/* Home                                                                */
+/* ------------------------------------------------------------------ */
+
+/** Where keepsakes stand in the home, around the edges, clear of the stump. */
+const KEEPSAKE_SLOTS: readonly [number, number][] = [
+  [4, 2],
+  [168, 2],
+  [34, 16],
+  [138, 16],
+  [2, 44],
+  [170, 44],
+  [4, 92],
+];
+
+/**
+ * The player's home: a big old stump in a meadow where befriended nooklings
+ * live. Every place the player has visited leaves its keepsake around it.
+ */
+export function buildHome(visited: readonly Place[]): Grid {
+  const home = PLACES[0];
+  if (!home) return emptyGrid(WORLD_WIDTH, WORLD_HEIGHT);
+  const random = createRandom(hashString('home'));
+  const ground = emptyGrid(WORLD_WIDTH, WORLD_HEIGHT);
+  paintGround(ground, home, random);
+  visited.slice(0, KEEPSAKE_SLOTS.length).forEach((place, index) => {
+    const [x, y] = KEEPSAKE_SLOTS[index] ?? [0, 0];
+    stamp(ground, propGrid(place.keepsake, place, createRandom(hashString(`keepsake:${place.name}`))), x, y);
+  });
+  const { body } = hideoutGrid('stump', home, random);
+  const shell = outline(body, home.outline);
+  paintHole(shell, home);
+  stamp(ground, outline(shell, home.outline));
+  return ground;
+}
+

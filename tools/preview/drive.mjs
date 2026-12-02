@@ -115,18 +115,17 @@ if (mode === '--places') {
   await sleep(1200);
   await shot('07-reveal');
   await click('#reveal-close');
-  await sleep(600);
+  await sleep(1600);
+  await shot('08-home-arrival');
+  await click('#tab-play');
+  await sleep(400);
   await viewport(1300);
   await sleep(400);
-  await shot('08-result');
+  await shot('09-result');
+  await viewport(2400);
   await click('#tab-journal');
-  await sleep(1200);
-  await shot('09-journal');
-  await click('#view-places');
-  await sleep(1500);
-  await viewport(1700);
-  await sleep(400);
-  await shot('10-places');
+  await sleep(2000);
+  await shot('10-home');
 }
 
 ws.close();
