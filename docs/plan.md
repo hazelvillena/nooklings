@@ -7,7 +7,7 @@
 | Criterion | Our answer |
 | --- | --- |
 | Delightful UX | The nookling's reactions are the feedback; it peeks out more with every heart and hops out when befriended. Learnable on the first offer. |
-| Polish | Small finished scope, hand-tuned pixel art, a design system, fast feed card (no engine, ~30 KB JS). |
+| Polish | Small finished scope, hand-tuned pixel art, a design system, fast feed card (no engine, about 50 KB). |
 | Reddit-y | Growing hedge from everyone's misses, field notes for the next player, scores as replies under one pinned comment, crowd-named species, streaks. |
 | Daily content | A new generated nookling and place every day, a weekly journal page, a harder Sunday visitor (planned). |
 
@@ -24,6 +24,9 @@
 | Tue Dec 8 | README, video under 1 min, survey, submit by 5 PM ET | |
 
 ## Submission checklist
+
+Full list with the description draft: [submission.md](submission.md). Reddit login and test subreddit: [reddit-setup.md](reddit-setup.md).
+
 
 - [ ] App listing on developers.reddit.com (uploaded, not published)
 - [ ] Public demo post in a subreddit under 200 members

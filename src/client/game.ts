@@ -1,4 +1,5 @@
 import {
+  discoveriesFor,
   generateDay,
   HIDEOUT_LABELS,
   isReaction,
@@ -27,6 +28,7 @@ import {
 } from '../shared/nooklings';
 import { creatureGrid, gridCanvas, lureGrid, silhouette } from './pixels';
 import { Scene } from './scene';
+import { atlasSummary, renderAtlas } from './atlas';
 import { journeys } from './journeys';
 import { h, query, replay } from './design/dom';
 import { haptic, motion, wait } from './design/motion';
@@ -80,6 +82,17 @@ const els = {
   revealFacts: $<HTMLElement>('#reveal-facts'),
   revealStamp: $<HTMLSpanElement>('#reveal-stamp'),
   revealClose: $<HTMLButtonElement>('#reveal-close'),
+  revealRibbons: $<HTMLUListElement>('#reveal-ribbons'),
+  tomorrow: $<HTMLParagraphElement>('#tomorrow'),
+  joinButton: $<HTMLButtonElement>('#join-button'),
+  viewNooklings: $<HTMLButtonElement>('#view-nooklings'),
+  viewPlaces: $<HTMLButtonElement>('#view-places'),
+  countNooklings: $<HTMLSpanElement>('#count-nooklings'),
+  countPlaces: $<HTMLSpanElement>('#count-places'),
+  journalView: $<HTMLDivElement>('#journal-view'),
+  atlasView: $<HTMLDivElement>('#atlas-view'),
+  atlas: $<HTMLDivElement>('#atlas'),
+  atlasIntro: $<HTMLParagraphElement>('#atlas-intro'),
 };
 
 const INTRO_SEEN_KEY = 'nooklings:intro-seen';
@@ -162,7 +175,9 @@ function isPuzzle(value: unknown): value is PuzzleResponse {
     isStats(value.stats) &&
     isHedge(value.hedge) &&
     typeof value.streak === 'number' &&
-    typeof value.noteLeft === 'boolean'
+    typeof value.noteLeft === 'boolean' &&
+    typeof value.subreddit === 'string' &&
+    typeof value.joined === 'boolean'
   );
 }
 
@@ -312,6 +327,32 @@ function renderResult(): void {
   );
   els.noteButton.disabled = puzzle.noteLeft;
   if (puzzle.noteLeft) els.noteButton.textContent = 'Tip pinned';
+  renderNextStep();
+}
+
+/** The one next step after a game: join the subreddit so tomorrow shows up. */
+function renderNextStep(): void {
+  const canJoin = puzzle.subreddit !== '' && !puzzle.joined;
+  els.joinButton.hidden = !canJoin;
+  els.joinButton.textContent = `Join r/${puzzle.subreddit}`;
+  els.tomorrow.textContent = canJoin
+    ? 'A new nookling arrives at 7 PM ET. Join so it shows up in your feed.'
+    : 'A new nookling arrives at 7 PM ET. See you then!';
+}
+
+async function join(): Promise<void> {
+  els.joinButton.disabled = true;
+  try {
+    await api('/subscribe', { method: 'POST' });
+    puzzle.joined = true;
+    journeys.joined();
+    renderNextStep();
+    setStatus(`You joined r/${puzzle.subreddit}. Tomorrow's nookling will be in your feed.`);
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : 'Could not join right now.');
+  } finally {
+    els.joinButton.disabled = false;
+  }
 }
 
 function renderAll(): void {
@@ -441,8 +482,29 @@ async function offer(): Promise<void> {
 /* Reward card                                                         */
 /* ------------------------------------------------------------------ */
 
+/** Ribbons for what today added to the collections. */
+async function renderRibbons(): Promise<void> {
+  els.revealRibbons.replaceChildren();
+  const entries = await fetchJournal().catch(() => []);
+  const found = discoveriesFor(
+    puzzle.seed,
+    entries.map((entry) => entry.seed)
+  );
+  const ribbons: [string, string][] = [];
+  if (found.newPlace) ribbons.push(['ribbon-place', `New place: ${today.place.name}`]);
+  else if (found.newNook) ribbons.push(['ribbon-nook', `New nook: ${found.nooksFound}/${found.nooksTotal} here`]);
+  if (found.explored) ribbons.push(['ribbon-postcard', 'Postcard unlocked!']);
+  els.revealRibbons.replaceChildren(
+    ...ribbons.map(([kind, text], index) =>
+      h('li', { className: `ribbon ${kind}`, text, style: { 'animation-delay': `${motion.base * 2 + index * motion.stagger}ms` } })
+    )
+  );
+  els.revealRibbons.hidden = ribbons.length === 0;
+}
+
 function showReveal(befriended: boolean): void {
   const { creature, place, hideout } = today;
+  void renderRibbons();
   els.reveal.classList.toggle('is-spotted', !befriended);
   els.reveal.dataset.rarity = creature.rarity;
   els.revealKicker.textContent = befriended ? 'NEW FRIEND!' : 'SPOTTED!';
@@ -536,13 +598,39 @@ function noteItem(note: PublicNote, index: number): HTMLLIElement {
   );
 }
 
+async function fetchJournal(): Promise<JournalEntry[]> {
+  const reply = await api('/journal');
+  return isRecord(reply) && Array.isArray(reply.entries) ? reply.entries.filter(isJournalEntry) : [];
+}
+
+type JournalViewName = 'nooklings' | 'places';
+let journalViewName: JournalViewName = 'nooklings';
+
+function showJournalView(name: JournalViewName): void {
+  journalViewName = name;
+  els.viewNooklings.setAttribute('aria-pressed', String(name === 'nooklings'));
+  els.viewPlaces.setAttribute('aria-pressed', String(name === 'places'));
+  els.journalView.hidden = name !== 'nooklings';
+  els.atlasView.hidden = name !== 'places';
+  void loadJournal();
+}
+
 async function loadJournal(): Promise<void> {
   els.journal.replaceChildren();
   els.journalBadge.hidden = true;
   try {
-    const reply = await api('/journal');
-    const entries = isRecord(reply) && Array.isArray(reply.entries) ? reply.entries.filter(isJournalEntry) : [];
+    const entries = await fetchJournal();
     const friends = entries.filter((entry) => entry.befriended).length;
+    const atlas = atlasSummary(entries);
+    els.countNooklings.textContent = String(friends);
+    els.countPlaces.textContent = `${atlas.visited}/${atlas.total}`;
+    if (journalViewName === 'places') {
+      els.atlasIntro.textContent = atlas.visited
+        ? `${atlas.visited} of ${atlas.total} places visited, ${atlas.explored} explored. Find every nook in a place to earn its postcard.`
+        : 'Every nookling hides somewhere. Each place you visit gets a page here.';
+      await renderAtlas(els.atlas, entries);
+      return;
+    }
     els.journalIntro.textContent = entries.length
       ? `${friends} befriended, ${entries.length - friends} spotted.${puzzle.streak > 1 ? ` ${puzzle.streak}-day streak.` : ''}`
       : 'Empty for now. Meet today’s nookling to fill your first page.';
@@ -663,6 +751,9 @@ function showTab(name: TabName): void {
 function bindControls(): void {
   els.offerButton.addEventListener('click', () => void offer());
   els.shareButton.addEventListener('click', () => void share());
+  els.joinButton.addEventListener('click', () => void join());
+  els.viewNooklings.addEventListener('click', () => showJournalView('nooklings'));
+  els.viewPlaces.addEventListener('click', () => showJournalView('places'));
   els.noteButton.addEventListener('click', () => {
     els.noteForm.hidden = !els.noteForm.hidden;
   });

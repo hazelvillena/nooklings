@@ -75,6 +75,11 @@ if (mode === '--places') {
   console.log('places:', [...seen].join(', '));
 } else {
   const seed = mode;
+  await viewport(420);
+  await send('Page.navigate', { url: `${base}/splash.html?seed=${seed}` });
+  await sleep(1500);
+  await shot('00-feed-card');
+  await viewport(860);
   await evaluate(`localStorage.clear()`);
   await open(seed);
   await shot('01-onboarding');
@@ -117,6 +122,11 @@ if (mode === '--places') {
   await click('#tab-journal');
   await sleep(1200);
   await shot('09-journal');
+  await click('#view-places');
+  await sleep(1500);
+  await viewport(1700);
+  await sleep(400);
+  await shot('10-places');
 }
 
 ws.close();

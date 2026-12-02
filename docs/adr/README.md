@@ -12,3 +12,4 @@ One file per decision, numbered, never rewritten; supersede with a new ADR inste
 | [0006](0006-community-mechanics.md) | Growing hedge, fixed-phrase notes, replies under one pinned comment | Accepted |
 | [0007](0007-worldbuilding-and-hd-rendering.md) | Places with their own hiding spots, rendered at device resolution | Accepted |
 | [0008](0008-onboarding-reward-card-spotted.md) | Brief onboarding, a reward card, and "spotted" entries for misses | Accepted |
+| [0009](0009-places-atlas-and-postcards.md) | A second collection: the places atlas, with postcards | Accepted |

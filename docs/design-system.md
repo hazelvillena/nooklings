@@ -62,6 +62,11 @@
 | `.stamp-big` | Large stamp on the reward card; thumps in after a beat |
 | `.card-meta`, `.card-spotted`, `.card-rare`, `.card-legendary` | Journal card variants: greyed miss, blue or gold border, gold sheen |
 | `[hidden]` | Always hides, whatever the component's `display` |
+| `.eyebrow`, `.muted` | Small uppercase label above a title; secondary text |
+| `.segmented`, `.segment`, `.segment-count` | Two views of one panel (Nooklings / Places); `aria-pressed` drives the look |
+| `.postcard`, `.postcard-art`, `.postcard-img`, `.postcard-name`, `.postcard-lore`, `.is-locked`, `.is-explored`, `.stamp-explored` | A place in the atlas: dashed when locked, gold edge and stamp when explored |
+| `.nooks`, `.nook`, `.is-found` | A place's hiding spots as small chips; found ones are inked |
+| `.ribbons`, `.ribbon`, `.ribbon-place/-nook/-postcard` | What today added to the collections, on the reward card |
 
 ## Motion principles
 
@@ -80,7 +85,7 @@
 - Light from the top left: `light` on the upper-left edge, `shade` on the lower-right.
 - Nooklings are 32x32, lures 12x10, the scene 200x128, props 28x32.
 - A nookling's body color must stand out from its hedge (enforced in `generateDay`, tested).
-- No image files and no AI-generated art. Hand-drawn assets from Hazel may replace code-drawn parts later; keep the same sizes.
+- No AI-generated art. The only image files are Hazel's own postcards (480x300 WebP in `src/client/assets/postcards/`, listed in `src/client/postcards.ts`), loaded lazily with the atlas. Never use art with third-party logos or screenshots of other games.
 
 ## Adding things
 

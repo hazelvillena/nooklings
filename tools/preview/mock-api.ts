@@ -7,6 +7,7 @@ import {
   createRandom,
   emptyHedge,
   evaluateOffer,
+  generateDay,
   getUtcDate,
   hashString,
   isValidNote,
@@ -22,10 +23,33 @@ import {
 
 export type MockReply = { status: number; body: unknown };
 
+/**
+ * A believable history for the preview: the last 8 days, plus older days
+ * that finish exploring the Riverbank, so the atlas shows one postcard.
+ */
+function sampleJournal(today: string): JournalEntry[] {
+  const start = Date.parse(`${today}T00:00:00Z`);
+  const dayBefore = (days: number) => new Date(start - days * 86_400_000).toISOString().slice(0, 10);
+  const entries: JournalEntry[] = [];
+  const riverbankNooks = new Set<string>();
+  for (let days = 1; days <= 200; days += 1) {
+    const date = dayBefore(days);
+    const { place, hideout } = generateDay(date);
+    const recent = days <= 8;
+    const completesRiverbank = place.name === 'Riverbank' && !riverbankNooks.has(hideout);
+    if (!recent && !completesRiverbank) continue;
+    if (place.name === 'Riverbank') riverbankNooks.add(hideout);
+    entries.push({ seed: date, date, tries: 2 + (days % 4), befriended: days % 5 !== 2 });
+    if (!recent && riverbankNooks.size === place.hideouts.length) break;
+  }
+  return entries;
+}
+
 export function createMockApi(initialSeed = getUtcDate()) {
   let seed = initialSeed;
   let game: PlayerGame = { rows: [], finished: false, befriended: false };
   let noteLeft = false;
+  let joined = false;
   const stats = { players: 41, befriended: 29, distribution: [1, 4, 11, 9, 4] };
   const hedge = { ...emptyHedge(), berry: 7, acorn: 3, bell: 5, feather: 2, honey: 4, lamp: 6 };
   const notes: PublicNote[] = [
@@ -33,11 +57,7 @@ export function createMockApi(initialSeed = getUtcDate()) {
     { id: 'b', text: 'Be patient. It is shy.', likes: 5, likedByMe: false },
     { id: 'c', text: "Don't bother with the acorn.", likes: 3, likedByMe: false },
   ];
-  const journal: JournalEntry[] = [
-    { seed: '2026-12-01', date: '2026-12-01', tries: 2, befriended: true },
-    { seed: '2026-11-30', date: '2026-11-30', tries: 5, befriended: false },
-    { seed: '2026-11-29', date: '2026-11-29', tries: 3, befriended: true },
-  ];
+  const journal = sampleJournal(initialSeed);
 
   /** Preview-only answer; the real one is salted on the server. */
   const answer = () => shuffled(createRandom(hashString(`preview-answer:${seed}`)), LURES).slice(0, 3);
@@ -57,7 +77,7 @@ export function createMockApi(initialSeed = getUtcDate()) {
     answer,
     handle(method: string, path: string, input: unknown): MockReply {
       if (path.startsWith('/api/telemetry')) return ok({});
-      if (path === '/api/puzzle') return ok({ date: seed, seed, game, stats, hedge, streak: 4, noteLeft });
+      if (path === '/api/puzzle') return ok({ date: seed, seed, game, stats, hedge, streak: 4, noteLeft, subreddit: 'nooklings', joined });
       if (path === '/api/offer' && method === 'POST') {
         const offer = typeof input === 'object' && input !== null ? Reflect.get(input, 'offer') : undefined;
         if (!isValidOffer(offer)) return fail(400, 'Offer three different lures.');
@@ -101,6 +121,10 @@ export function createMockApi(initialSeed = getUtcDate()) {
         return ok({ likes: note.likes });
       }
       if (path === '/api/journal') return ok({ entries: journal });
+      if (path === '/api/subscribe' && method === 'POST') {
+        joined = true;
+        return ok({ ok: true });
+      }
       if (path === '/api/share-score') return ok({ ok: true, alreadyShared: false });
       if (path === '/api/answer') return ok({ answer: answer() });
       return fail(404, 'Not found');

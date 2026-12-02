@@ -13,6 +13,7 @@ src/
     palettes.ts        Creature parts, body colors, places, hiding spots, props
     random.ts          Seeded randomness (FNV-1a + mulberry32)
     api.ts             Request/response types, share grid
+    atlas.ts           Places collection: visits, nooks found, discoveries
   server/
     index.ts           Hono app: /api, /internal (menus, triggers)
     core/puzzle.ts     The secret answer: seed + server-only salt
@@ -26,6 +27,9 @@ src/
     splash.*           Feed card (inline view)
     game.*             Expanded game
     world.ts           Paints a day's world: ground, water, props, hiding spot
+    atlas.ts           Renders the places atlas (postcards)
+    postcards.ts       Hazel's postcard art, inlined into a lazy chunk
+    assets/postcards/  Postcard WebP files
     scene.ts           Animated pixel scene at device resolution (world, creature, reactions)
     pixels.ts          Pixel grids: nooklings, lures, outlines
     journeys.ts        Analytics events
@@ -44,17 +48,18 @@ tools/preview/         Local preview server + headless screenshot driver
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET | /api/puzzle | Seed, date, my game, stats, hedge, streak |
+| GET | /api/puzzle | Seed, date, my game, stats, hedge, streak, subreddit, joined |
 | POST | /api/offer | `{ offer: Lure[3] }` -> reactions, game, stats, hedge |
 | GET | /api/notes | Top notes (locked until 2 offers) |
 | POST | /api/notes | Leave a note `{ template, lure?, slot? }` (after finishing) |
 | POST | /api/notes/:id/like | Like a note once |
-| GET | /api/journal | My befriended nooklings |
+| GET | /api/journal | My journal: every day played, befriended or spotted (the atlas is derived from it) |
 | POST | /api/share-score | Post my result as a reply to the pinned comment |
+| POST | /api/subscribe | Join the subreddit (as the user, after a button press) |
 
 ## Redis keys
 
-All in `src/server/core/store.ts` (`keys`) and `core/post.ts`: `nk:game:{post}:{user}`, `nk:stats:{post}`, `nk:hedge:{post}`, `nk:notes:{post}` (sorted set by likes), `nk:note-bodies:{post}`, `nk:note-likes:{post}:{note}`, `nk:journal:{user}`, `nk:streak:{user}`, `nk:seed:{post}`, `nk:date:{post}`, `nk:root-comment:{post}`, `nk:daily-post:{date}`.
+All in `src/server/core/store.ts` (`keys`) and `core/post.ts`: `nk:game:{post}:{user}`, `nk:stats:{post}`, `nk:hedge:{post}`, `nk:notes:{post}` (sorted set by likes), `nk:note-bodies:{post}`, `nk:note-likes:{post}:{note}`, `nk:journal:{user}`, `nk:streak:{user}`, `nk:joined:{subreddit}:{user}`, `nk:seed:{post}`, `nk:date:{post}`, `nk:root-comment:{post}`, `nk:daily-post:{date}`.
 
 ## Commands
 

@@ -4,6 +4,8 @@ import { getAnswer } from './puzzle';
 import {
   colorDistance,
   evaluateOffer,
+  atlasProgress,
+  discoveriesFor,
   generateDay,
   HIDEOUTS,
   isValidNote,
@@ -107,5 +109,50 @@ void describe('shareGrid', () => {
   void it('shows reactions only, never lures', () => {
     const grid = shareGrid([evaluateOffer(['bell', 'acorn', 'honey'], ['honey', 'bell', 'berry'])]);
     assert.equal(grid, '💛🤍💛');
+  });
+});
+
+void describe('places atlas', () => {
+  const findSeeds = (placeName: string, count: number): string[] => {
+    const seeds: string[] = [];
+    const nooks = new Set<string>();
+    for (let day = 0; day < 500 && seeds.length < count; day += 1) {
+      const seed = `atlas-${day}`;
+      const { place, hideout } = generateDay(seed);
+      if (place.name === placeName && !nooks.has(hideout)) {
+        nooks.add(hideout);
+        seeds.push(seed);
+      }
+    }
+    return seeds;
+  };
+
+  void it('starts with every place unvisited', () => {
+    const progress = atlasProgress([]);
+    assert.equal(progress.length, PLACES.length);
+    assert.ok(progress.every((entry) => entry.visits === 0 && !entry.explored));
+  });
+
+  void it('explores a place once every nook there is found', () => {
+    const place = PLACES[0];
+    assert.ok(place);
+    const seeds = findSeeds(place.name, place.hideouts.length);
+    assert.equal(seeds.length, place.hideouts.length);
+    const entry = atlasProgress(seeds).find((item) => item.place.name === place.name);
+    assert.equal(entry?.explored, true);
+  });
+
+  void it('reports a new place, then new nooks, then the postcard', () => {
+    const place = PLACES[2];
+    assert.ok(place);
+    const [first, second, third] = findSeeds(place.name, 3);
+    assert.ok(first && second && third);
+    assert.equal(discoveriesFor(first, []).newPlace, true);
+    const next = discoveriesFor(second, [first]);
+    assert.equal(next.newPlace, false);
+    assert.equal(next.newNook, true);
+    assert.equal(next.nooksFound, 2);
+    assert.equal(discoveriesFor(third, [first, second]).explored, true);
+    assert.equal(discoveriesFor(third, [first, second, third]).explored, true);
   });
 });

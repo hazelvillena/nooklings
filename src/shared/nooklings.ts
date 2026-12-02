@@ -6,9 +6,11 @@
  *   palettes.ts  creature parts, body colors and places (design data)
  *   random.ts    seeded randomness
  *   api.ts       request and response shapes
+ *   atlas.ts     the places collection (visited places, nooks found)
  */
 export * from './rules';
 export * from './day';
 export * from './palettes';
 export * from './random';
 export * from './api';
+export * from './atlas';

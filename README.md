@@ -13,7 +13,8 @@ Built on Devvit Web for Reddit's Game of the Day Hackathon 2026.
    - z isn't interested
 3. Every heart brings it further out and fills your Trust meter. Get all three right within 5 offers to befriend it.
 4. Get its card (name, rarity, field facts) for your journal. Missed it? It's still logged as *spotted*.
-5. Share your result to the comments and leave a tip. A new nookling arrives at 00:00 UTC.
+5. Every place you visit goes in your atlas. Find all 3 nooks in a place to earn its postcard.
+6. Share your result to the comments and leave a tip. A new nookling arrives at 00:00 UTC.
 
 ## Why it's fun together
 

@@ -153,8 +153,24 @@
   margin: 0;
 }
 
+.next-step {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  margin-top: var(--space-5);
+  padding-top: var(--space-5);
+  border-top: 1px dashed var(--color-paper-line);
+}
+
+.atlas {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-5);
+}
+
 .tomorrow {
-  margin: var(--space-5) 0 0;
+  margin: 0;
   font-size: var(--text-sm);
   color: var(--color-ink-soft);
 }

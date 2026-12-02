@@ -8,8 +8,17 @@
 4. **React:** each lure floats up, the nookling reacts, and only then does that lure's mark flip in: ♥ right spot, ? wrong spot, z not wanted. The legend stays on screen.
 5. **Trust:** the HUD shows Trust (3 hearts, the most ♥ in one offer so far) and Offers left (5 pips). The first heart brings the nookling out of shadow; each heart lifts it higher.
 6. **Befriend** within 5 offers: it hops out with hearts, then a **reward card** shows its name, rarity and field facts. A miss gives a **Spotted** card instead. Either way it goes in the journal.
-7. **Result:** offers used, % of today's visitors who befriended it, streak, everyone's tries; share to comments, leave a tip, open the journal.
+7. **Result:** offers used, % of today's visitors who befriended it, streak, everyone's tries; share to comments, leave a tip. The next step is **Join r/…** so tomorrow's nookling shows up in your feed.
 7. **Tomorrow:** a new nookling in a new place at 00:00 UTC (7 PM ET).
+
+## The reward loop
+
+| Timescale | Reward |
+| --- | --- |
+| Seconds | Each reaction mark, a trust heart popping, the creature edging out |
+| Today | The reward card: a new nookling (or a spotted one), its rarity, and ribbons for a new place or nook |
+| Weeks | Two collections: **Nooklings** you've befriended, and **Places**: 7 places with 3 nooks each. Find all 3 in a place to earn its postcard, drawn by Hazel |
+| Together | The hedge fills with everyone's misses, tips help the next visitor, scores and names gather under one pinned comment, and **Join r/…** brings tomorrow's nookling to your feed |
 
 ## Why it's rewarding
 

@@ -9,6 +9,7 @@ import { applyTheme } from './design/theme';
  */
 const canvas = document.querySelector<HTMLCanvasElement>('#scene');
 const line = document.querySelector<HTMLParagraphElement>('#line');
+const dateLine = document.querySelector<HTMLParagraphElement>('#date');
 const startButton = document.querySelector<HTMLButtonElement>('#start-button');
 
 startButton?.addEventListener('click', (event) => {
@@ -19,7 +20,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-async function load(): Promise<{ seed: string; hedge: Hedge; players: number; befriended: boolean }> {
+type FeedState = { seed: string; date: string; hedge: Hedge; players: number; friends: number; befriended: boolean };
+
+/** "Thu, Dec 3" from "2026-12-03"; falls back to the raw seed for demo posts. */
+function formatDate(date: string): string {
+  const parsed = Date.parse(`${date}T12:00:00Z`);
+  if (Number.isNaN(parsed)) return 'Practice';
+  return new Date(parsed).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+}
+
+async function load(): Promise<FeedState> {
   try {
     const response = await fetch('/api/puzzle');
     const body: unknown = await response.json();
@@ -32,17 +42,20 @@ async function load(): Promise<{ seed: string; hedge: Hedge; players: number; be
         }
       }
       const players = isRecord(body.stats) && typeof body.stats.players === 'number' ? body.stats.players : 0;
+      const friends = isRecord(body.stats) && typeof body.stats.befriended === 'number' ? body.stats.befriended : 0;
       const befriended = isRecord(body.game) && body.game.befriended === true;
-      return { seed: body.seed, hedge, players, befriended };
+      const date = typeof body.date === 'string' ? body.date : body.seed;
+      return { seed: body.seed, date, hedge, players, friends, befriended };
     }
   } catch {
     // Fall back to today's date so the card is never blank.
   }
-  return { seed: getUtcDate(), hedge: emptyHedge(), players: 0, befriended: false };
+  const today = getUtcDate();
+  return { seed: today, date: today, hedge: emptyHedge(), players: 0, friends: 0, befriended: false };
 }
 
 async function start(): Promise<void> {
-  const { seed, hedge, players, befriended } = await load();
+  const { seed, date, hedge, players, friends, befriended } = await load();
   const day = generateDay(seed);
   const { creature, place, hideout } = day;
   applyTheme(place, creature);
@@ -50,10 +63,13 @@ async function start(): Promise<void> {
     const scene = new Scene(canvas, seed, day, hedge);
     if (befriended) scene.setBefriended(true);
   }
+  if (dateLine) dateLine.textContent = `${formatDate(date)} · ${place.name}`;
   if (line) {
+    const percent = players ? Math.round((friends / players) * 100) : 0;
+    const stats = players ? ` ${players} visitors, ${percent}% made friends.` : ' Be the first visitor today.';
     line.textContent = befriended
       ? `${creature.name} is your friend. New one tomorrow!`
-      : `Something is hiding in ${HIDEOUT_LABELS[hideout]}.${players ? ` ${players} visitors today.` : ''}`;
+      : `Something is hiding in ${HIDEOUT_LABELS[hideout]}.${stats}`;
   }
   if (startButton && befriended) startButton.textContent = 'Open journal';
 }

@@ -65,8 +65,9 @@ api.get('/puzzle', async (c) => {
     getHedge(postId),
     hasLeftNote(postId, userId),
   ]);
-  const streak = await getStreak(userId, date);
-  const response: PuzzleResponse = { date, seed, game, stats, hedge, streak, noteLeft };
+  const subreddit = context.subredditName ?? '';
+  const [streak, joined] = await Promise.all([getStreak(userId, date), redis.get(keys.joined(subreddit, userId))]);
+  const response: PuzzleResponse = { date, seed, game, stats, hedge, streak, noteLeft, subreddit, joined: Boolean(joined) };
   return c.json(response);
 });
 
@@ -133,6 +134,16 @@ api.post('/notes/:id/like', async (c) => {
   const likes = await likeNote(ids.postId, ids.userId, c.req.param('id'));
   if (likes === undefined) return c.json({ error: 'That note is gone.' }, 404);
   return c.json({ likes });
+});
+
+/** Subscribe the player to this subreddit. Only ever called after an explicit button press. */
+api.post('/subscribe', async (c) => {
+  const userId = context.userId;
+  const subreddit = context.subredditName;
+  if (!userId || !subreddit) return c.json({ error: 'Sign in to join.' }, 401);
+  await reddit.subscribeToCurrentSubreddit();
+  await redis.set(keys.joined(subreddit, userId), '1');
+  return c.json({ ok: true });
 });
 
 api.get('/journal', async (c) => {

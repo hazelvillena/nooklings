@@ -27,6 +27,10 @@ export type PuzzleResponse = {
   hedge: Hedge;
   streak: number;
   noteLeft: boolean;
+  /** The subreddit this post lives in, for the Join prompt. */
+  subreddit: string;
+  /** True once the player pressed Join from the game. */
+  joined: boolean;
 };
 
 export function emptyHedge(): Hedge {

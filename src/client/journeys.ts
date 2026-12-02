@@ -78,4 +78,9 @@ export const journeys = {
   helpOpened(): void {
     void telemetry.interaction({ action: 'help_opened' });
   },
+
+  /** Record that the player joined the subreddit from the end screen. */
+  joined(): void {
+    void telemetry.interaction({ action: 'joined_subreddit' });
+  },
 };
