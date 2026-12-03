@@ -214,3 +214,20 @@ void describe('sub goal', () => {
     assert.equal(nextGoal(5000), 1000);
   });
 });
+
+void describe('daily rotation', () => {
+  void it('never repeats a place or a look two days running, and visits every place each cycle', () => {
+    const dates = Array.from({ length: 700 }, (_, index) => new Date(Date.UTC(2026, 0, 1 + index)).toISOString().slice(0, 10));
+    const days = dates.map((date) => generateDay(date));
+    days.slice(1).forEach((today, index) => {
+      const yesterday = days[index];
+      assert.notEqual(today.place.name, yesterday?.place.name);
+      assert.notEqual(today.creature.crown, yesterday?.creature.crown);
+      assert.notEqual(today.creature.body, yesterday?.creature.body);
+    });
+    const epochDay = Math.floor(Date.parse('2026-01-01T00:00:00Z') / 86_400_000);
+    const start = (7 - (epochDay % 7)) % 7;
+    const week = new Set(days.slice(start, start + 7).map((day) => day.place.name));
+    assert.equal(week.size, 7);
+  });
+});

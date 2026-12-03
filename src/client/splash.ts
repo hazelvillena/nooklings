@@ -10,6 +10,9 @@ import { applyTheme } from './design/theme';
 const canvas = document.querySelector<HTMLCanvasElement>('#scene');
 const line = document.querySelector<HTMLParagraphElement>('#line');
 const dateLine = document.querySelector<HTMLParagraphElement>('#date');
+const goalLine = document.querySelector<HTMLParagraphElement>('#goal');
+const goalFill = document.querySelector<HTMLSpanElement>('#goal-fill');
+const goalText = document.querySelector<HTMLSpanElement>('#goal-text');
 const startButton = document.querySelector<HTMLButtonElement>('#start-button');
 
 startButton?.addEventListener('click', (event) => {
@@ -74,21 +77,24 @@ async function start(): Promise<void> {
   }
   if (dateLine) dateLine.textContent = `${formatDate(date)} · ${place.name}`;
   if (line) {
-    // The sub's goal and name race show in the feed, so the community feels
-    // alive before anyone taps. Short cards get the same facts, tighter.
-    const progress = goal ? (goalMet ? `Sub goal reached: ${friends} friends!` : `${friends}/${goal} friends toward the sub goal.`) : '';
-    const stats = players ? ` ${players} visitors. ${progress}` : ' Be the first visitor today.';
+    // One hook line, then the sub's shared goal as a small bar. The name race
+    // only shows once you've met today's nookling.
+    const stats = players ? ` ${players} visitors so far.` : ' Be the first visitor today.';
     const naming = nickname ? ` The sub is calling it ${nickname}.` : '';
     const long = befriended
       ? `${creature.name} is your friend.${naming} Next one at 7 PM ET.`
-      : `Something is hiding in ${HIDEOUT_LABELS[hideout]}.${stats}${naming}`;
-    const short = [players ? `${players} visitors` : 'Be the first visitor', goal ? `goal ${friends}/${goal}` : '', nickname ? `“${nickname}”` : '']
-      .filter(Boolean)
-      .join(' · ');
+      : `Something is hiding in ${HIDEOUT_LABELS[hideout]}.${stats}`;
+    const short = befriended ? `${creature.name} is your friend` : players ? `${players} visitors so far` : 'Be the first visitor';
     line.replaceChildren(
       Object.assign(document.createElement('span'), { className: 'line-long', textContent: long }),
-      Object.assign(document.createElement('span'), { className: 'line-short', textContent: befriended ? `${creature.name} is your friend` : short })
+      Object.assign(document.createElement('span'), { className: 'line-short', textContent: short })
     );
+  }
+  if (goalLine && goalFill && goalText && goal) {
+    goalLine.hidden = false;
+    goalFill.style.width = `${Math.min(100, Math.round((friends / goal) * 100))}%`;
+    goalText.textContent = goalMet ? `Sub goal reached: ${friends} friends!` : `Sub goal: ${friends}/${goal} friends`;
+    goalLine.classList.toggle('is-met', goalMet);
   }
   if (startButton && befriended) startButton.textContent = 'Visit home';
 }

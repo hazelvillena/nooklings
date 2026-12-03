@@ -65,12 +65,44 @@ const TEMPERAMENTS = [
   'friendly once fed',
 ];
 
+/** Days since 1970 for a YYYY-MM-DD seed; undefined for practice seeds. */
+function dayNumber(seed: string): number | undefined {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(seed)) return undefined;
+  const time = Date.parse(`${seed}T00:00:00Z`);
+  return Number.isNaN(time) ? undefined : Math.floor(time / 86_400_000);
+}
+
+function cycleOrder<T>(list: readonly T[], salt: string, cycle: number): T[] {
+  return shuffled(createRandom(hashString(`${salt}:${cycle}`)), list);
+}
+
+/**
+ * Daily rotation: each run of list.length days uses every item once, in a
+ * shuffled order, and never the same item two days in a row (even across
+ * runs). With 7 places, every week visits every place.
+ */
+export function rotation<T>(list: readonly T[], salt: string, day: number): T {
+  const length = list.length;
+  const cycle = Math.floor(day / length);
+  const order = cycleOrder(list, salt, cycle);
+  // If this run would start with the item the last run ended on, swap its
+  // first two. Runs only ever swap their first two, so last items stay put.
+  if (length > 2 && order[0] === cycleOrder(list, salt, cycle - 1)[length - 1]) {
+    [order[0], order[1]] = [order[1] as T, order[0] as T];
+  }
+  return order[day - cycle * length] as T;
+}
+
 /** Same seed, same nookling and place, on every device and on the server. */
 export function generateDay(seed: string): Day {
   const random = createRandom(hashString(`look:${seed}`));
+  const day = dayNumber(seed);
+  const rolledBody = pick(random, BODIES);
+  const rolledCrown = pick(random, CROWNS);
   const creature: Creature = {
-    body: pick(random, BODIES),
-    crown: pick(random, CROWNS),
+    // Daily posts rotate body and crown so neighbors never look alike.
+    body: day === undefined ? rolledBody : rotation(BODIES, 'body', day),
+    crown: day === undefined ? rolledCrown : rotation(CROWNS, 'crown', day),
     pattern: pick(random, PATTERNS),
     eyes: pick(random, EYES),
     palette: CREATURE_PALETTES[0] ?? fallbackPalette(),
@@ -80,7 +112,8 @@ export function generateDay(seed: string): Day {
     rarity: rollRarity(random()),
     size: 8 + Math.round(random() * 14),
   };
-  const place = pick(random, PLACES);
+  const rolledPlace = pick(random, PLACES);
+  const place = day === undefined ? rolledPlace : rotation(PLACES, 'place', day);
   // Pick a body color that stands out from the hedge, so the nookling never
   // blends in. Palettes are tried in a seeded order; the most distant wins.
   const candidates = shuffled(random, CREATURE_PALETTES);

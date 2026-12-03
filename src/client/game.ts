@@ -53,7 +53,6 @@ const els = {
   scene: $<HTMLCanvasElement>('#scene'),
   placeName: $<HTMLSpanElement>('#place-name'),
   status: $<HTMLParagraphElement>('#status'),
-  trust: $<HTMLSpanElement>('#trust'),
   offersLeft: $<HTMLSpanElement>('#offers-left'),
   basket: $<HTMLDivElement>('#basket'),
   dish: $<HTMLDivElement>('#dish'),
@@ -282,16 +281,10 @@ function trustLevel(rows: OfferResult[] = game.rows): number {
 }
 
 /**
- * Trust: 3 hearts that fill as the best offer gets warmer (a wrong-spot lure
- * is half a heart), so progress always shows. Offers: 5 pips.
+ * The HUD is one thing: offers left (5 pips). How close you are shows in the
+ * offer marks and in how far the nookling leans out (warmth, below).
  */
-function renderHud(trust = trustLevel()): void {
-  els.trust.replaceChildren(
-    ...Array.from({ length: SLOTS }, (_, index) =>
-      h('span', { className: `pip pip-heart${index + 1 <= trust ? ' is-on' : index + 0.5 <= trust ? ' is-half' : ''}`, text: '♥' })
-    )
-  );
-  els.trust.setAttribute('aria-label', `Trust ${trust} of ${SLOTS}`);
+function renderHud(): void {
   const left = MAX_TRIES - game.rows.length;
   els.offersLeft.replaceChildren(
     ...Array.from({ length: MAX_TRIES }, (_, index) => h('span', { className: `pip pip-dot${index < left ? ' is-on' : ''}` }))
@@ -382,7 +375,7 @@ function renderShare(): void {
   els.shareButton.textContent = puzzle.shared ? 'Shared!' : 'Share to comments';
   const grid = shareGrid(game.rows).split('\n');
   els.sharePreview.replaceChildren(
-    h('span', { className: 'share-label', text: puzzle.shared ? 'Your reply under the pinned comment:' : 'Posts this reply, no spoilers:' }),
+    h('span', { className: 'share-label', text: puzzle.shared ? 'Your reply:' : 'No spoilers:' }),
     ...grid.map((line) => h('span', { className: 'share-row', text: line }))
   );
 }
@@ -674,18 +667,18 @@ async function offer(): Promise<void> {
     els.history.append(row);
     picks = [];
     renderBasket();
-    let liveTrust = trustLevel();
+    let liveWarmth = trustLevel();
     await scene.playOffer(result.offer, result.reactions, (index) => {
       const mark = row.querySelectorAll<HTMLElement>('.mark')[index];
       if (mark) {
         mark.classList.remove('is-pending');
         replay(mark, 'is-flipping');
       }
+      // The nookling leans out as soon as this offer beats the best so far.
       const soFar = warmth(result.reactions.slice(0, index + 1));
-      if (soFar > liveTrust) {
-        liveTrust = soFar;
-        renderHud(liveTrust);
-        els.trust.querySelectorAll('.pip')[Math.ceil(liveTrust) - 1]?.classList.add('is-new');
+      if (soFar > liveWarmth) {
+        liveWarmth = soFar;
+        scene.setReveal(liveWarmth);
       }
     });
 

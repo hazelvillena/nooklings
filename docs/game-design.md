@@ -6,7 +6,7 @@
 2. **First visit only:** a three-line how-to card (*A nookling is hiding. Offer 3 lures in order. Read its reaction.*). The **?** button reopens it.
 3. **Offer:** tap 3 of 7 lures (berry, acorn, bell, feather, honey, lamp, ribbon) in order. Picks show 1-2-3 badges and the next slot breathes; the button counts down *Pick 3, Pick 2, Pick 1, Offer!*
 4. **React:** each lure floats up, the nookling reacts, and only then does that lure's mark flip in: ♥ right spot, ? wrong spot, z not wanted. The legend stays on screen. After your very first offer, a one-time line explains a mark you just got, using your own lure ("? on the Bell: it wants it, just in another spot").
-5. **Trust:** the HUD shows Trust (3 hearts: the warmest offer so far, a full heart per ♥ and half a heart per ?) and Offers left (5 pips). Progress always shows, even before the first ♥. The first half heart brings the nookling out of shadow; each heart lifts it higher. With each reaction it hops (♥), wiggles (?) or ducks (z). An offer plays in about 1.5 s, and a tap anywhere shows the rest at once.
+5. **Warmth:** the HUD shows only Offers left (5 pips). How close you are shows in the marks and in the nookling itself: it leans further out as your best offer warms up (a ♥ counts 1, a ? counts half), out of shadow from the first half. (Outside reviewers found a separate Trust meter confusing next to Offers left, so it was removed.) With each reaction it hops (♥), wiggles (?) or ducks (z). An offer plays in about 1.5 s, and a tap anywhere shows the rest at once.
 6. **Befriend** within 5 offers: it hops out with hearts, then a **reward card** shows its name, rarity and field facts. **Take it home** walks it into your home. A miss gives a **Spotted** card instead, saved under Home.
 7. **Result:** offers used, % of today's visitors who befriended it, streak, everyone's tries; share to comments, leave a tip. The next step is **Join r/…** so tomorrow's nookling shows up in your feed.
 7. **Tomorrow:** a new nookling in a new place at 00:00 UTC (7 PM ET).
@@ -70,3 +70,7 @@ When the fifth offer misses, the result shows the answer as three lure chips ("I
 ## Feed card
 
 The inline card shows today's place and the nookling's eyes, the live hook (visitors, % who made friends) and, once the sub has started naming it, the current favorite ("The sub is calling it Fig"), so the comments feel alive before anyone taps.
+
+## Daily rotation
+
+Daily posts rotate place, body and crown: every run of 7 days visits all 7 places once in a shuffled order, and no place, body or crown repeats two days running, even across runs (`rotation` in `shared/day.ts`, tested over 700 days). Practice posts still roll freely.
