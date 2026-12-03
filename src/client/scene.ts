@@ -14,7 +14,7 @@ import { haptic, motion, wait } from './design/motion';
  */
 const MAX_DROPPED_LURES = 14;
 /** Narrowest slice of the world a cropped (phone) scene may show, in art pixels. */
-const MIN_COLS = 136;
+const MIN_COLS = 112;
 
 type Bubble = { reaction: Reaction; until: number };
 type Flying = { lure: Lure; start: number; duration: number };

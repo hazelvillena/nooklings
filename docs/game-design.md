@@ -42,7 +42,7 @@ Three tabs, no menus inside them: **Play** (the puzzle and your result), **Tips*
 
 ## Network effects (each player makes it better for the next)
 
-- **Growing hedge:** lures a nookling ignores fall into the hedge and stay for everyone. Bare at midnight, full by evening.
+- **Growing hedge:** every lure from a missed offer falls into the hedge and stays for everyone. Bare at midnight, full by evening. All of them, not only the ignored ones, so the hedge is a trace of the crowd and never a free hint.
 - **Field notes (Tips tab):** after finishing, leave one note from fixed phrases ("The honey goes first."). Notes unlock for others after 2 offers; likes rank them.
 - **Score replies:** results post as the player's reply under the post's one pinned comment, so the thread is a conversation, not spam.
 - **Crowd naming:** players reply to the pinned comment with `Name: Something`. The result screen shows the current favorite and a **Suggest a name** button. When the next nookling arrives, the top-voted name is locked in: it replaces the field name in Home and on cards, is announced on that post's pinned comment, and is credited in the next day's post. Suggestions are one word, letters only, with a small blocklist; Reddit's own moderation removes the rest.
@@ -60,3 +60,7 @@ Three tabs, no menus inside them: **Play** (the puzzle and your result), **Tips*
 - Sunday visitor: rarer nookling, 4 lures.
 - Crowd naming wired into journal cards; streak flair tiers.
 - Sound: soft rustle, pop, stamp (muted by default).
+
+## After a miss
+
+When the fifth offer misses, the result shows the answer as three lure chips ("It wanted Honey → Berry → Bell"), and the reveal card adds a "Wanted" row. A miss should teach, not just end. The answer is only sent once that player's game is lost, never before.

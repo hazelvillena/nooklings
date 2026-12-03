@@ -59,6 +59,7 @@ export function createMockApi(initialSeed = getUtcDate()) {
   let noteLeft = false;
   let joined = false;
   let streak = 4;
+  let shared = false;
   const stats = { players: 41, befriended: 29, distribution: [1, 4, 11, 9, 4] };
   const hedge = { ...emptyHedge(), berry: 7, acorn: 3, bell: 5, feather: 2, honey: 4, lamp: 6, ribbon: 3 };
   const notes: PublicNote[] = [
@@ -82,11 +83,12 @@ export function createMockApi(initialSeed = getUtcDate()) {
       seed = next;
       game = { rows: [], finished: false, befriended: false };
       noteLeft = false;
+      shared = false;
     },
     answer,
     handle(method: string, path: string, input: unknown): MockReply {
       if (path.startsWith('/api/telemetry')) return ok({});
-      if (path === '/api/puzzle') return ok({ date: seed, seed, game, stats, hedge, streak, noteLeft, subreddit: 'nooklings', joined, nickname: { name: 'Mossbun', by: 'quiet_fern', votes: 14, final: false }, namingUrl: 'https://www.reddit.com/r/nooklings/' });
+      if (path === '/api/puzzle') return ok({ date: seed, seed, game, stats, hedge, streak, noteLeft, subreddit: 'nooklings', joined, nickname: { name: 'Mossbun', by: 'quiet_fern', votes: 14, final: false }, namingUrl: 'https://www.reddit.com/r/nooklings/', shared, ...(game.finished && !game.befriended ? { answer: answer() } : {}) });
       if (path === '/api/offer' && method === 'POST') {
         const offer = typeof input === 'object' && input !== null ? Reflect.get(input, 'offer') : undefined;
         if (!isValidOffer(offer)) return fail(400, 'Offer three different lures.');
@@ -110,7 +112,7 @@ export function createMockApi(initialSeed = getUtcDate()) {
           }
           journal.unshift({ seed, date: seed, tries, befriended: game.befriended });
         }
-        return ok({ result, game, stats, hedge, streak });
+        return ok({ result, game, stats, hedge, streak, ...(game.finished && !game.befriended ? { answer: answer() } : {}) });
       }
       if (path === '/api/notes' && method === 'GET') {
         return ok({ locked: !game.finished && game.rows.length < 2, notes: [...notes].sort((a, b) => b.likes - a.likes) });
@@ -142,7 +144,11 @@ export function createMockApi(initialSeed = getUtcDate()) {
         joined = true;
         return ok({ ok: true });
       }
-      if (path === '/api/share-score') return ok({ ok: true, alreadyShared: false });
+      if (path === '/api/share-score') {
+        const already = shared;
+        shared = true;
+        return ok({ ok: true, alreadyShared: already });
+      }
       if (path === '/api/answer') return ok({ answer: answer() });
       return fail(404, 'Not found');
     },

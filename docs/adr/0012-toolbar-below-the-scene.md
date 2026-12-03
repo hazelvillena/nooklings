@@ -26,3 +26,8 @@ ADR 0011 put the scene on the left and the tabs and panels on the right in wide 
 - The world's frame is a flex item that grows into whatever height is left (the shell is at least the window's height), so offers, the coaching line and any screen size are handled without estimated numbers. Only 320 px phones scroll, by about 70 px.
 - `buildBackdrop` in `world.ts` paints more of the place on any side of the world, so frames of any shape look like one place.
 - Long Home and Places lists scroll below the scene, as on phones.
+
+## Amendment (Dec 3, after an outside review)
+
+- Status and meters are paper labels floating on the world, not rows above or below it, so the world keeps the height and the first-offer coaching line no longer shifts the tabs.
+- On phones the world fills its frame and crops at most to 112 of 200 art pixels; on desktop it is shown whole. The game's width on desktop is capped at about 1.9 : 1 (world plus tools), so wide windows get one centered game instead of a stretched one. No screen size scrolls while you play.

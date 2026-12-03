@@ -91,10 +91,14 @@ export async function getHedge(postId: string): Promise<Hedge> {
   return hedge;
 }
 
-/** Lures the nookling ignored drop into the hedge for everyone to see. */
+/**
+ * Every lure offered stays in the hedge for everyone to see: a trace of the
+ * day's visitors. All of them, not only the ignored ones, so by evening the
+ * hedge doesn't reveal which lures are wrong.
+ */
 export async function dropIntoHedge(postId: string, result: OfferResult): Promise<void> {
-  const ignored = result.offer.filter((_, index) => result.reactions[index] === 'ignores');
-  for (const lure of ignored) await redis.hIncrBy(keys.hedge(postId), lure, 1);
+  if (result.befriended) return;
+  for (const lure of result.offer) await redis.hIncrBy(keys.hedge(postId), lure, 1);
 }
 
 /* Journal and streaks --------------------------------------------- */

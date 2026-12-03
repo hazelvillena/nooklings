@@ -76,14 +76,14 @@
 
 The screen is always full. The shell is at least the window's height; while you play, the world's frame takes every pixel the controls and your offers don't need, so there's never empty space under the toolbar, and nothing is sized from guessed numbers. Padding is even on all sides: `--space-6` on phones (`--space-5` under 390 px), `--space-7` on desktop.
 
-Hierarchy, top to bottom: the world (largest, the thing you look at), one line of status and meters, then the tools.
+Hierarchy, top to bottom: the world (largest, the thing you look at), then the tools. Status and meters float on the world as small paper labels (meters top right, status bottom left), so they never take a row from it. Once today is done, the outcome leads the panel (title, line, the answer after a miss, the crowd's offer counts, Share), and your offer log follows below it. Counts and offer numbers use the body face with tabular figures; the pixel face's 5 reads as an S.
 
 | Where | Size | Layout |
 | --- | --- | --- |
 | Feed card (inline) | Phone or desktop width; 320 to 512 px tall | Scene fills the space and crops around the hideout; the bar keeps its size. Under 360 px tall the description lines hide |
-| Game on phones | Full screen, 320 px and up | One column: world, status, tabs, panel. The world crops a little off each side (never narrower than 136 of its 200 art pixels); taller still, the place carries on above and below. Seven lures in one row from 390 px; narrower phones wrap them 4 + 3 |
-| Game in a desktop modal or wide window | 860 px and up | A game screen: the world spans the width and keeps its proportions, and the place carries on to the left and right (more grass, river, paddies, sparser props, never a hideout). Status and meters share one row. The Play tab is one toolbar row under the world: lures, then the 3 spots and Offer, legend below. The control window is centered and at most `--panel-wide` |
-| Off the Play tab, or once today is done | Every size | The world steps back to a banner and the open panel fills the rest of the screen |
+| Game on phones | Full screen, 320 px and up | One column: world (about two thirds of the screen while you play), tabs, panel. The world fills its frame and crops off the sides (never narrower than 112 of its 200 art pixels, so the hideout always shows); the place carries on past the crop. Seven lures in one row from 390 px; narrower phones wrap them 4 + 3 |
+| Game in a desktop modal or wide window | 860 px and up | One centered game, never stretched: its width is capped so world plus tools keep a calm shape of about 1.9 : 1 on any window (`--tools-height` is what the tools need). The world is shown whole and the place carries on around it (more grass, river, paddies, sparser props, never a hideout). The Play tab is one toolbar row under the world, the same width: lures, then the 3 spots and Offer, legend below |
+| On Home, or once today is done | Every size | The world steps back to a banner and the open panel fills the rest of the screen. Tips is short, so the world stays big there |
 | Desktop keyboards | Any width | `1`-`7` pick, `Backspace` undo, `Enter` offer; the hint shows only with a precise pointer |
 
 ## Motion principles

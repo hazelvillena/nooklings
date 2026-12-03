@@ -67,11 +67,12 @@ api.get('/puzzle', async (c) => {
     hasLeftNote(postId, userId),
   ]);
   const subreddit = context.subredditName ?? '';
-  const [streak, joined, nickname, url] = await Promise.all([
+  const [streak, joined, nickname, url, shared] = await Promise.all([
     getStreak(userId, date),
     redis.get(keys.joined(subreddit, userId)),
     nicknameFor(postId, seed),
     namingUrl(postId),
+    redis.get(keys.shared(postId, userId)),
   ]);
   const response: PuzzleResponse = {
     date,
@@ -85,6 +86,8 @@ api.get('/puzzle', async (c) => {
     joined: Boolean(joined),
     nickname,
     namingUrl: url,
+    shared: Boolean(shared),
+    ...(game.finished && !game.befriended ? { answer: getAnswer(seed) } : {}),
   };
   return c.json(response);
 });
@@ -120,7 +123,9 @@ api.post('/offer', async (c) => {
   }
 
   const [stats, hedge] = await Promise.all([getStats(postId), getHedge(postId)]);
-  return c.json({ result, game: updated, stats, hedge, streak });
+  // Once it's over without a friend, say what it wanted: no sour ending.
+  const answer = updated.finished && !updated.befriended ? getAnswer(seed) : undefined;
+  return c.json({ result, game: updated, stats, hedge, streak, ...(answer ? { answer } : {}) });
 });
 
 api.get('/notes', async (c) => {

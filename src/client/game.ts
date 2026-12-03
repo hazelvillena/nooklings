@@ -8,6 +8,7 @@ import {
   LURE_LABELS,
   LURES,
   MAX_TRIES,
+  shareGrid,
   NOTE_SLOTS,
   NOTE_TEMPLATES,
   RARITY_LABELS,
@@ -57,12 +58,13 @@ const els = {
   offerButton: $<HTMLButtonElement>('#offer-button'),
   playArea: $<HTMLDivElement>('#play-area'),
   legend: $<HTMLParagraphElement>('#legend'),
-  coach: $<HTMLParagraphElement>('#coach'),
   history: $<HTMLOListElement>('#history'),
   result: $<HTMLDivElement>('#result'),
   resultTitle: $<HTMLHeadingElement>('#result-title'),
   resultCopy: $<HTMLParagraphElement>('#result-copy'),
   bars: $<HTMLDivElement>('#bars'),
+  answerLine: $<HTMLParagraphElement>('#answer-line'),
+  sharePreview: $<HTMLParagraphElement>('#share-preview'),
   shareButton: $<HTMLButtonElement>('#share-button'),
   noteButton: $<HTMLButtonElement>('#note-button'),
   noteForm: $<HTMLFormElement>('#note-form'),
@@ -192,7 +194,9 @@ function isPuzzle(value: unknown): value is PuzzleResponse {
     typeof value.subreddit === 'string' &&
     typeof value.joined === 'boolean' &&
     (value.nickname === null || isNickname(value.nickname)) &&
-    typeof value.namingUrl === 'string'
+    typeof value.namingUrl === 'string' &&
+    typeof value.shared === 'boolean' &&
+    (value.answer === undefined || isValidOffer(value.answer))
   );
 }
 
@@ -333,10 +337,32 @@ function renderHistory(): void {
   els.history.replaceChildren(...game.rows.map((row, index) => historyRow(row, index)));
 }
 
+/** Small lure icons in order, e.g. for the answer after a miss. */
+function lureRow(lures: readonly Lure[]): HTMLElement[] {
+  return lures.flatMap((lure, index) => [
+    ...(index ? [h('span', { className: 'arrow', text: '→' })] : []),
+    h('span', { className: 'lure-chip' }, [gridCanvas(lureGrid(lure), 2, LURE_LABELS[lure]), h('span', { text: LURE_LABELS[lure] })]),
+  ]);
+}
+
+function renderShare(): void {
+  els.shareButton.disabled = puzzle.shared;
+  els.shareButton.textContent = puzzle.shared ? 'Shared!' : 'Share to comments';
+  const grid = shareGrid(game.rows).split('\n');
+  els.sharePreview.replaceChildren(
+    h('span', { className: 'share-label', text: puzzle.shared ? 'Your reply under the pinned comment:' : 'Posts this reply, no spoilers:' }),
+    ...grid.map((line) => h('span', { className: 'share-row', text: line }))
+  );
+}
+
 function renderResult(): void {
   els.result.hidden = !game.finished;
   els.playArea.hidden = game.finished;
   if (!game.finished) return;
+  const answer = puzzle.answer;
+  els.answerLine.hidden = game.befriended || !answer;
+  if (!game.befriended && answer) els.answerLine.replaceChildren(h('span', { className: 'answer-label', text: 'It wanted' }), ...lureRow(answer));
+  renderShare();
   const stats = puzzle.stats;
   const percent = stats.players ? Math.round((stats.befriended / stats.players) * 100) : 100;
   if (game.befriended) {
@@ -379,12 +405,16 @@ function renderNaming(): void {
     els.namingCopy.replaceChildren(`The sub named it `, h('strong', { text: nickname.name }), `, suggested by u/${nickname.by}.`);
   } else if (nickname) {
     els.namingCopy.replaceChildren(
-      `Name it! The sub's favorite so far is `,
+      h('strong', { text: species }),
+      ` is only its field name. The sub's favorite so far: `,
       h('strong', { text: nickname.name }),
       ` (${nickname.votes} ${nickname.votes === 1 ? 'vote' : 'votes'}). The top name at 7 PM ET sticks.`
     );
   } else {
-    els.namingCopy.replaceChildren(`${species} is only a field name. Suggest a real one in the comments; the top-voted name sticks.`);
+    els.namingCopy.replaceChildren(
+      h('strong', { text: species }),
+      ` is only its field name. Suggest a better one in the comments; the top-voted name sticks.`
+    );
   }
   els.nameButton.hidden = Boolean(nickname?.final) || puzzle.namingUrl === '';
 }
@@ -457,13 +487,11 @@ function coachFirstOffer(result: OfferResult): void {
   const lure = (index: number) => LURE_LABELS[result.offer[index] ?? 'berry'];
   const tip =
     curious >= 0
-      ? [h('span', { className: 'mark mark-curious', text: '?' }), ` on the ${lure(curious)}: it wants it, just in another spot. Try moving it.`]
+      ? [h('span', { className: 'mark mark-curious', text: '?' }), ` On the ${lure(curious)}: it wants it, just in another spot. Try moving it.`]
       : loved >= 0
-        ? [h('span', { className: 'mark mark-loves', text: '♥' }), ` on the ${lure(loved)}: right lure, right spot. Keep it there.`]
+        ? [h('span', { className: 'mark mark-loves', text: '♥' }), ` On the ${lure(loved)}: right lure, right spot. Keep it there.`]
         : [h('span', { className: 'mark mark-ignores', text: 'z' }), ` means it doesn't want that lure at all. Try the others.`];
-  els.coach.replaceChildren(...tip);
-  els.coach.hidden = false;
-  replay(els.coach, 'is-new');
+  els.status.append(h('span', { className: 'coach-line' }, tip));
 }
 
 function closeIntro(): void {
@@ -484,7 +512,7 @@ function toggleLure(lure: Lure): void {
   const removing = picks.includes(lure);
   if (!removing && picks.length >= SLOTS) return;
   picks = removing ? picks.filter((item) => item !== lure) : [...picks, lure];
-  els.coach.hidden = true;
+  els.status.querySelector('.coach-line')?.remove();
   haptic(6);
   renderBasket();
 }
@@ -530,6 +558,7 @@ async function offer(): Promise<void> {
     puzzle.stats = reply.stats;
     puzzle.hedge = reply.hedge;
     if (typeof reply.streak === 'number') puzzle.streak = reply.streak;
+    if (isValidOffer(reply.answer)) puzzle.answer = reply.answer;
     scene.setHedge(reply.hedge);
     scene.setReveal(trustLevel());
     journeys.offerCommitted(game.rows.length);
@@ -606,6 +635,9 @@ function showReveal(befriended: boolean): void {
     ['Today', `${percent}% befriended it`],
   ];
   els.revealFacts.replaceChildren(...facts.flatMap(([term, value]) => [h('dt', { text: term }), h('dd', { text: value })]));
+  if (!befriended && puzzle.answer) {
+    els.revealFacts.append(h('dt', { text: 'Wanted' }), h('dd', { className: 'answer-line' }, lureRow(puzzle.answer)));
+  }
   els.revealClose.textContent = befriended ? 'Take it home' : 'Keep the sighting';
   els.reveal.showModal();
   haptic(befriended ? [20, 40, 20, 40, 60] : 15);
@@ -847,6 +879,7 @@ async function share(): Promise<void> {
   try {
     const reply = await api('/share-score', { method: 'POST' });
     els.shareButton.textContent = 'Shared!';
+    puzzle.shared = true;
     setStatus(
       isRecord(reply) && reply.alreadyShared === true
         ? 'Already shared under the pinned comment.'
@@ -970,6 +1003,9 @@ async function start(): Promise<void> {
     if (!game.finished) journeys.start();
   } catch (error) {
     setStatus(error instanceof Error ? error.message : 'Could not load today’s nookling.');
+    const retry = h('button', { className: 'button button-primary', text: 'Try again', attrs: { type: 'button' } });
+    retry.addEventListener('click', () => window.location.reload());
+    els.status.append(' ', retry);
   }
 }
 

@@ -18,3 +18,4 @@ One file per decision, numbered, never rewritten; supersede with a new ADR inste
 | [0012](0012-toolbar-below-the-scene.md) | Scene on top, toolbar below, on every screen | Accepted |
 | [0013](0013-seven-lures.md) | Seven lures instead of six, from a difficulty simulation | Accepted |
 | [0014](0014-community-naming.md) | The community names each nookling in the comments | Accepted |
+| [0015](0015-answer-after-a-miss-and-a-fair-hedge.md) | Show the answer after a miss, and keep the hedge from leaking it | Accepted |

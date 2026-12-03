@@ -44,6 +44,10 @@ export type PuzzleResponse = {
   nickname: Nickname | null;
   /** Link to the pinned comment where names are suggested and voted on. */
   namingUrl: string;
+  /** True once the player shared today's result under the pinned comment. */
+  shared: boolean;
+  /** The answer, only once the player has finished without befriending it. */
+  answer?: Lure[];
 };
 
 export function emptyHedge(): Hedge {

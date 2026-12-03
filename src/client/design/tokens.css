@@ -75,7 +75,6 @@
   /* Borders and shadows: hard, flat, offset. Never blurred. */
   --border-width: 2px;
   --tap-target: 36px; /* smallest hit area for any control */
-  --panel-wide: 960px; /* widest the control window gets on desktop */
   --border: var(--border-width) solid var(--color-ink);
   --shadow-sm: 2px 2px 0 var(--color-ink);
   --shadow-md: 3px 3px 0 var(--color-ink);

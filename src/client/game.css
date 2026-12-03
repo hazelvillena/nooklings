@@ -16,20 +16,47 @@
 }
 
 /* The screen is always full: while playing, the world takes whatever height
-   the toolbar and your offers don't need, on any phone or window. */
+   the toolbar and your offers don't need, on any phone or window. The status
+   line and the trust/offers meters float on the world like a game's overlay,
+   so the world gets that room too. */
 .scene-window {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
   flex: 1 0 auto;
 }
 
 .scene-frame {
+  grid-area: 2 / 1;
   position: relative;
-  flex: 1 0 auto;
   min-height: var(--frame-min);
   background: var(--place-ground);
-  border-bottom: var(--border);
   overflow: hidden;
+}
+
+.scene-window .hud,
+.scene-window .status {
+  grid-area: 2 / 1;
+  z-index: 1;
+  margin: var(--space-4);
+  background: var(--color-paper);
+  border: var(--border);
+  box-shadow: var(--shadow-sm);
+}
+
+.scene-window .hud {
+  align-self: start;
+  justify-self: end;
+  gap: var(--space-5);
+  padding: var(--space-2) var(--space-4);
+}
+
+.scene-window .status {
+  align-self: end;
+  justify-self: start;
+  max-width: min(36em, calc(100% - 2 * var(--space-4)));
+  min-height: 0;
+  padding: var(--space-3) var(--space-4);
 }
 
 #scene {
@@ -41,23 +68,22 @@
   height: 100%;
 }
 
-/* Off the Play tab, or once today is done, the world steps back to a banner
-   and the open panel fills the rest of the screen instead. */
-.shell:has(#panel-play[hidden]) .scene-window,
-.shell:has(#result:not([hidden])) .scene-window,
-.shell:has(#panel-play[hidden]) .scene-frame,
-.shell:has(#result:not([hidden])) .scene-frame {
+/* On Home, or on Play once today is done, the world steps back to a banner
+   and that panel fills the rest of the screen instead. Tips is short, so the
+   world stays big there. */
+.shell:has(#panel-journal:not([hidden])) .scene-window,
+.shell:has(#panel-play:not([hidden]) #result:not([hidden])) .scene-window {
   flex: none;
 }
 
-.shell:has(#panel-play[hidden]) .scene-frame,
-.shell:has(#result:not([hidden])) .scene-frame {
+.shell:has(#panel-journal:not([hidden])) .scene-frame,
+.shell:has(#panel-play:not([hidden]) #result:not([hidden])) .scene-frame {
   height: var(--frame-banner);
   min-height: 0;
 }
 
-.shell:has(#panel-play[hidden]) .panel:not([hidden]),
-.shell:has(#result:not([hidden])) #panel-play {
+.shell:has(#panel-journal:not([hidden])) #panel-journal,
+.shell:has(#panel-play:not([hidden]) #result:not([hidden])) #panel-play {
   flex: 1 0 auto;
 }
 
@@ -151,6 +177,25 @@
   animation: rise var(--duration-slow) var(--ease-out);
 }
 
+/* Once today is done the outcome leads and the offer log follows it. */
+#panel-play:not([hidden]):has(#result:not([hidden])) {
+  display: flex;
+  flex-direction: column;
+}
+
+#panel-play:has(#result:not([hidden])) .result {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+#panel-play:has(#result:not([hidden])) .history {
+  order: 1;
+  margin-top: var(--space-5);
+  padding-top: var(--space-3);
+  border-top: var(--border);
+}
+
 .result h2 {
   font-size: var(--text-xl);
 }
@@ -163,7 +208,15 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+  max-width: 560px;
   margin: var(--space-4) 0 var(--space-5);
+}
+
+.meters::before {
+  content: 'Offers each visitor needed today';
+  font-size: var(--text-xs);
+  color: var(--color-ink-soft);
+  margin-bottom: var(--space-1);
 }
 
 .actions {
@@ -210,32 +263,99 @@
   gap: var(--space-5);
 }
 
-.coach {
-  grid-column: 1 / -1;
+/* First-offer coaching rides along in the status caption on the world. */
+.coach-line {
   display: flex;
   align-items: center;
   gap: var(--space-3);
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px dashed var(--color-paper-line);
+  font-size: var(--text-sm);
+}
+
+.status .button {
+  margin-top: var(--space-3);
+}
+
+/* Result: one clear action (share), then everything else small. */
+.answer-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
   margin: var(--space-4) 0 0;
-  padding: var(--space-3) var(--space-4);
+}
+
+.answer-label {
+  font-size: var(--text-sm);
+  color: var(--color-ink-soft);
+}
+
+@container (max-width: 480px) {
+  .answer-label {
+    flex-basis: 100%;
+  }
+}
+
+.lure-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
   background: var(--color-highlight);
   border: var(--border);
   font-size: var(--text-sm);
 }
 
-.coach.is-new {
-  animation: rise var(--duration-base) var(--ease-out);
+.arrow {
+  color: var(--color-ink-soft);
+}
+
+.share-box {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: var(--space-5);
+  margin-top: var(--space-6);
+}
+
+.share-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.1;
+}
+
+.share-label {
+  font-size: var(--text-xs);
+  color: var(--color-ink-soft);
+  margin-bottom: var(--space-2);
+}
+
+.actions-compact {
+  margin-top: var(--space-4);
+}
+
+.actions-compact .button {
+  font-size: var(--text-sm);
+  padding: var(--space-3) var(--space-4);
 }
 
 .naming-copy {
-  margin: 0;
+  margin: var(--space-6) 0 0;
+  padding-top: var(--space-5);
+  border-top: 1px dashed var(--color-paper-line);
 }
 
 .naming-copy strong {
   font-family: var(--font-display);
 }
 
-.tomorrow {
-  margin: 0;
+.result .tomorrow {
+  margin: var(--space-4) 0 0;
   font-size: var(--text-sm);
   color: var(--color-ink-soft);
 }
@@ -286,52 +406,18 @@
 /* Wide windows (desktop modal): a game screen. The world fills the window
    above a compact toolbar; tools stay at the bottom, read left to right. */
 @media (min-width: 860px) {
+  /* One centered game, as wide as the window allows while the world keeps a
+     calm shape (at most about 1.9 : 1); the rest is the place's color. */
   .shell {
     --frame-min: 320px;
     --frame-banner: clamp(200px, 34dvh, 340px);
-    max-width: 1440px;
+    --tools-height: 260px; /* titlebar, tabs, toolbar and padding, for the width only */
+    max-width: min(1440px, calc((100dvh - var(--tools-height)) * 1.9 + 2 * var(--space-7)));
     padding: var(--space-7);
-  }
-
-  /* Status on the left, trust and offers on the right: one row, not two. */
-  .scene-window {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: auto 1fr auto;
-  }
-
-  .scene-window > .window-titlebar,
-  .scene-frame {
-    grid-column: 1 / -1;
   }
 
   #scene {
     --scene-fit: contain;
-  }
-
-  .scene-window .status {
-    grid-row: 3;
-    grid-column: 1;
-    align-self: center;
-    min-height: 0;
-  }
-
-  .scene-window .hud {
-    grid-row: 3;
-    grid-column: 2;
-    border-bottom: 0;
-  }
-
-  /* The control window under the world: narrower, centered, so lines and
-     bars stay readable instead of stretching across a wide screen. */
-  .tabs,
-  .panel {
-    width: min(100%, var(--panel-wide));
-    margin-inline: auto;
-  }
-
-  .tabs {
-    margin-bottom: calc(var(--space-5) * -1 + var(--space-1));
   }
 
   /* Your home fits on screen with the Friends list starting below it. */

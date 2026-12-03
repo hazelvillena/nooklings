@@ -1,6 +1,6 @@
 # Nooklings
 
-**A cozy daily creature puzzle for Reddit.** Every day a new nookling hides somewhere new: a hedge, a stump, a log, mossy rocks or tree roots, in one of 7 places. Offer it 3 lures in the right order, read its reactions, and befriend it within 5 tries. Lures it ignores stay in the hedge for everyone, and you can leave a note for the next visitor.
+**A cozy daily creature puzzle for Reddit.** Every day a new nookling hides somewhere new: a hedge, a stump, a log, mossy rocks or tree roots, in one of 7 places. Offer it 3 lures in the right order, read its reactions, and befriend it within 5 tries. Lures from missed offers stay in the hedge for everyone, and you can leave a note for the next visitor.
 
 Built on Devvit Web for Reddit's Game of the Day Hackathon 2026.
 
@@ -18,7 +18,7 @@ Built on Devvit Web for Reddit's Game of the Day Hackathon 2026.
 
 ## Why it's fun together
 
-- **The growing hedge:** everyone's missed lures pile up in the scene, bare at midnight, full by evening.
+- **The growing hedge:** lures from everyone's missed offers pile up in the scene, bare at midnight, full by evening.
 - **Field notes:** one note per finisher, from fixed phrases. Unlocks for others after 2 offers; likes rank them.
 - **One pinned comment:** results are posted as your reply, and the thread names each day's species.
 - **Home and streaks:** a new friend moves in every day you win.

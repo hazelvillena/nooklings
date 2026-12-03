@@ -53,16 +53,16 @@
             <span class="legend-item"><span class="mark mark-curious">?</span> wrong spot</span>
             <span class="legend-item"><span class="mark mark-ignores">z</span> not wanted</span>
           </p>
-          <p class="coach" id="coach" role="status" hidden></p>
         </div>
         <ol class="history" id="history" aria-label="Your offers so far"></ol>
         <div class="result" id="result" hidden>
           <h2 id="result-title"></h2>
           <p id="result-copy"></p>
+          <p class="answer-line" id="answer-line" hidden></p>
           <div class="meters" id="bars" aria-label="How many offers everyone needed today"></div>
-          <div class="actions">
-            <button class="button button-primary" id="share-button" type="button">Share to comments</button>
-            <button class="button" id="note-button" type="button">Leave a tip</button>
+          <div class="share-box">
+            <button class="button button-primary button-big share-main" id="share-button" type="button">Share to comments</button>
+            <p class="share-preview" id="share-preview" aria-label="What your comment will show"></p>
           </div>
           <form class="note-form" id="note-form" hidden>
             <label for="note-template">Leave a tip for the next visitor</label>
@@ -72,17 +72,14 @@
             <p class="note-preview" id="note-preview"></p>
             <button class="button button-primary" type="submit">Pin it</button>
           </form>
-          <div class="next-step naming" id="naming">
-            <p class="naming-copy" id="naming-copy"></p>
+          <p class="naming-copy" id="naming-copy"></p>
+          <div class="actions actions-compact">
+            <button class="button" id="note-button" type="button">Leave a tip</button>
             <button class="button" id="name-button" type="button">Suggest a name</button>
+            <button class="button" id="join-button" type="button" hidden>Join for tomorrow's</button>
+            <button class="button" id="home-button" type="button">Visit your home</button>
           </div>
-          <div class="next-step" id="next-step">
-            <p class="tomorrow" id="tomorrow">A new nookling arrives at 7 PM ET.</p>
-            <div class="actions">
-              <button class="button" id="join-button" type="button" hidden>Join for tomorrow's</button>
-              <button class="button" id="home-button" type="button">Visit your home</button>
-            </div>
-          </div>
+          <p class="tomorrow" id="tomorrow">A new nookling arrives at 7 PM ET.</p>
         </div>
       </section>
 

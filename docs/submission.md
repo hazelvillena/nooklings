@@ -26,7 +26,7 @@ Rules: [redditgameofday2026.devpost.com/rules](https://redditgameofday2026.devpo
 | --- | --- |
 | Intuitive onboarding, contextual hints, no walls of text | Three-line first-visit card; legend always on screen; tips unlock after 2 offers |
 | Visual craft: identity, contrast, legible text, uncluttered controls, responsive feedback | One pixel font, ink on cream, coral/yellow/grey feedback; every tap reacts |
-| Calibrated daily content, fair and solvable | 120 answers, 5 offers, Wordle-style feedback; tune to ~70% befriend rate in playtests |
+| Calibrated daily content, fair and solvable | 210 answers (7 lures), 5 offers, Wordle-style feedback; simulated: careful players always win, scores spread over offers 3 to 5 |
 | Minimal start screen: name, description, date, attribution, stats | Feed card: date and place, name, one-line description, visitors and % befriended |
 | One clear end state with a meaningful next step | Reward card, then result with share, tip, and **Join r/…** |
 | No AI slop, fits the viewport, accessible | Hand-tuned pixel art in code plus Hazel's postcards; reduced motion honored; ARIA labels |
@@ -72,10 +72,10 @@ From Reddit's developer docs ([view modes](https://github.com/reddit/devvit-docs
 
 **Nooklings** is a cozy daily creature puzzle that lives in a Reddit post.
 
-Every day a new nookling hides somewhere new: in a hedge, a stump, a fallen log, mossy rocks or tree roots, in one of seven hand-drawn places. Offer it three lures in the right order. It answers each one: ♥ right spot, ? wrong spot, z not interested. Win its trust in five offers and it hops out to join your journal, with a rarity from common to legendary. Miss it, and it's still logged as spotted.
+Every day a new nookling hides somewhere new: in a hedge, a stump, a fallen log, mossy rocks or tree roots, in one of seven hand-drawn places. Offer it three lures in the right order. It answers each one: ♥ right spot, ? wrong spot, z not interested. Win its trust in five offers and it hops out to join your journal, with a rarity from common to legendary. Miss it, and you see what it wanted, and it's still logged as spotted.
 
 Every friend moves into your **home**, a little meadow where they wander about; tap one to say hi. Each place you visit leaves a keepsake there, and finding every nook in a place earns its hand-drawn postcard.
 
-It gets better with more people. Lures a nookling ignores stay in the scene, so the hedge fills up through the day. Finishers leave a one-line tip for the next visitor, and the most-liked rise to the top. Scores go under one pinned comment, where the community also names each day's nookling: the top-voted name is locked in when the next one arrives and replaces its field name in everyone's Home. A streak and a Join button bring you back tomorrow.
+It gets better with more people. Lures from missed offers stay in the scene, so the hedge fills up through the day. Finishers leave a one-line tip for the next visitor, and the most-liked rise to the top. Scores go under one pinned comment, where the community also names each day's nookling: the top-voted name is locked in when the next one arrives and replaces its field name in everyone's Home. A streak and a Join button bring you back tomorrow.
 
 Built with Devvit Web: a plain TypeScript client with pixel art drawn in code, a Hono server, and Redis. No game engine and no image files except the postcards; the feed card loads in about 50 KB.
