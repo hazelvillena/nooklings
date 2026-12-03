@@ -45,7 +45,7 @@ Three tabs, no menus inside them: **Play** (the puzzle and your result), **Tips*
 - **Growing hedge:** every lure from a missed offer falls into the hedge and stays for everyone. Bare at midnight, full by evening. All of them, not only the ignored ones, so the hedge is a trace of the crowd and never a free hint.
 - **Field notes (Tips tab):** after finishing, leave one note from fixed phrases ("The honey goes first."). Notes unlock for others after 3 offers; likes rank them.
 - **Score replies:** results post as the player's reply under the post's one pinned comment, so the thread is a conversation, not spam.
-- **Crowd naming:** players reply to the pinned comment with `Name: Something`. The result screen has a **Name it** card: the sub's top three with their votes (tap one to back it) and a one-word field to suggest your own. Either one posts `Name: X` as your own reply under the pinned comment, once a day, so upvotes and mods there decide. When the next nookling arrives, the top-voted name is locked in: it replaces the field name in Home and on cards, is announced on that post's pinned comment, and is credited in the next day's post. Suggestions are one word, letters only, with a small blocklist; Reddit's own moderation removes the rest.
+- **Crowd naming:** players reply to the pinned comment with `Name: Something`. The result screen has a **Name it** card: the sub's top three with their votes (tap one to back it) and a one-word field to suggest your own. Suggesting posts `Name: X` as your own reply under the pinned comment, so upvotes and mods there decide; backing adds a vote to that name without another comment, and can move to a different name until the day ends. When the next nookling arrives, the top-voted name is locked in: it replaces the field name in Home and on cards, is announced on that post's pinned comment, and is credited in the next day's post. Suggestions are one word, letters only, with a small blocklist; Reddit's own moderation removes the rest.
 - **Sub goal:** every day the sub has a shared target of friends made (a little above yesterday's). The result and the feed card show the bar; when it's reached, the pinned comment says so and that day's card turns gold in everyone's Home.
 - **Unique names:** a field-guide name ("Bramble") can't be suggested, and a name already locked in for an earlier nookling is skipped for the next one.
 - **Tips merge:** tips are fixed phrases, so the same tip from a second player becomes a ♥ on the first instead of a copy.
@@ -112,6 +112,8 @@ Each nookling is built from parts: 8 bodies (round, pear, wide, bean, tall, squa
 ## Winter holidays
 
 On Dec 24, 25, 31 and Jan 1 snow has fallen on whatever place the nookling hides in: the ground turns pale, flowers become holly, water ices over, and flakes and drifts settle on open ground. Every holiday visitor (those four days, Feb 14, Apr 1 and Oct 31) wears a striped scarf in the day's colors, and the feed card leads with it.
+
+Snow also caps tree crowns, grass and moss.
 
 ## The sub's field guide
 

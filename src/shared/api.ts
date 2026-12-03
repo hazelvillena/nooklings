@@ -71,6 +71,8 @@ export type PuzzleResponse = {
   topNames: NameCount[];
   /** The name this player suggested or backed today, if any. */
   myName: string | null;
+  /** True when myName is a backing from the game, which can move to another name until the day ends. */
+  myNameBacked?: boolean;
   /** True once the player shared today's result under the pinned comment. */
   shared: boolean;
   /** Link to that reply, once shared. */

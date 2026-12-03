@@ -49,3 +49,13 @@ Judge 11 scored 16.5 of 20 and named the gaps: the core loop is the same every d
 - **Opt-in flair.** "Wear it as flair" sets the player's user flair in the sub to `flairText` ("🌿 Nooklings Tracker · 9 friends"), moss green with light text, through the app account (`POST /api/flair`, `nk:flair:{user}`). Each new friend refreshes it. Tapping again removes it. It is opt-in because it replaces whatever flair the player had.
 - **Why.** Judges asked for something that shows up in the rest of the sub: flair puts the game next to the player's name in every thread, which is how Reddit communities show belonging.
 - **If Reddit refuses** (a sub that turned user flair off, or an app without flair rights), the player sees a plain line saying so and nothing else changes.
+
+## Addendum: judge 17 follow-ups
+
+- **Your name vote can move.** Backing a name from the game can switch to another name, or to your own suggestion, until the day ends; the old name loses the back (`nk:name-backed:{post}:{user}`, `myNameBacked`). A name you suggested yourself is your comment in the thread and stays.
+- **One promise for the place vote.** Before and after you pick, it says your pick counts with the Place: replies and the most votes at rollover win.
+- **Actions before reading on phones.** The result goes share, sub goal, Help the sub, then who befriended it, the thread's comments and the day's numbers.
+- **Short phones.** Offers left shrinks to its pips at the bottom corner of the world, clear of the nook. Under 340 px the wordmark tightens so the place name shows whole.
+- **Snow sits on leaves.** On snow days tree crowns, grass and moss get a lumpy white cap.
+- **Whisper-day tips** hide the "?" and "z" templates, which nobody can back that day.
+- Place names keep their capitals in card facts and Home captions.

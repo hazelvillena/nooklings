@@ -100,6 +100,7 @@ export function createMockApi(initialSeed = getUtcDate()) {
   ];
   let journal = sampleJournal(initialSeed);
   let myName: string | null = null;
+  let myNameBacked = false;
   let flair = false;
   /** A plausible naming race for the day, different per seed. */
   const IDEAS = ['Bramble', 'Pip', 'Sorrel', 'Tansy', 'Quince', 'Dumpling', 'Kipper', 'Lumen', 'Bun', 'Thimble', 'Saffron', 'Mallow'];
@@ -157,6 +158,7 @@ export function createMockApi(initialSeed = getUtcDate()) {
       shared = false;
       streak = 4;
       myName = null;
+      myNameBacked = false;
       topNames = raceFor(next);
       placeVote = placeVoteFor(next);
       journal = sampleJournal(seedDate(next) ?? getUtcDate());
@@ -164,7 +166,7 @@ export function createMockApi(initialSeed = getUtcDate()) {
     answer,
     handle(method: string, path: string, input: unknown): MockReply {
       if (path.startsWith('/api/telemetry')) return ok({});
-      if (path === '/api/puzzle') return ok({ date: seedDate(seed) ?? seed, seed, placeVote, yesterday: yesterdayFor(seed), clue: clueText(cluesFor(answer())[Math.abs(hashString(seed)) % Math.max(1, cluesFor(answer()).length)] ?? { type: 'fond', kind: 'sweet' }), game, stats: dayStats(), hedge, streak, noteLeft, subreddit: 'nooklings', joined, nickname: topNames[0] ? { ...topNames[0], by: 'quiet_fern', final: false } : null, namingUrl: 'https://www.reddit.com/r/nooklings/', topNames, myName, shared, goal: goal(), friendsToday: [{ user: 'quiet_fern', tries: 2 }, { user: 'mosslight', tries: 3 }, { user: 'kettle_kip', tries: 4 }], ...(game.finished ? { quotes: quotesFor(seed) } : {}), ...(game.finished && !game.befriended ? { answer: answer() } : {}) });
+      if (path === '/api/puzzle') return ok({ date: seedDate(seed) ?? seed, seed, placeVote, yesterday: yesterdayFor(seed), clue: clueText(cluesFor(answer())[Math.abs(hashString(seed)) % Math.max(1, cluesFor(answer()).length)] ?? { type: 'fond', kind: 'sweet' }), game, stats: dayStats(), hedge, streak, noteLeft, subreddit: 'nooklings', joined, nickname: topNames[0] ? { ...topNames[0], by: 'quiet_fern', final: false } : null, namingUrl: 'https://www.reddit.com/r/nooklings/', topNames, myName, ...(myName && myNameBacked ? { myNameBacked: true } : {}), shared, goal: goal(), friendsToday: [{ user: 'quiet_fern', tries: 2 }, { user: 'mosslight', tries: 3 }, { user: 'kettle_kip', tries: 4 }], ...(game.finished ? { quotes: quotesFor(seed) } : {}), ...(game.finished && !game.befriended ? { answer: answer() } : {}) });
       if (path === '/api/offer' && method === 'POST') {
         const offer = typeof input === 'object' && input !== null ? Reflect.get(input, 'offer') : undefined;
         if (!isValidOffer(offer, slotsFor(seed))) return fail(400, `Offer ${slotsFor(seed)} different lures.`);
@@ -254,13 +256,16 @@ export function createMockApi(initialSeed = getUtcDate()) {
         if (sampleGuide(seedDate(seed) ?? getUtcDate()).some((page) => page.name.toLowerCase() === name.toLowerCase())) {
           return fail(400, `An earlier nookling is already called ${name}. Try another.`);
         }
-        if (myName) return ok({ ok: true, name: myName });
+        if (myName && (!myNameBacked || myName === name)) return ok({ ok: true, name: myName, backed: myNameBacked });
+        const old = myName ? topNames.find((entry) => entry.name === myName) : undefined;
+        if (old) old.votes = Math.max(0, old.votes - 1);
         myName = name;
         const existing = topNames.find((entry) => entry.name === name);
+        myNameBacked = Boolean(existing);
         if (existing) existing.votes += 1;
         else topNames.push({ name, votes: 1 });
-        topNames = topNames.sort((a, b) => b.votes - a.votes).slice(0, 3);
-        return ok({ ok: true, name });
+        topNames = topNames.sort((a, b) => b.votes - a.votes).slice(0, 4);
+        return ok({ ok: true, name, backed: myNameBacked });
       }
       if (path === '/api/answer') return ok({ answer: answer() });
       return fail(404, 'Not found');

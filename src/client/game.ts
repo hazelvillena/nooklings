@@ -623,13 +623,21 @@ function renderNaming(): void {
   const species = today.creature.name;
   const open = !nickname?.final;
   const mine = puzzle.myName;
+  // A backing can move until the day ends; your own suggestion is your comment and stays.
+  const locked = Boolean(mine) && !puzzle.myNameBacked;
   if (nickname?.final) {
     els.namingCopy.replaceChildren(`The sub named it `, h('strong', { text: nickname.name }), `, suggested by u/${nickname.by}.`);
+  } else if (mine && !locked) {
+    els.namingCopy.replaceChildren(
+      `You're backing `,
+      h('strong', { text: mine }),
+      `. Changed your mind? Tap another or suggest your own until ${arrivalLabel()}, when the most votes win.`
+    );
   } else if (mine) {
     els.namingCopy.replaceChildren(
-      `Your pick: `,
+      `You suggested `,
       h('strong', { text: mine }),
-      `. Votes in the comments and backs from the game decide at ${arrivalLabel()}.`
+      `. It's your reply in the comments now; upvotes there and backs from the game decide at ${arrivalLabel()}.`
     );
   } else {
     els.namingCopy.replaceChildren(
@@ -647,7 +655,7 @@ function renderNaming(): void {
         'button',
         {
           className: `name-chip${entry.name === mine ? ' is-mine' : ''}`,
-          attrs: { type: 'button', 'aria-label': `Back ${entry.name}, ${votes(entry.votes)}`, ...(mine ? { disabled: '' } : {}) },
+          attrs: { type: 'button', 'aria-label': `Back ${entry.name}, ${votes(entry.votes)}`, 'aria-pressed': String(entry.name === mine), ...(locked ? { disabled: '' } : {}) },
           on: { click: () => void suggestName(entry.name) },
         },
         [
@@ -658,7 +666,7 @@ function renderNaming(): void {
       )
     )
   );
-  els.nameForm.hidden = !open || Boolean(mine);
+  els.nameForm.hidden = !open || locked;
   renderPlaceVote();
   els.nameButton.hidden = puzzle.namingUrl === '';
   els.nameButton.textContent = nickname?.final ? 'See the naming thread' : 'See every suggestion in the comments';
@@ -707,7 +715,7 @@ async function pickPlace(place: string): Promise<void> {
     renderPlaceVote();
     haptic([10, 30, 10]);
     sound.tap();
-    setStatus(`You picked ${chosen} for tomorrow. Upvotes in the comments decide.`);
+    setStatus(`You picked ${chosen} for tomorrow. Your pick counts with the Place: replies; most votes at ${arrivalLabel()} wins.`);
   } catch (error) {
     els.placeError.hidden = false;
     els.placeError.textContent = error instanceof Error ? error.message : 'Could not pick a place right now.';
@@ -737,14 +745,24 @@ async function suggestName(raw: string): Promise<void> {
   try {
     const reply = await api('/name', { method: 'POST', body: JSON.stringify({ name }) });
     const chosen = isRecord(reply) && typeof reply.name === 'string' ? reply.name : name;
+    const before = puzzle.myName;
+    if (before === chosen) return;
     puzzle.myName = chosen;
+    puzzle.myNameBacked = isRecord(reply) && reply.backed === true;
+    // Your backing moved: take it off the old name.
+    const old = puzzle.topNames.find((entry) => entry.name === before);
+    if (old) old.votes = Math.max(0, old.votes - 1);
     const existing = puzzle.topNames.find((entry) => entry.name.toLowerCase() === chosen.toLowerCase());
     if (existing) existing.votes += 1;
     else puzzle.topNames = [...puzzle.topNames, { name: chosen, votes: 1 }];
     puzzle.topNames.sort((a, b) => b.votes - a.votes);
     renderNaming();
     haptic([10, 30, 10]);
-    setStatus(`${existing ? 'You backed' : 'You suggested'} ${chosen}. Upvotes in the comments decide.`);
+    setStatus(
+      existing
+        ? `You're backing ${chosen}. Tap another name to switch until ${arrivalLabel()}.`
+        : `You suggested ${chosen}. It's your reply in the comments; upvotes there decide at ${arrivalLabel()}.`
+    );
   } catch (error) {
     els.nameError.hidden = false;
     els.nameError.textContent = error instanceof Error ? error.message : 'Could not suggest a name right now.';
@@ -1080,7 +1098,7 @@ function showReveal(befriended: boolean): void {
   const stats = puzzle.stats;
   const percent = stats.players ? Math.round((stats.befriended / stats.players) * 100) : 100;
   const facts: [string, string][] = [
-    ['Found', `${HIDEOUT_LABELS[hideout]}, ${place.name.toLowerCase()}`],
+    ['Found', `${HIDEOUT_LABELS[hideout]}, ${place.name}`],
     ['Size', `${creature.size} cm`],
     ['Nature', creature.temperament],
     ...(puzzle.clue ? ([['Field note', puzzle.clue]] as [string, string][]) : []),
@@ -1330,7 +1348,7 @@ let newFriendSeed: string | undefined;
 
 function friendLine(friend: Friend): string {
   const met = new Date(`${friend.met}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-  return `${friend.name}, ${friend.creature.temperament}. Met ${met} in ${friend.place.toLowerCase()}.`;
+  return `${friend.name}, ${friend.creature.temperament}. Met ${met} in ${friend.place}.`;
 }
 
 /** Your home: every befriended nookling lives here, keepsakes from places you've visited. */
@@ -1374,7 +1392,7 @@ function renderHome(entries: readonly JournalEntry[]): void {
 function aboutCard(entry: JournalEntry, creature: Creature, place: string): void {
   const name = entry.nickname ?? creature.name;
   const facts: [string, string][] = [
-    [entry.befriended ? 'Befriended' : 'Spotted', `${shortDate(entry.date)}, ${place.toLowerCase()}`],
+    [entry.befriended ? 'Befriended' : 'Spotted', `${shortDate(entry.date)}, ${place}`],
     ['Offers', entry.befriended ? `${entry.tries}/${triesFor(entry.seed)}` : `stayed hidden (${entry.tries}/${triesFor(entry.seed)})`],
     ['Nature', creature.temperament],
     ['Size', `${creature.size} cm`],
@@ -1564,9 +1582,13 @@ function updateNoteForm(): void {
   const fix = (select: HTMLSelectElement) => {
     if (select.selectedOptions[0]?.disabled) select.value = firstEnabled(select)?.value ?? select.value;
   };
+  // Whisper days show only hearts, so "?" and "z" tips can never be backed: hide them.
+  const whisper = twistFor(puzzle.seed) === 'whisper';
   for (const option of els.noteTemplate.options) {
     const template = Number(option.value);
+    option.hidden = whisper && (template === 1 || template === 3);
     option.disabled =
+      option.hidden ||
       templateNeedsLure(template) &&
       !LURES.some((lure) => noteSlots(slots()).some((_, slot) => noteIsBacked({ template, lure, slot }, rows)));
   }

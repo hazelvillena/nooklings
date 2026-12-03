@@ -867,8 +867,9 @@
   display: none;
 }
 
-/* Phones and narrow windows: one column, with Share and Name it first and
-   the day's numbers after, so the two things to do sit above the fold. */
+/* Phones and narrow windows: one column. The things to do come first (share,
+   the sub goal, Help the sub), then what others did: who befriended it, the
+   thread's top comments, and the day's numbers. */
 @media (max-width: 859px) {
   .result:not([hidden]) {
     display: flex;
@@ -885,9 +886,9 @@
   .answer-line { order: 3; }
   .share-box { order: 4; }
   .sub-goal { order: 5; }
-  .everyone { order: 6; }
-  .naming { order: 7; }
-  .note-form { order: 8; }
+  .naming { order: 6; }
+  .note-form { order: 7; }
+  .everyone { order: 8; }
   .actions-compact { order: 9; }
   .result .tomorrow { order: 10; }
 }
@@ -902,7 +903,7 @@
 }
 
 @media (max-width: 859px) {
-  .result .friends-today { order: 6; }
+  .result .friends-today { order: 8; }
 }
 
 /* Twist days wear a small badge on the world, beside offers left. */
@@ -1202,7 +1203,7 @@ button.guide-row:focus-visible {
 }
 
 @media (max-width: 859px) {
-  .result .thread-quotes { order: 6; }
+  .result .thread-quotes { order: 8; }
 }
 
 /* Four-spot Friday's example dish is wider: the icon column grows to fit it. */
@@ -1292,5 +1293,38 @@ button.guide-row:focus-visible {
   #intro > .steps {
     padding-bottom: var(--space-7);
     mask-image: linear-gradient(to bottom, #000 calc(100% - var(--space-7)), transparent);
+  }
+}
+
+/* Short phones: offers left shrinks to its pips and sits on the ground at the
+   bottom corner, so it never covers the nook in the middle of the world. */
+@media (max-height: 640px) and (max-width: 600px) {
+  .scene-window .hud {
+    align-self: end;
+    gap: var(--space-3);
+    margin: var(--space-2);
+    padding: var(--space-1) var(--space-3);
+  }
+
+  .scene-window .hud-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* The smallest phones: the wordmark gives way so the place name fits whole. */
+@media (max-width: 340px) {
+  .scene-window .window-title {
+    letter-spacing: 0;
+    font-size: var(--text-sm);
+  }
+
+  .scene-window .window-titlebar {
+    gap: var(--space-1);
+    padding-inline: var(--space-2);
   }
 }

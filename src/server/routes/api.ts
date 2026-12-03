@@ -90,7 +90,7 @@ api.get('/puzzle', async (c) => {
   ]);
   const goal = await getGoal(postId, seed);
   const subreddit = context.subredditName ?? '';
-  const [streak, joined, names, url, shared, myName, myPlace] = await Promise.all([
+  const [streak, joined, names, url, shared, myName, myPlace, myNameBacked] = await Promise.all([
     getStreak(userId, date),
     redis.get(keys.joined(subreddit, userId)),
     namesFor(postId, seed),
@@ -98,6 +98,7 @@ api.get('/puzzle', async (c) => {
     redis.get(keys.shared(postId, userId)),
     redis.get(keys.named(postId, userId)),
     redis.get(keys.placed(postId, userId)),
+    redis.get(keys.nameBacked(postId, userId)),
   ]);
   // The sub's voice up front: yesterday's nookling and who named it.
   const previous = isDailySeed(seed) ? await previousDailySeed(date) : undefined;
@@ -118,6 +119,7 @@ api.get('/puzzle', async (c) => {
     namingUrl: url,
     topNames: names.top,
     myName: myName ?? null,
+    ...(myName && myNameBacked ? { myNameBacked: true } : {}),
     goal,
     friendsToday: names.friends,
     clue: getClue(seed),
@@ -343,8 +345,12 @@ api.post('/name', async (c) => {
   if (!game.finished) return c.json({ error: 'Meet today’s nookling first.' }, 400);
   const taken = Object.values(await finalNames()).some((nickname) => nickname.name.toLowerCase() === name.toLowerCase());
   if (taken) return c.json({ error: `An earlier nookling is already called ${name}. Try another.` }, 400);
-  const already = await redis.get(keys.named(postId, userId));
-  if (already) return c.json({ ok: true, name: already });
+  // A name you suggested yourself is your comment and stands. A backing can
+  // move to another name (or to your own suggestion) until the day ends.
+  const [already, wasBacking] = await Promise.all([redis.get(keys.named(postId, userId)), redis.get(keys.nameBacked(postId, userId))]);
+  if (already && (!wasBacking || already.toLowerCase() === name.toLowerCase())) {
+    return c.json({ ok: true, name: already, backed: Boolean(wasBacking) });
+  }
 
   const rootId = await getRootCommentId(postId);
   if (!rootId || !isCommentId(rootId)) return c.json({ error: 'The pinned comment is missing.' }, 404);
@@ -356,10 +362,16 @@ api.post('/name', async (c) => {
   const backing = top.some((entry) => entry.name === name);
   if (backing) await redis.hIncrBy(keys.nameBacks(postId), name, 1);
   else await reddit.submitComment({ id: rootId, text: `Name: ${name}`, runAs: 'USER' });
+  // Moving a backing takes it off the old name.
+  if (already && wasBacking && (await redis.hIncrBy(keys.nameBacks(postId), already, -1)) < 0) {
+    await redis.hSet(keys.nameBacks(postId), { [already]: '0' });
+  }
   await redis.set(keys.named(postId, userId), name);
+  if (backing) await redis.set(keys.nameBacked(postId, userId), '1');
+  else await redis.del(keys.nameBacked(postId, userId));
   await refreshNames(postId);
   await updateTally(postId);
-  return c.json({ ok: true, name });
+  return c.json({ ok: true, name, backed: backing });
 });
 
 /** Vote for tomorrow's place: posts "Place: X" as the player's reply, once a day. */

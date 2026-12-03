@@ -72,6 +72,24 @@ function paintSnow(grid: Grid, seed: string, place: Place, left: number, top: nu
     const y = Math.floor(random() * rows);
     if (get(grid, x, y) !== null) set(grid, x, y, index % 3 ? '#ffffff' : '#e6f0f2');
   }
+  // Snow settles on top of anything leafy: tree crowns, grass tufts, moss.
+  const isLeafy = (color: string | null | undefined) => {
+    if (!color || color.length !== 7) return false;
+    const [r, g, b] = [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16)) as [number, number, number];
+    return g > r + 20 && g > b + 10;
+  };
+  // Each column's cap is 2 to 4 pixels deep, so crowns get a lumpy blanket.
+  const capDepth = Array.from({ length: cols }, (_, x) => 2 + (Math.abs(hashString(`cap:${seed}:${left + x}`)) % 3));
+  const depth = new Array<number>(cols).fill(0);
+  const caps: [number, number, boolean][] = [];
+  for (let y = 0; y < rows; y += 1) {
+    for (let x = 0; x < cols; x += 1) {
+      depth[x] = isLeafy(get(grid, x, y)) ? (depth[x] ?? 0) + 1 : 0;
+      const deep = capDepth[x] ?? 2;
+      if ((depth[x] ?? 0) > 0 && (depth[x] ?? 0) <= deep) caps.push([x, y, depth[x] === deep]);
+    }
+  }
+  for (const [x, y, edge] of caps) set(grid, x, y, edge ? '#dce8ec' : '#f7fbfb');
   // Drifts settle only on open ground, never on props or the hideout.
   const open = new Set([place.ground, place.groundDots]);
   for (let index = 0; index < Math.round(cols / 20); index += 1) {

@@ -31,6 +31,8 @@ export const keys = {
   noteLeft: (postId: string, userId: string) => `nk:note-left:${postId}:${userId}`,
   shared: (postId: string, userId: string) => `nk:shared:${postId}:${userId}`,
   named: (postId: string, userId: string) => `nk:named:${postId}:${userId}`,
+  /** Set while the player's name pick is a backing (movable), not their own comment. */
+  nameBacked: (postId: string, userId: string) => `nk:name-backed:${postId}:${userId}`,
   /** Places the sub may pick for the day after this post (JSON list of names). */
   placeChoices: (postId: string) => `nk:place-choices:${postId}`,
   placed: (postId: string, userId: string) => `nk:placed:${postId}:${userId}`,
