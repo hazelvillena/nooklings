@@ -24,6 +24,7 @@ import {
   seedDate,
   shuffled,
   slotsFor,
+  tipsUnlockAfter,
   type GuideEntry,
   type JournalEntry,
   type PlayerGame,
@@ -188,7 +189,7 @@ export function createMockApi(initialSeed = getUtcDate()) {
         return ok({ result, game, stats: dayStats(), hedge, streak, goal: goal(), ...(game.finished ? { quotes: quotesFor(seed) } : {}), ...(game.finished && !game.befriended ? { answer: answer() } : {}) });
       }
       if (path === '/api/notes' && method === 'GET') {
-        return ok({ locked: !game.finished && game.rows.length < 3, notes: [...notes].sort((a, b) => b.likes - a.likes) });
+        return ok({ locked: !game.finished && game.rows.length < tipsUnlockAfter(seed), unlockAfter: tipsUnlockAfter(seed), notes: [...notes].sort((a, b) => b.likes - a.likes) });
       }
       if (path === '/api/notes' && method === 'POST') {
         if (!isValidNote(input, slotsFor(seed))) return fail(400, 'That note is not valid.');

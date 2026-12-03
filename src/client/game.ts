@@ -25,6 +25,7 @@ import {
   RARITY_LABELS,
   renderNote,
   slotsFor,
+  tipsUnlockAfter,
   templateNeedsLure,
   templateNeedsSlot,
   type Creature,
@@ -960,7 +961,8 @@ async function offer(): Promise<void> {
       }
     });
     // Small phones: once the reactions have played, bring the new row into view.
-    if (row.getBoundingClientRect().bottom > window.innerHeight) {
+    // Short screens keep the scene and dish in view instead; the tiles carry the marks.
+    if (window.innerHeight >= 700 && row.getBoundingClientRect().bottom > window.innerHeight) {
       row.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     }
 
@@ -1017,7 +1019,7 @@ async function offer(): Promise<void> {
                     : 'It watches you warily.';
       setStatus(`${mood} ${left} ${left === 1 ? 'offer' : 'offers'} left.${kept.size ? ` Your ${kept.size === 1 ? 'heart stays' : 'hearts stay'} in place.` : ''}`);
       if (game.rows.length === 1) coachFirstOffer(result);
-      if (game.rows.length === 3) void loadNotes(true);
+      if (game.rows.length === tipsUnlockAfter(puzzle.seed)) void loadNotes(true);
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Could not offer that.';
@@ -1044,6 +1046,8 @@ async function renderRibbons(): Promise<void> {
   if (found.newPlace) ribbons.push(['ribbon-place', `New place: ${today.place.name}`]);
   else if (found.newNook) ribbons.push(['ribbon-nook', `New nook! ${found.nooksFound} of ${found.nooksTotal} found in ${today.place.name}`]);
   if (found.explored) ribbons.push(['ribbon-postcard', 'Postcard unlocked!']);
+  // A fast read earns its own moment.
+  if (game.befriended && game.rows.length <= 2) ribbons.unshift(['ribbon-sharp', game.rows.length === 1 ? 'First try! Sharp eye ★' : 'Sharp eye ★ 2 offers']);
   els.revealRibbons.replaceChildren(
     ...ribbons.map(([kind, text], index) =>
       h('li', { className: `ribbon ${kind}`, text, style: { 'animation-delay': `${motion.base * 2 + index * motion.stagger}ms` } })
@@ -1125,7 +1129,8 @@ async function loadNotes(badgeOnly = false): Promise<void> {
     }
     els.notesBadge.hidden = true;
     if (reply.locked === true) {
-      els.notesIntro.textContent = 'Tips unlock after your 3rd offer. Have a go first!';
+      const after = tipsUnlockAfter(puzzle.seed);
+      els.notesIntro.textContent = `Tips unlock after your ${after === 2 ? '2nd' : after === 3 ? '3rd' : `${after}th`} offer, with 2 to go. Have a go first!`;
       return;
     }
     els.notesIntro.textContent = notes.length
@@ -1610,7 +1615,12 @@ function onKey(event: KeyboardEvent): void {
       event.preventDefault();
       toggleLure(last, true);
     }
-  } else if (event.key === 'Enter' && fullDish() && !(event.target instanceof HTMLButtonElement)) {
+  } else if (event.key === 'Enter' && fullDish()) {
+    // Enter offers a full dish, even with a lure tile or spot focused; other
+    // buttons (tabs, links) keep their own Enter.
+    const target = event.target;
+    const inDish = target instanceof HTMLElement && Boolean(target.closest('#basket, #dish, #offer-button'));
+    if (target instanceof HTMLButtonElement && !inDish) return;
     event.preventDefault();
     void offer();
   }

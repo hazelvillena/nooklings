@@ -13,6 +13,7 @@ import {
   renderNote,
   HIDEOUT_LABELS,
   slotsFor,
+  tipsUnlockAfter,
   parseNameSuggestion,
   tipComment,
   shareGrid,
@@ -52,8 +53,6 @@ import {
  */
 export const api = new Hono();
 
-/** Notes unlock after this many offers, so they help the stuck, not the fresh. */
-const NOTES_UNLOCK_AFTER = 3;
 
 function requireIds(): { postId: string; userId: string } | undefined {
   const { postId, userId } = context;
@@ -176,11 +175,12 @@ api.get('/notes', async (c) => {
   const ids = requireIds();
   if (!ids) return c.json({ error: 'Sign in to read notes.' }, 401);
   const game = await getGame(ids.postId, ids.userId);
-  if (!game.finished && game.rows.length < NOTES_UNLOCK_AFTER) {
-    return c.json({ locked: true, notes: [] });
+  // Tips help the stuck, not the fresh: they unlock with 2 offers to go.
+  const seed = await getPostSeed(ids.postId);
+  if (!game.finished && game.rows.length < tipsUnlockAfter(seed)) {
+    return c.json({ locked: true, notes: [], unlockAfter: tipsUnlockAfter(seed) });
   }
   // In-game hearts plus Reddit upvotes on the tip's spoiler-tagged reply.
-  const seed = await getPostSeed(ids.postId);
   const [notes, { tips }] = await Promise.all([getTopNotes(ids.postId, ids.userId, 10), namesFor(ids.postId, seed)]);
   const ranked = notes
     .map((note) => ({ ...note, likes: note.likes + (tips[note.text] ?? 0) }))

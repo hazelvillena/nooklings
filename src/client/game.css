@@ -1233,3 +1233,29 @@ button.guide-row:focus-visible {
 .slot.is-nudge {
   animation: nudge var(--duration-slow) var(--ease-pop);
 }
+
+/* A fast solve gets its own ribbon. */
+.ribbon-sharp {
+  color: var(--color-ink);
+  background: var(--color-curious);
+}
+
+/* A picked lure lands at once: no blank beat that reads as a missed tap. */
+.slot.is-filled canvas {
+  animation: drop-in-quick var(--duration-fast) var(--ease-pop);
+}
+
+@keyframes drop-in-quick {
+  from {
+    opacity: 0.6;
+    transform: translateY(-4px) scale(0.9);
+  }
+}
+
+/* Short phones: the how-to's steps fade at the bottom, so it reads as scrollable. */
+@media (max-height: 640px) {
+  #intro > .steps {
+    padding-bottom: var(--space-7);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - var(--space-7)), transparent);
+  }
+}

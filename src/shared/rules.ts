@@ -60,6 +60,11 @@ export function slotsFor(seed: string): number {
   return twistFor(seed) === 'four' ? 4 : SLOTS;
 }
 
+/** Tips unlock this many offers in, leaving 2 offers to use them (2 on Sundays, 4 on Whisper days). */
+export function tipsUnlockAfter(seed: string): number {
+  return triesFor(seed) - 2;
+}
+
 /** How many offers this day allows. */
 export function triesFor(seed: string): number {
   const twist = twistFor(seed);
