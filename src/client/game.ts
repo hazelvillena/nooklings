@@ -1,7 +1,9 @@
 import {
   atlasProgress,
   discoveriesFor,
+  emptyHedge,
   generateDay,
+  getUtcDate,
   HIDEOUT_LABELS,
   isReaction,
   isValidOffer,
@@ -737,7 +739,7 @@ async function renderRibbons(): Promise<void> {
   );
   const ribbons: [string, string][] = [];
   if (found.newPlace) ribbons.push(['ribbon-place', `New place: ${today.place.name}`]);
-  else if (found.newNook) ribbons.push(['ribbon-nook', `New nook: ${found.nooksFound}/${found.nooksTotal} here`]);
+  else if (found.newNook) ribbons.push(['ribbon-nook', `New nook! ${found.nooksFound} of ${found.nooksTotal} found in ${today.place.name}`]);
   if (found.explored) ribbons.push(['ribbon-postcard', 'Postcard unlocked!']);
   els.revealRibbons.replaceChildren(
     ...ribbons.map(([kind, text], index) =>
@@ -1023,6 +1025,7 @@ async function share(): Promise<void> {
     const reply = await api('/share-score', { method: 'POST' });
     els.shareButton.textContent = 'Shared!';
     puzzle.shared = true;
+    renderShare();
     setStatus(
       isRecord(reply) && reply.alreadyShared === true
         ? 'Already shared under the pinned comment.'
@@ -1132,7 +1135,7 @@ async function start(): Promise<void> {
     today = generateDay(puzzle.seed);
     const { creature, place, hideout } = today;
     applyTheme(place, creature);
-    els.placeName.textContent = place.name;
+    els.placeName.textContent = /^\d{4}-\d{2}-\d{2}$/.test(puzzle.seed) ? place.name : `Practice · ${place.name}`;
     els.scene.setAttribute('aria-label', `A nookling hiding in ${HIDEOUT_LABELS[hideout]}, ${place.name}`);
     scene = new Scene(els.scene, puzzle.seed, today, puzzle.hedge);
     scene.setReveal(game.finished ? 3 : trustLevel(), true);
@@ -1153,6 +1156,16 @@ async function start(): Promise<void> {
     journeys.appReady();
     if (!game.finished) journeys.start();
   } catch (error) {
+    // Still show today's place behind one clear retry, not an empty game.
+    document.body.classList.add('is-offline');
+    try {
+      const fallback = generateDay(getUtcDate());
+      applyTheme(fallback.place, fallback.creature);
+      els.placeName.textContent = fallback.place.name;
+      scene = new Scene(els.scene, getUtcDate(), fallback, emptyHedge());
+    } catch {
+      // The retry below is enough.
+    }
     setStatus(error instanceof Error ? error.message : 'Could not load today’s nookling.');
     const retry = h('button', { className: 'button button-primary', text: 'Try again', attrs: { type: 'button' } });
     retry.addEventListener('click', () => window.location.reload());

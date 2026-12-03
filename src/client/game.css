@@ -82,6 +82,16 @@
   min-height: 0;
 }
 
+/* Once today is done, offers left is history: the caption moves to the top
+   so the nookling (out on the path, or hiding) is never covered. */
+.shell:has(#result:not([hidden])) .scene-window .hud {
+  display: none;
+}
+
+.shell:has(#result:not([hidden])) .scene-window .status {
+  align-self: start;
+}
+
 /* Home has its own caption; the world's status would cover the banner. */
 .shell:has(#panel-journal:not([hidden])) .status {
   display: none;
@@ -694,4 +704,11 @@
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
+}
+
+/* The first load failed: the place and one retry, nothing to tap that can't work. */
+.is-offline .hud,
+.is-offline .tabs,
+.is-offline .panel {
+  display: none;
 }

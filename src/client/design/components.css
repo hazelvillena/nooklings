@@ -223,8 +223,15 @@ button.window-close:hover {
   }
 }
 
-.tile:hover:not(:disabled) {
-  transform: translateY(-2px);
+/* Hover lift only where there is a real pointer; on touch it would stick. */
+@media (hover: hover) {
+  .tile:hover:not(:disabled) {
+    transform: translateY(-2px);
+  }
+}
+
+.slot.is-filled:disabled {
+  opacity: 1;
 }
 
 .tile[aria-pressed='true'] {
