@@ -1,6 +1,6 @@
 # 0011. One responsive layout for Reddit on phones and desktop
 
-- Status: Accepted
+- Status: Accepted (game layout superseded by 0012)
 - Date: 2026-12-02
 
 ## Context

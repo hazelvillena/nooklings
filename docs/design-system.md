@@ -78,7 +78,7 @@
 | --- | --- | --- |
 | Feed card (inline) | Phone or desktop width; 320 to 512 px tall | Scene fills the space and crops around the hideout; the bar keeps its size. Under 360 px tall the description lines hide |
 | Game on phones | Full screen, 360 px and up | One column: scene, tabs, panel. Tile labels shrink under 380 px |
-| Game in a desktop modal or landscape tablet | 860 px and up, or 800 px and up in landscape | Two columns: the scene window stays in view on the left, tabs and panels on the right |
+| Game in a desktop modal or wide window | 860 px and up | Still one column, centered, its width clamped by the window height so everything fits. The Play tab becomes a toolbar row under the scene: lures, then the 3 spots and Offer, legend below |
 | Desktop keyboards | Any width | `1`-`6` pick, `Backspace` undo, `Enter` offer; the hint shows only with a precise pointer |
 
 ## Motion principles

@@ -41,7 +41,7 @@ From Reddit's developer docs ([view modes](https://github.com/reddit/devvit-docs
 | --- | --- |
 | Inline (in the feed): taps and clicks only, stay inside the post, no scrolling inside the post | Feed card is one scene and one button; it never scrolls and fits short, regular and tall heights on phone and desktop |
 | Expanded: only after a clear user action | Only the **Coax it out** button opens the game; nothing auto-opens or auto-closes |
-| Expanded is a modal on desktop web and full screen on mobile | Layout adapts: one column on phones and narrow modals, scene-left / controls-right on wide modals and landscape tablets |
+| Expanded is a modal on desktop web and full screen on mobile | Layout adapts: scene on top and tools below everywhere; in wide modals the column is sized to the window and the Play controls become one toolbar row |
 | Call `requestExpandedMode` from a trusted click, wrapped in try/catch, with a fallback | Done; if it fails we show a toast instead of scrolling the game inline |
 | Give an exit control | The red square on the game window closes it (`exitExpandedMode`) |
 | No scroll traps, zoom or pan interference; users can scroll past the post | No touch or wheel handlers that block scrolling anywhere |

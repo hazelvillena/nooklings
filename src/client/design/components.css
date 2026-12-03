@@ -203,8 +203,9 @@ button.window-close:hover {
   max-width: 100%;
 }
 
-/* Small phones: smaller tile labels so six lures fit in one row. */
-@media (max-width: 380px) {
+/* Narrow baskets (small phones, the desktop toolbar): smaller tile labels
+   so six lures fit in one row. */
+@container (max-width: 400px) {
   .tile {
     font-size: var(--text-2xs);
   }

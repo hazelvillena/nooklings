@@ -59,6 +59,7 @@
 }
 
 .basket {
+  container-type: inline-size;
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: var(--space-3);
@@ -209,33 +210,38 @@
 }
 
 /* Wide screens (desktop, tablets, Reddit's expanded view on the web):
-   the scene on the left, stays in view; tabs and panels on the right. */
-@media (min-width: 860px), (min-width: 800px) and (orientation: landscape) {
+   the same top-to-bottom order as on phones, so it reads the same
+   everywhere: the world on top, the tools underneath like a toolbar.
+   The column is as wide as the window's height allows, so the scene and
+   the tools fit on one screen without scrolling. */
+@media (min-width: 860px) {
   .shell {
-    max-width: 1120px;
-    padding: clamp(var(--space-6), 6vh, var(--space-8)) var(--space-6);
+    max-width: clamp(620px, calc((100vh - 300px) * 1.5625 + 2 * var(--space-6)), 980px);
+    padding: var(--space-6);
+  }
+
+  /* One toolbar row, read left to right: pick lures, then your 3 spots and Offer. */
+  #play-area {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(340px, 440px);
-    grid-template-rows: auto 1fr;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
     column-gap: var(--space-6);
-    row-gap: 0;
-    align-items: start;
+    align-items: stretch;
   }
 
-  .scene-window {
-    grid-column: 1;
-    grid-row: 1 / span 2;
-    position: sticky;
-    top: var(--space-6);
+  #play-area .dish-row {
+    margin-top: 0;
   }
 
-  .tabs {
-    grid-column: 2;
-    grid-row: 1;
+  /* Spots as tall as the lure tiles, so the toolbar reads as one row. */
+  #play-area .dish {
+    grid-auto-rows: 1fr;
   }
 
-  .shell > .panel {
-    grid-column: 2;
-    grid-row: 2;
+  #play-area .slot {
+    height: 100%;
+  }
+
+  #play-area .legend-line {
+    grid-column: 1 / -1;
   }
 }
