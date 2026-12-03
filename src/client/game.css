@@ -2,27 +2,63 @@
 @import './design/components.css';
 
 .shell {
+  /* Smallest the world gets while playing; the banner height off Play. */
+  --frame-min: calc(100cqw * 128 / 200);
+  --frame-banner: calc(100cqw * 128 / 200);
   max-width: 520px;
+  min-height: 100dvh;
   margin: 0 auto;
-  padding: var(--space-5) var(--space-5) var(--space-6);
+  padding: var(--space-6);
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-6);
+  container-type: inline-size;
+}
+
+/* The screen is always full: while playing, the world takes whatever height
+   the toolbar and your offers don't need, on any phone or window. */
+.scene-window {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
 }
 
 .scene-frame {
-  display: flex;
+  position: relative;
+  flex: 1 0 auto;
+  min-height: var(--frame-min);
   background: var(--place-ground);
-  justify-content: center;
   border-bottom: var(--border);
-  aspect-ratio: 200 / 128;
   overflow: hidden;
 }
 
 #scene {
+  --scene-fit: cover;
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
-  height: auto;
+  height: 100%;
+}
+
+/* Off the Play tab, or once today is done, the world steps back to a banner
+   and the open panel fills the rest of the screen instead. */
+.shell:has(#panel-play[hidden]) .scene-window,
+.shell:has(#result:not([hidden])) .scene-window,
+.shell:has(#panel-play[hidden]) .scene-frame,
+.shell:has(#result:not([hidden])) .scene-frame {
+  flex: none;
+}
+
+.shell:has(#panel-play[hidden]) .scene-frame,
+.shell:has(#result:not([hidden])) .scene-frame {
+  height: var(--frame-banner);
+  min-height: 0;
+}
+
+.shell:has(#panel-play[hidden]) .panel:not([hidden]),
+.shell:has(#result:not([hidden])) #panel-play {
+  flex: 1 0 auto;
 }
 
 .status {
@@ -233,85 +269,17 @@
   align-items: center;
 }
 
-/* Each offer adds a row under the toolbar; the world gives up that height
-   so your past offers stay in view while you play. */
-.shell {
-  --history-rows: 0;
-  --history-row: 30px;
-  --coach-height: 0px;
-}
-
-.shell:has(#coach:not([hidden])) {
-  --coach-height: 60px;
-}
-
-.shell:has(#history > li:nth-child(1)) {
-  --history-rows: 1;
-}
-.shell:has(#history > li:nth-child(2)) {
-  --history-rows: 2;
-}
-.shell:has(#history > li:nth-child(3)) {
-  --history-rows: 3;
-}
-.shell:has(#history > li:nth-child(4)) {
-  --history-rows: 4;
-}
-
-/* Phones: the world takes the spare height under the toolbar, up to a
-   squarer frame; the scene crops a little off each side (never the hideout). */
-@media (max-width: 859px) {
-  .shell {
-    --play-chrome: 398px; /* titlebar, meters, status, tabs, toolbar and padding */
-    container-type: inline-size;
-  }
-
-  .scene-frame {
-    aspect-ratio: auto;
-    height: clamp(
-      calc(100cqw * 128 / 200),
-      calc(
-        100dvh - var(--play-chrome) - var(--history-rows) * var(--history-row) -
-          var(--coach-height)
-      ),
-      calc(100cqw * 128 / 136)
-    );
-  }
-
-  /* Off the Play tab, or once today is done, the world steps back to its
-     natural size so Tips, Home and the result are in view. */
-  .shell:has(#panel-play[hidden]) .scene-frame,
-  .shell:has(#result:not([hidden])) .scene-frame {
-    height: calc(100cqw * 128 / 200);
-  }
-
-  #scene {
-    --scene-fit: cover;
-    height: 100%;
-  }
-}
-
 /* Small phones: seven lures in one row would clip their names, so the
-   basket wraps to two rows (4 + 3), and the world may crop a little off its
-   top and bottom so the toolbar still fits without scrolling. */
+   basket wraps to two rows (4 + 3), and the world may be a little shorter. */
 @media (max-width: 389px) {
+  .shell {
+    --frame-min: calc(100cqw / 2);
+    padding: var(--space-5);
+    gap: var(--space-5);
+  }
+
   .basket {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
-  .shell {
-    --play-chrome: 470px;
-  }
-
-  .scene-frame {
-    height: clamp(
-      calc(100cqw / 2),
-      calc(
-        100dvh - var(--play-chrome) - var(--history-rows) * var(--history-row) -
-          var(--coach-height)
-      ),
-      calc(100cqw * 128 / 136)
-    );
   }
 }
 
@@ -319,15 +287,17 @@
    above a compact toolbar; tools stay at the bottom, read left to right. */
 @media (min-width: 860px) {
   .shell {
-    --play-chrome: 284px; /* titlebar, status row, tabs, toolbar and padding */
+    --frame-min: 320px;
+    --frame-banner: clamp(200px, 34dvh, 340px);
     max-width: 1440px;
-    padding: var(--space-5) var(--space-6);
+    padding: var(--space-7);
   }
 
   /* Status on the left, trust and offers on the right: one row, not two. */
   .scene-window {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto 1fr auto;
   }
 
   .scene-window > .window-titlebar,
@@ -335,28 +305,8 @@
     grid-column: 1 / -1;
   }
 
-  /* The world takes every pixel the toolbar doesn't need. */
-  .scene-frame {
-    aspect-ratio: auto;
-    height: max(
-      320px,
-      calc(
-        100dvh - var(--play-chrome) - var(--history-rows) * var(--history-row) -
-          var(--coach-height)
-      )
-    );
-  }
-
-  /* Off the Play tab, or once today is done, the world becomes a banner so
-     Tips, Home and the result are in view without scrolling. */
-  .shell:has(#panel-play[hidden]) .scene-frame,
-  .shell:has(#result:not([hidden])) .scene-frame {
-    height: clamp(200px, 34dvh, 340px);
-  }
-
   #scene {
     --scene-fit: contain;
-    height: 100%;
   }
 
   .scene-window .status {

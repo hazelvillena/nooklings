@@ -1,6 +1,6 @@
 import { createRandom, hashString, LURES, type Day, type Hedge, type Lure, type Reaction } from '../shared/nooklings';
 import { CREATURE_SIZE, creatureGrid, drawGrid, emptyGrid, INK, lureGrid, outline, silhouette, type Expression, type Grid } from './pixels';
-import { buildSide, buildWorld, HOLE, HOLE_BOTTOM, WORLD_HEIGHT, WORLD_WIDTH, type World } from './world';
+import { buildBackdrop, buildWorld, HOLE, HOLE_BOTTOM, WORLD_HEIGHT, WORLD_WIDTH, type World } from './world';
 import { haptic, motion, wait } from './design/motion';
 
 /**
@@ -13,6 +13,8 @@ import { haptic, motion, wait } from './design/motion';
  * cached in offscreen canvases; only the nookling and effects redraw per frame.
  */
 const MAX_DROPPED_LURES = 14;
+/** Narrowest slice of the world a cropped (phone) scene may show, in art pixels. */
+const MIN_COLS = 136;
 
 type Bubble = { reaction: Reaction; until: number };
 type Flying = { lure: Lure; start: number; duration: number };
@@ -57,7 +59,7 @@ export class Scene {
   private offsetY = 0;
   private groundLayer: HTMLCanvasElement | undefined;
   private rimLayer: HTMLCanvasElement | undefined;
-  private sides: { key: string; left: Grid; right: Grid } | undefined;
+  private backdrop: { key: string; grid: Grid; left: number; top: number } | undefined;
   private hedge: Hedge;
   private reveal = 0;
   private targetReveal = 0;
@@ -99,16 +101,20 @@ export class Scene {
   resize(): void {
     const ratio = window.devicePixelRatio || 1;
     const cssWidth = this.canvas.clientWidth || WORLD_WIDTH * 2;
-    // `--scene-fit` comes from CSS: `contain` (wide screens: whole world, place
-    // continues to the sides) or `cover` (tall phones: crop the sides a little).
+    // `--scene-fit` comes from CSS: `contain` (wide screens: the whole world,
+    // the place continues around it) or `cover` (phones: crop the sides a
+    // little to fill a tall frame).
     const fit = getComputedStyle(this.canvas).getPropertyValue('--scene-fit').trim();
     const fill = (fit === 'contain' || fit === 'cover') && this.canvas.clientHeight > 0;
     const width = Math.round(cssWidth * ratio);
     let height: number;
     if (fill) {
       height = Math.round(this.canvas.clientHeight * ratio);
-      const pick = fit === 'cover' ? Math.max : Math.min;
-      this.scale = pick(width / WORLD_WIDTH, height / WORLD_HEIGHT);
+      const contain = Math.min(width / WORLD_WIDTH, height / WORLD_HEIGHT);
+      // Cover crops the sides to fill a tall frame, but never below MIN_COLS
+      // across; any height left over shows more of the place above and below.
+      const cover = Math.min(Math.max(width / WORLD_WIDTH, height / WORLD_HEIGHT), width / MIN_COLS);
+      this.scale = fit === 'cover' ? Math.max(contain, cover) : contain;
     } else {
       this.scale = width / WORLD_WIDTH;
       height = Math.round(WORLD_HEIGHT * this.scale);
@@ -171,22 +177,20 @@ export class Scene {
     this.rimLayer = rim;
   }
 
-  /** Wide screens: more of today's place to the left and right of the world. */
+  /** Screens bigger than the world: more of today's place all around it. */
   private paintSides(ctx: CanvasRenderingContext2D): void {
-    if (this.offsetX <= 0) return;
-    const cols = Math.ceil(this.offsetX / this.scale) + 1;
-    const key = `${cols}`;
-    if (this.sides?.key !== key) {
-      this.sides = {
-        key,
-        left: buildSide(this.seed, this.day.place, cols, 'left'),
-        right: buildSide(this.seed, this.day.place, cols, 'right'),
-      };
+    if (this.offsetX <= 0 && this.offsetY <= 0) return;
+    const left = -Math.ceil(Math.max(0, this.offsetX) / this.scale) - 1;
+    const top = -Math.ceil(Math.max(0, this.offsetY) / this.scale) - 1;
+    const cols = WORLD_WIDTH - 2 * left;
+    const rows = WORLD_HEIGHT - 2 * top;
+    const key = `${left}:${top}`;
+    if (this.backdrop?.key !== key) {
+      this.backdrop = { key, left, top, grid: buildBackdrop(this.seed, this.day.place, left, top, cols, rows) };
     }
     ctx.save();
     ctx.translate(this.offsetX, this.offsetY);
-    drawGrid(ctx, this.sides.left, -cols, 0, { scale: this.scale });
-    drawGrid(ctx, this.sides.right, WORLD_WIDTH, 0, { scale: this.scale });
+    drawGrid(ctx, this.backdrop.grid, left, top, { scale: this.scale });
     ctx.restore();
   }
 

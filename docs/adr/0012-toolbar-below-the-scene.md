@@ -23,5 +23,6 @@ ADR 0011 put the scene on the left and the tabs and panels on the right in wide 
 - Phone and desktop share the same mental model; only spacing changes.
 - No sticky columns, so fewer layout edge cases in Reddit's desktop modal.
 - The scene canvas fills its frame on wide screens and draws the world at an offset; anything drawn in world coordinates must go through that offset (the frame loop sets it once).
-- The toolbar height is a CSS estimate (`--play-chrome`); once the offer history grows, the page scrolls a little, as on phones.
+- The world's frame is a flex item that grows into whatever height is left (the shell is at least the window's height), so offers, the coaching line and any screen size are handled without estimated numbers. Only 320 px phones scroll, by about 70 px.
+- `buildBackdrop` in `world.ts` paints more of the place on any side of the world, so frames of any shape look like one place.
 - Long Home and Places lists scroll below the scene, as on phones.

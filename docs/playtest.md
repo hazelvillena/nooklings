@@ -10,7 +10,7 @@ It plays every path on a phone (390 x 844) and a desktop window (1280 x 800), st
 | Win path | Intro, pick, undo a pick, 3 offers, Tips mid-game, reward card, Home, Places, result, share, tip, join | Works on phone and desktop. No console or page errors |
 | Miss path | 5 offers without the answer, "Spotted" card, result | Works. Home tab gets the +1 badge |
 | Return visit | Reload after finishing; feed card after finishing | Lands on the result; feed card says "Visit home" |
-| Screens | 320 x 568, 360 x 640, 430 x 932, 768 x 1024, 1024 x 768, 1280 x 640, 1920 x 1080, 2560 x 1080 | No sideways scrolling, no buttons off screen. Only the 320 px phone scrolls, by 22 px |
+| Screens | 320 x 568, 360 x 640, 430 x 932, 768 x 1024, 1024 x 768, 1280 x 640, 1920 x 1080, 2560 x 1080 | No sideways scrolling, no buttons off screen. Every screen is full with no empty space under the toolbar. Only the 320 px phone scrolls, by about 70 px (seven lures wrap to two rows) |
 | Feed card | Short, regular and tall heights at each width | Never scrolls |
 | Keyboard | 1-6 to pick, Enter to offer, Tab in the reward card | Wins with keys only; focus lands on "Take it home" |
 | Rapid input | 30 fast taps; 5 clicks on Offer at once | Never more than 3 spots; only 1 offer recorded |
@@ -22,6 +22,7 @@ It plays every path on a phone (390 x 844) and a desktop window (1280 x 800), st
 
 - Past offers fell below the fold on desktop and tall phones. The world now gives up one row of height per offer, so the log stays in view.
 - Tips and Home opened below a full-screen world. Off the Play tab, and once today is done, the world becomes a banner.
+- Tall phones left empty space under the toolbar. The world now grows into all spare height on every screen (no estimated sizes), with even padding.
 - Close squares were 14 px targets. They keep their look but now have a 36 px hit area (`--tap-target`).
 - "Feather" was clipped on 320 px phones; the legend broke "not wanted" across lines.
 - Offline errors showed the browser's wording.

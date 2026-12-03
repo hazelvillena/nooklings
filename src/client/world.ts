@@ -376,70 +376,86 @@ export function buildWorld(seed: string, place: Place, hideout: Hideout): World 
 }
 
 /**
- * More of the same place beyond the left or right edge, for wide screens:
- * grass, the river, paddies and wires carry on, with a few props scattered
- * well clear of the edge. No hideout, no path, so nothing to read there.
+ * More of the same place around the world's edges, for screens that are
+ * wider or taller than the world: grass, the river, paddies, wires and the
+ * path carry on, with props scattered clear of the world. The grid covers
+ * world coordinates [left, left + cols) x [top, top + rows); the world is
+ * drawn on top of it, so nothing inside the world matters here.
  */
-export function buildSide(seed: string, place: Place, cols: number, side: 'left' | 'right'): Grid {
-  const grid = emptyGrid(cols, WORLD_HEIGHT);
-  const x0 = side === 'left' ? -cols : WORLD_WIDTH;
-  const random = createRandom(hashString(`side:${side}:${seed}`));
+export function buildBackdrop(seed: string, place: Place, left: number, top: number, cols: number, rows: number): Grid {
+  const grid = emptyGrid(cols, rows);
+  const random = createRandom(hashString(`backdrop:${left}:${top}:${seed}`));
   const mod = (value: number, by: number): number => ((value % by) + by) % by;
-  for (let y = 0; y < WORLD_HEIGHT; y += 1) {
+  const inWorld = (wx: number, wy: number): boolean => wx >= 0 && wx < WORLD_WIDTH && wy >= 0 && wy < WORLD_HEIGHT;
+  const put = (wx: number, wy: number, color: string): void => set(grid, wx - left, wy - top, color);
+
+  for (let y = 0; y < rows; y += 1) {
     for (let x = 0; x < cols; x += 1) {
-      set(grid, x, y, mod((x0 + x) * 7 + y * 13, 29) === 0 ? place.groundDots : place.ground);
+      set(grid, x, y, mod((left + x) * 7 + (top + y) * 13, 29) === 0 ? place.groundDots : place.ground);
     }
   }
-  for (let index = 0; index < Math.round((cols * 120) / WORLD_WIDTH); index += 1) {
+  for (let index = 0; index < Math.round((cols * rows * 120) / (WORLD_WIDTH * WORLD_HEIGHT)); index += 1) {
     const x = Math.floor(random() * cols);
-    const y = Math.floor(random() * WORLD_HEIGHT);
+    const y = Math.floor(random() * rows);
     set(grid, x, y, place.groundDots);
     set(grid, x + 1, y - 1, place.groundDots);
   }
-  if (place.water === 'river') {
-    for (let x = 0; x < cols; x += 1) {
-      const wx = x0 + x;
-      const top = 6 + Math.round(Math.sin(wx / 17) * 3);
-      for (let y = top; y < top + 16; y += 1) set(grid, x, y, place.waterColor);
-      set(grid, x, top - 1, place.path);
-      set(grid, x, top + 16, place.path);
-      if (mod(wx + top, 9) === 0) set(grid, x, top + 5 + mod(wx, 3), CREAM);
+  for (let wx = left; wx < left + cols; wx += 1) {
+    if (place.water === 'river') {
+      const riverTop = 6 + Math.round(Math.sin(wx / 17) * 3);
+      for (let wy = riverTop; wy < riverTop + 16; wy += 1) put(wx, wy, place.waterColor);
+      put(wx, riverTop - 1, place.path);
+      put(wx, riverTop + 16, place.path);
+      if (mod(wx + riverTop, 9) === 0) put(wx, riverTop + 5 + mod(wx, 3), CREAM);
     }
-  } else if (place.water === 'paddies') {
-    const first = Math.floor((x0 + 4) / 42) - 1;
-    for (let col = first; col <= first + Math.ceil(cols / 42) + 1; col += 1) {
+    if (place.props.includes('pole')) {
+      const wireY = 30 + Math.round(Math.sin(wx / 60) * 2);
+      put(wx, wireY, STONE.shade);
+      put(wx, wireY + 4, STONE.shade);
+    }
+  }
+  if (place.water === 'paddies') {
+    for (let col = Math.floor((left + 4) / 42) - 1; col <= Math.ceil((left + cols) / 42) + 1; col += 1) {
       for (let row = 0; row < 2; row += 1) {
-        const left = col * 42 - 4 - x0;
+        const x0 = col * 42 - 4;
         const y0 = 2 + row * 14;
-        rect(grid, left, y0, left + 37, y0 + 10, place.waterColor);
+        for (let wy = y0; wy <= y0 + 10; wy += 1) for (let wx = x0; wx <= x0 + 37; wx += 1) put(wx, wy, place.waterColor);
         for (let tuft = 0; tuft < 6; tuft += 1) {
-          const tx = left + 4 + tuft * 6;
-          set(grid, tx, y0 + 5, place.hedgeLight);
-          set(grid, tx, y0 + 4, place.hedgeLight);
-          set(grid, tx + 1, y0 + 3, place.hedgeLight);
+          const tx = x0 + 4 + tuft * 6;
+          put(tx, y0 + 5, place.hedgeLight);
+          put(tx, y0 + 4, place.hedgeLight);
+          put(tx + 1, y0 + 3, place.hedgeLight);
         }
       }
     }
   }
-  if (place.props.includes('pole')) {
-    for (let x = 0; x < cols; x += 1) {
-      const wireY = 30 + Math.round(Math.sin((x0 + x) / 60) * 2);
-      set(grid, x, wireY, STONE.shade);
-      set(grid, x, wireY + 4, STONE.shade);
+  // The path keeps winding down past the bottom edge.
+  for (let wy = Math.max(top, WORLD_HEIGHT); wy < top + rows; wy += 1) {
+    const wobble = Math.sin(wy / 10) * 9;
+    const half = 8 + (wy - HOLE_BOTTOM) / 5;
+    for (let wx = Math.floor(HOLE.x + wobble - half); wx <= HOLE.x + wobble + half; wx += 1) {
+      put(wx, wy, mod(wx + wy, 13) === 0 ? place.groundDots : place.path);
     }
   }
+
+  // Props, kept fully outside the world and off the path.
   const scattered = place.props.filter((prop) => prop !== 'pole');
   const spots: { x: number; y: number }[] = [];
-  const room = cols - 30;
-  for (let attempt = 0; room > 0 && spots.length < Math.ceil(cols / 12) && attempt < 120; attempt += 1) {
-    const x = side === 'left' ? Math.floor(random() * room) : 2 + Math.floor(random() * room);
-    const y = Math.floor(10 + random() * (WORLD_HEIGHT - 40));
-    if (spots.some((spot) => Math.abs(spot.x - x) < 18 && Math.abs(spot.y - y) < 14)) continue;
-    spots.push({ x, y });
+  // Sparser than the world itself, so the edges stay calm and the hideout leads.
+  const target = Math.ceil((cols * rows) / 1800);
+  for (let attempt = 0; spots.length < target && attempt < target * 30; attempt += 1) {
+    const wx = left + Math.floor(random() * Math.max(1, cols - 28));
+    const wy = top + Math.floor(random() * Math.max(1, rows - 34));
+    const overlapsWorld = wx + 28 > 0 && wx < WORLD_WIDTH && wy + 34 > 0 && wy < WORLD_HEIGHT;
+    const onPath = wy + 34 > WORLD_HEIGHT && Math.abs(wx + 14 - HOLE.x) < 44;
+    const outside = wx >= left && wx + 28 <= left + cols && wy >= top && wy + 34 <= top + rows;
+    if (overlapsWorld || onPath || !outside || inWorld(wx + 14, wy + 30)) continue;
+    if (spots.some((spot) => Math.abs(spot.x - wx) < 18 && Math.abs(spot.y - wy) < 14)) continue;
+    spots.push({ x: wx, y: wy });
   }
   spots
     .sort((a, b) => a.y - b.y)
-    .forEach(({ x, y }) => stamp(grid, propGrid(pick(random, scattered), place, random), x, y));
+    .forEach(({ x, y }) => stamp(grid, propGrid(pick(random, scattered), place, random), x - left, y - top));
   return grid;
 }
 
