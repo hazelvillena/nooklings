@@ -30,6 +30,9 @@ export type JournalEntry = {
   gold?: boolean;
 };
 
+/** A player who shared a win today, read from their reply under the pinned comment. */
+export type FriendReply = { user: string; tries: number };
+
 /** Today's sub-wide goal: this many friends made, together. */
 export type SubGoal = { target: number; met: boolean };
 
@@ -68,6 +71,8 @@ export type PuzzleResponse = {
   answer?: Lure[];
   /** The sub's shared goal for today; progress is stats.befriended. */
   goal: SubGoal;
+  /** Up to 3 players who shared a win today, newest first. */
+  friendsToday: FriendReply[];
 };
 
 export function emptyHedge(): Hedge {
@@ -76,6 +81,6 @@ export function emptyHedge(): Hedge {
 
 /** Spoiler-free result line for sharing: one symbol per reaction. */
 export function shareGrid(rows: OfferResult[]): string {
-  const symbols: Record<Reaction, string> = { loves: '❤️', curious: '💛', ignores: '🤍' };
+  const symbols: Record<Reaction, string> = { loves: '❤️', curious: '💛', ignores: '🤍', hush: '▫️' };
   return rows.map((row) => row.reactions.map((reaction) => symbols[reaction]).join('')).join('\n');
 }

@@ -16,11 +16,14 @@ export type Friend = { seed: string; creature: Creature; name: string; met: stri
 export const HOME_CAPACITY = 12;
 
 /** Where friends can stand (top-left of a 32x32 sprite, in art pixels). */
-const YARD = { left: 4, right: WORLD_WIDTH - CREATURE_SIZE - 4, top: 62, bottom: WORLD_HEIGHT - CREATURE_SIZE };
+const YARD = { left: 4, right: WORLD_WIDTH - CREATURE_SIZE - 4, top: 44, bottom: WORLD_HEIGHT - CREATURE_SIZE };
+/** The stump in the middle: friends stand beside or in front of it, never on it. */
+const STUMP = { left: 60, right: 140, bottom: 66 };
+const onStump = (x: number, y: number): boolean => y < STUMP.bottom && x + CREATURE_SIZE > STUMP.left && x < STUMP.right;
 const STEP_MS = 120;
 /** Starting cells (column, row) of a 4 x 3 yard, in a scattered order. */
 const HOME_CELLS: readonly [number, number][] = [
-  [1, 1], [2, 2], [0, 2], [3, 1], [2, 0], [1, 2], [3, 2], [0, 1], [2, 1], [0, 0], [3, 0], [1, 0],
+  [1, 2], [2, 2], [0, 1], [3, 1], [0, 2], [3, 2], [1, 1], [2, 1], [0, 0], [3, 0],
 ];
 const CHEER_MS = 1400;
 
@@ -86,7 +89,7 @@ export class HomeScene {
       return {
         friend,
         x: friend.isNew ? Math.round(WORLD_WIDTH / 2 - CREATURE_SIZE / 2) : x,
-        y: friend.isNew ? YARD.top - 6 : y,
+        y: friend.isNew ? STUMP.bottom - 10 : y,
         targetX: x,
         targetY: y,
         restUntil: 0,
@@ -166,6 +169,7 @@ export class HomeScene {
     for (let attempt = 0; attempt < 5; attempt += 1) {
       const x = Math.round(YARD.left + this.random() * (YARD.right - YARD.left));
       const y = Math.round(YARD.top + this.random() * (YARD.bottom - YARD.top));
+      if (onStump(x, y)) continue;
       const room = Math.min(
         Infinity,
         ...this.walkers.filter((other) => other !== walker).map((other) => Math.hypot(other.targetX - x, (other.targetY - y) * 1.6))

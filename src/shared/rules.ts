@@ -18,10 +18,43 @@ export const LURE_LABELS: Record<Lure, string> = {
 };
 
 export const SLOTS = 3;
+/** Offers on a normal day. Twist days change it: see triesFor. */
 export const MAX_TRIES = 5;
+/** The most offers any day can have, for stats that cover every day. */
+export const MOST_TRIES = 6;
 
-/** How a nookling reacts to one lure in one slot of the dish. */
-export type Reaction = 'loves' | 'curious' | 'ignores';
+/**
+ * How a nookling reacts to one lure in one slot of the dish. "hush" only
+ * happens on Wednesday Whisper days, when it shows hearts and nothing else.
+ */
+export type Reaction = 'loves' | 'curious' | 'ignores' | 'hush';
+
+/**
+ * The weekly rhythm. Most days play the same; two days a week change one
+ * rule, so the puzzle isn't solved the same way every day. Both were
+ * simulated: a careful player still wins about 9 times in 10.
+ *   Sunday Stumper: 4 offers instead of 5 (careful players: 93% by offer 4).
+ *   Wednesday Whisper: only hearts show, 6 offers (careful players: 91% by 6).
+ */
+export type Twist = 'none' | 'stumper' | 'whisper';
+
+export const TWISTS: Record<Exclude<Twist, 'none'>, { name: string; rule: string; tries: number }> = {
+  stumper: { name: 'Sunday Stumper', rule: 'One offer fewer than usual. Make each one count.', tries: 4 },
+  whisper: { name: 'Wednesday Whisper', rule: 'It only shows hearts; anything else is a quiet ·. You get one extra offer for it.', tries: 6 },
+};
+
+/** Daily posts (YYYY-MM-DD seeds) get the weekday's twist; practice posts never do. */
+export function twistFor(seed: string): Twist {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(seed)) return 'none';
+  const weekday = new Date(`${seed}T12:00:00Z`).getUTCDay();
+  return weekday === 0 ? 'stumper' : weekday === 3 ? 'whisper' : 'none';
+}
+
+/** How many offers this day allows. */
+export function triesFor(seed: string): number {
+  const twist = twistFor(seed);
+  return twist === 'none' ? MAX_TRIES : TWISTS[twist].tries;
+}
 
 export type OfferResult = { offer: Lure[]; reactions: Reaction[]; befriended: boolean };
 
@@ -30,7 +63,7 @@ export function isLure(value: unknown): value is Lure {
 }
 
 export function isReaction(value: unknown): value is Reaction {
-  return value === 'loves' || value === 'curious' || value === 'ignores';
+  return value === 'loves' || value === 'curious' || value === 'ignores' || value === 'hush';
 }
 
 /** A valid offer is SLOTS different lures. */
@@ -47,9 +80,11 @@ export function isValidOffer(value: unknown): value is Lure[] {
  * Score an offer. Lures are unique on both sides, so there are no duplicate
  * edge cases: a lure is loved in the right slot, curious elsewhere, or ignored.
  */
-export function evaluateOffer(offer: Lure[], answer: Lure[]): OfferResult {
+export function evaluateOffer(offer: Lure[], answer: Lure[], twist: Twist = 'none'): OfferResult {
   const reactions = offer.map((lure, index): Reaction => {
     if (answer[index] === lure) return 'loves';
+    // On Whisper days the server never says more than "not a heart".
+    if (twist === 'whisper') return 'hush';
     if (answer.includes(lure)) return 'curious';
     return 'ignores';
   });

@@ -71,13 +71,13 @@ export async function saveGame(postId: string, userId: string, game: PlayerGame)
 }
 
 /** Stats live in one hash: players, befriended, and t1..t5 for tries used. */
-export async function getStats(postId: string): Promise<DayStats> {
+export async function getStats(postId: string, tries = MAX_TRIES): Promise<DayStats> {
   const hash = await redis.hGetAll(keys.stats(postId));
   const count = (field: string) => Number(hash[field] ?? 0) || 0;
   return {
     players: count('players'),
     befriended: count('befriended'),
-    distribution: Array.from({ length: MAX_TRIES }, (_, index) => count(`t${index + 1}`)),
+    distribution: Array.from({ length: tries }, (_, index) => count(`t${index + 1}`)),
   };
 }
 

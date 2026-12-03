@@ -12,6 +12,8 @@ import {
   isValidOffer,
   parseNameSuggestion,
   nextGoal,
+  parseTip,
+  tipComment,
   rankNames,
   tallyNames,
   LURES,
@@ -19,6 +21,11 @@ import {
   renderNote,
   shareGrid,
   SLOTS,
+  triesFor,
+  twistFor,
+  TWISTS,
+  MAX_TRIES,
+  type Lure,
 } from '../../shared/nooklings';
 
 void describe('evaluateOffer', () => {
@@ -229,5 +236,69 @@ void describe('daily rotation', () => {
     const start = (7 - (epochDay % 7)) % 7;
     const week = new Set(days.slice(start, start + 7).map((day) => day.place.name));
     assert.equal(week.size, 7);
+  });
+});
+
+void describe('tips in the comments', () => {
+  void it('reads back the tip the game posts, and nothing else', () => {
+    assert.equal(parseTip(tipComment('The honey goes first.')), 'The honey goes first.');
+    assert.equal(parseTip('Name: Fig'), undefined);
+    assert.equal(parseTip('Tip for the next visitor: >!!<'), undefined);
+  });
+});
+
+void describe('weekly twists', () => {
+  void it('puts the Stumper on Sundays and the Whisper on Wednesdays, never on practice posts', () => {
+    assert.equal(twistFor('2026-12-06'), 'stumper');
+    assert.equal(twistFor('2026-12-09'), 'whisper');
+    assert.equal(twistFor('2026-12-08'), 'none');
+    assert.equal(twistFor('practice-abc'), 'none');
+    assert.equal(triesFor('2026-12-06'), TWISTS.stumper.tries);
+    assert.equal(triesFor('2026-12-09'), TWISTS.whisper.tries);
+    assert.equal(triesFor('2026-12-08'), MAX_TRIES);
+  });
+
+  void it('only shows hearts on a Whisper day', () => {
+    const answer = getAnswer('2026-12-09');
+    const swapped: Lure[] = [answer[1]!, answer[0]!, LURES.find((lure) => !answer.includes(lure))!];
+    assert.deepEqual(evaluateOffer(swapped, answer, 'whisper').reactions, ['hush', 'hush', 'hush']);
+    assert.deepEqual(evaluateOffer(answer, answer, 'whisper').reactions, ['loves', 'loves', 'loves']);
+  });
+
+  // A careful player: each offer is a still-possible answer that splits the
+  // rest most evenly. Twist days must stay winnable for that player.
+  void it('stays winnable about 9 times in 10 for a careful player', () => {
+    const all: Lure[][] = [];
+    for (const a of LURES) for (const b of LURES) for (const c of LURES) {
+      if (a !== b && b !== c && a !== c) all.push([a, b, c]);
+    }
+    const key = (offer: Lure[], answer: Lure[], twist: 'none' | 'stumper' | 'whisper') =>
+      evaluateOffer(offer, answer, twist).reactions.join();
+    const winRate = (twist: 'none' | 'stumper' | 'whisper', tries: number) => {
+      let wins = 0;
+      for (const answer of all) {
+        let left = all;
+        for (let turn = 0; turn < tries; turn++) {
+          let best = left[0]!;
+          let bestWorst = Infinity;
+          for (const guess of left) {
+            const groups = new Map<string, number>();
+            for (const maybe of left) {
+              const k = key(guess, maybe, twist);
+              groups.set(k, (groups.get(k) ?? 0) + 1);
+            }
+            const worst = Math.max(...groups.values());
+            if (worst < bestWorst) [best, bestWorst] = [guess, worst];
+          }
+          if (best.join() === answer.join()) { wins++; break; }
+          const seen = key(best, answer, twist);
+          left = left.filter((maybe) => key(best, maybe, twist) === seen);
+        }
+      }
+      return wins / all.length;
+    };
+    assert.ok(winRate('stumper', TWISTS.stumper.tries) >= 0.85);
+    assert.ok(winRate('whisper', TWISTS.whisper.tries) >= 0.85);
+    assert.ok(winRate('none', MAX_TRIES) >= 0.95);
   });
 });

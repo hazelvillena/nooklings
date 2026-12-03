@@ -20,3 +20,4 @@ One file per decision, numbered, never rewritten; supersede with a new ADR inste
 | [0014](0014-community-naming.md) | The community names each nookling in the comments | Accepted |
 | [0015](0015-answer-after-a-miss-and-a-fair-hedge.md) | Show the answer after a miss, and keep the hedge from leaking it | Accepted |
 | [0016](0016-sub-goal.md) | A sub-wide daily goal that turns the day's card gold | Accepted |
+| [0017](0017-weekly-twist-sound-and-tips-as-comments.md) | A weekly twist, soft sounds, and tips that live in the comments | Accepted |

@@ -1,5 +1,5 @@
 import { requestExpandedMode, showToast } from '@devvit/web/client';
-import { emptyHedge, generateDay, getUtcDate, HIDEOUT_LABELS, LURES, type Hedge } from '../shared/nooklings';
+import { emptyHedge, generateDay, getUtcDate, HIDEOUT_LABELS, LURES, TWISTS, twistFor, type Hedge } from '../shared/nooklings';
 import { Scene } from './scene';
 import { applyTheme } from './design/theme';
 
@@ -75,7 +75,8 @@ async function start(): Promise<void> {
     const scene = new Scene(canvas, seed, day, hedge);
     if (befriended) scene.setBefriended(true);
   }
-  if (dateLine) dateLine.textContent = `${formatDate(date)} · ${place.name}`;
+  const twist = twistFor(seed);
+  if (dateLine) dateLine.textContent = `${formatDate(date)} · ${place.name}${twist === 'none' ? '' : ` · ${TWISTS[twist].name}`}`;
   if (line) {
     // One hook line, then the sub's shared goal as a small bar. The name race
     // only shows once you've met today's nookling.

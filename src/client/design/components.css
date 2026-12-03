@@ -295,6 +295,11 @@ button.window-close:hover {
   background: var(--color-ignores);
 }
 
+.mark-hush {
+  background: var(--color-paper-deep);
+  color: var(--color-ink-soft);
+}
+
 .is-revealing .mark {
   animation: flip-in var(--duration-base) var(--ease-pop) both;
 }
@@ -509,6 +514,12 @@ button.window-close:hover {
   border: var(--border);
   box-shadow: var(--shadow-sm);
   cursor: pointer;
+}
+
+.icon-button[aria-pressed='false'] {
+  color: var(--color-ink-soft);
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
 }
 
 .icon-button:active {

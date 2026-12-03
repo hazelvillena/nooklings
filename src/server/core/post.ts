@@ -1,5 +1,5 @@
 import { redis, reddit } from '@devvit/web/server';
-import { generateDay, getUtcDate } from '../../shared/nooklings';
+import { generateDay, getUtcDate, TWISTS, twistFor } from '../../shared/nooklings';
 import { finalizeName } from './naming';
 import { getStats, keys } from './store';
 import { nextGoal } from '../../shared/nooklings';
@@ -62,6 +62,9 @@ export async function createDailyPost(date = getUtcDate(), options: CreateOption
 
   const seed = options.demo ? `demo-${Date.now().toString(36)}` : date;
   const { creature, place } = generateDay(seed);
+  const twist = twistFor(seed);
+  const twistTitle = twist === 'none' ? '' : ` (${TWISTS[twist].name})`;
+  const twistNote = twist === 'none' ? '' : `**Today is ${TWISTS[twist].name}.** ${TWISTS[twist].rule}\n\n`;
 
   // Close yesterday's naming vote before today's post goes up, and set
   // today's sub goal a little above yesterday's friends.
@@ -72,7 +75,7 @@ export async function createDailyPost(date = getUtcDate(), options: CreateOption
   const post = await reddit.submitCustomPost({
     title: options.demo
       ? `Nooklings practice: something is rustling in the ${place.name.toLowerCase()}`
-      : `Nooklings ${date}: something is rustling in the ${place.name.toLowerCase()}`,
+      : `Nooklings ${date}: something is rustling in the ${place.name.toLowerCase()}${twistTitle}`,
     textFallback: { text: 'A new nookling is hiding in the hedge. Open the post to coax it out.' },
   });
 
@@ -81,6 +84,7 @@ export async function createDailyPost(date = getUtcDate(), options: CreateOption
   const root = await reddit.submitComment({
     id: post.id,
     text:
+      twistNote +
       `**Share your result as a reply to this comment.**\n\n` +
       `**Name today's visitor.** Field researchers call it *${creature.name}* for now. ` +
       `Reply with \`Name: Something\` (one word) and upvote the names you like. ` +

@@ -1,5 +1,5 @@
 import { context, reddit, redis } from '@devvit/web/server';
-import { rankNames, type NameCount, type Nickname } from '../../shared/nooklings';
+import { parseTip, rankNames, type FriendReply, type NameCount, type Nickname } from '../../shared/nooklings';
 import { getPostSeed, getRootCommentId } from './post';
 
 /**
@@ -31,54 +31,78 @@ function parseNickname(raw: string | undefined, final: boolean): Nickname | null
   return { name: value.name, by: value.by, votes: value.votes, final };
 }
 
-type Running = { leader: Omit<Nickname, 'final'> | undefined; top: NameCount[]; ranked?: ReturnType<typeof rankNames> };
+type Running = { leader: Omit<Nickname, 'final'> | undefined; top: NameCount[]; ranked?: ReturnType<typeof rankNames>; friends?: FriendReply[]; tips?: Record<string, number> };
 
 /** Count today's suggestions under the pinned comment. */
 async function countSuggestions(postId: string): Promise<Running> {
   const rootId = await getRootCommentId(postId);
   if (!rootId || !isCommentId(rootId) || !isPostId(postId)) return { leader: undefined, top: [], ranked: [] };
   const comments = await reddit.getComments({ postId, commentId: rootId, depth: 1, limit: 500, pageSize: 100, sort: 'old' }).all();
-  const ranked = rankNames(
-    comments
-      .filter((comment) => comment.parentId === rootId && !comment.removed)
-      .map((comment) => ({ body: comment.body ?? '', author: comment.authorName, score: comment.score }))
-  );
+  const replies = comments.filter((comment) => comment.parentId === rootId && !comment.removed);
+  const ranked = rankNames(replies.map((comment) => ({ body: comment.body ?? '', author: comment.authorName, score: comment.score })));
+  // Shared results read "Befriended X in 3/5": the newest few name real players.
+  const friends: FriendReply[] = [];
+  for (const comment of [...replies].reverse()) {
+    const match = /Befriended \S+ in (\d)\/\d/.exec(comment.body ?? '');
+    if (match && comment.authorName && friends.length < 3) friends.push({ user: comment.authorName, tries: Number(match[1]) });
+  }
+  // Tips are spoiler-tagged replies; their upvotes rank them in the Tips tab.
+  const tips: Record<string, number> = {};
+  for (const comment of replies) {
+    const tip = parseTip(comment.body ?? '');
+    if (tip) tips[tip] = (tips[tip] ?? 0) + Math.max(0, comment.score - 1);
+  }
   const best = ranked[0];
   return {
     leader: best ? { name: best.name, by: best.by, votes: best.votes } : undefined,
     top: ranked.slice(0, 3).map(({ name, votes }) => ({ name, votes })),
     ranked,
+    friends,
+    tips,
   };
 }
 
 function parseRunning(raw: string): Running {
   const value: unknown = JSON.parse(raw);
-  if (!isRecord(value) || !Array.isArray(value.top)) return { leader: undefined, top: [] };
+  if (!isRecord(value) || !Array.isArray(value.top)) return { leader: undefined, top: [], friends: [], tips: {} };
   const leader = typeof value.leader === 'string' ? parseNickname(value.leader, false) : null;
   const top = value.top.filter(
     (item): item is NameCount => isRecord(item) && typeof item.name === 'string' && typeof item.votes === 'number'
   );
-  return { leader: leader ? { name: leader.name, by: leader.by, votes: leader.votes } : undefined, top };
+  const friends = Array.isArray(value.friends)
+    ? value.friends.filter((item): item is FriendReply => isRecord(item) && typeof item.user === 'string' && typeof item.tries === 'number')
+    : [];
+  const tips: Record<string, number> = {};
+  if (isRecord(value.tips)) for (const [text, votes] of Object.entries(value.tips)) if (typeof votes === 'number') tips[text] = votes;
+  return { leader: leader ? { name: leader.name, by: leader.by, votes: leader.votes } : undefined, top, friends, tips };
 }
 
 /**
  * The locked-in name for a seed, or today's leader and top three while
  * voting is open.
  */
-export async function namesFor(postId: string, seed: string): Promise<{ nickname: Nickname | null; top: NameCount[] }> {
+export async function namesFor(
+  postId: string,
+  seed: string
+): Promise<{ nickname: Nickname | null; top: NameCount[]; friends: FriendReply[]; tips: Record<string, number> }> {
   const final = parseNickname(await redis.hGet(FINAL, seed), true);
-  if (final) return { nickname: final, top: [] };
+  if (final) return { nickname: final, top: [], friends: [], tips: {} };
   try {
     const cached = await redis.get(live(postId));
     const running = cached ? parseRunning(cached) : await countSuggestions(postId);
     if (!cached) {
-      const stored = { leader: running.leader ? JSON.stringify(running.leader) : null, top: running.top };
+      const stored = { leader: running.leader ? JSON.stringify(running.leader) : null, top: running.top, friends: running.friends ?? [], tips: running.tips ?? {} };
       await redis.set(live(postId), JSON.stringify(stored), { expiration: new Date(Date.now() + CACHE_MS) });
     }
-    return { nickname: running.leader ? { ...running.leader, final: false } : null, top: running.top };
+    return {
+      nickname: running.leader ? { ...running.leader, final: false } : null,
+      top: running.top,
+      friends: running.friends ?? [],
+      tips: running.tips ?? {},
+    };
   } catch (error) {
     console.warn('Could not read name suggestions:', error);
-    return { nickname: null, top: [] };
+    return { nickname: null, top: [], friends: [], tips: {} };
   }
 }
 

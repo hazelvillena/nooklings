@@ -53,15 +53,14 @@ Three tabs, no menus inside them: **Play** (the puzzle and your result), **Tips*
 ## Rules
 
 - Answer: 3 different lures in order out of 7 (210 possibilities). Same for everyone that day. See ADR 0013 for why 7.
-- 5 offers. Each offer is 3 different lures.
+- 5 offers. Each offer is 3 different lures. Twist days change one rule (see Weekly twist).
 - Reactions per spot: right lure right spot = loves; wanted lure wrong spot = curious; not wanted = ignores.
 - Demo ("practice") posts use a random seed and never touch streaks.
 
 ## Planned
 
-- Sunday visitor: rarer nookling, 4 lures.
-- Crowd naming wired into journal cards; streak flair tiers.
-- Sound: soft rustle, pop, stamp (muted by default).
+- Streak flair tiers.
+- The sub picks tomorrow's place in the comments.
 
 ## After a miss
 
@@ -74,3 +73,11 @@ The inline card shows today's place and the nookling's eyes, the live hook (visi
 ## Daily rotation
 
 Daily posts rotate place, body and crown: every run of 7 days visits all 7 places once in a shuffled order, and no place, body or crown repeats two days running, even across runs (`rotation` in `shared/day.ts`, tested over 700 days). Practice posts still roll freely.
+
+## Weekly twist
+
+Sunday Stumper gives 4 offers. Wednesday Whisper shows only hearts (anything else is a quiet ·) and gives 6. A careful player still wins about 9 days in 10 on both (simulated in the unit tests). See ADR 0017.
+
+## Sound and tips
+
+Soft synth sounds for taps, reactions and befriending, with one mute button. Tips left in the game are also posted as spoiler-tagged comments, so the thread shows them too. See ADR 0017.

@@ -28,6 +28,7 @@ const BUBBLES: Record<Reaction, { art: string[]; color: string }> = {
   loves: { color: '#ff5a5f', art: ['.xx.xx.', 'xxxxxxx', 'xxxxxxx', '.xxxxx.', '..xxx..', '...x...'] },
   curious: { color: '#ffd23f', art: ['.xxx.', 'x...x', '...x.', '..x..', '.....', '..x..'] },
   ignores: { color: '#f3efe2', art: ['xxxx.....', '..x......', '.x..xxx..', 'xxxx..x..', '.....x...', '....xxx..'] },
+  hush: { color: '#f3efe2', art: ['...', '.x.', '...'] },
 };
 
 function artGrid(art: string[], color: string): Grid {
@@ -43,6 +44,7 @@ const BUBBLE_GRIDS: Record<Reaction, Grid> = {
   loves: HEART,
   curious: artGrid(BUBBLES.curious.art, BUBBLES.curious.color),
   ignores: artGrid(BUBBLES.ignores.art, BUBBLES.ignores.color),
+  hush: artGrid(BUBBLES.hush.art, BUBBLES.hush.color),
 };
 
 function layer(width: number, height: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
@@ -161,7 +163,8 @@ export class Scene {
       if (!this.skipping) this.flying = { lure, start: performance.now(), duration: motion.lureFlight };
       await this.pause(motion.lureFlight);
       this.flying = undefined;
-      this.expression = reaction;
+      // A hush gives nothing away: the nookling just keeps watching.
+      this.expression = reaction === 'hush' ? 'idle' : reaction;
       this.bubble = { reaction, until: performance.now() + Math.max(motion.reactionHold, 350) };
       if (!motion.reduced) this.jolt = { reaction, start: performance.now() };
       haptic(reaction === 'loves' ? [10, 30, 10] : 6);
@@ -220,6 +223,9 @@ export class Scene {
     if (total === 0) return;
     const shown = Math.min(total, MAX_DROPPED_LURES);
     let drawn = 0;
+    // Faded, so they read as what earlier visitors left behind, not as buttons.
+    ctx.save();
+    ctx.globalAlpha = 0.62;
     for (const lure of LURES) {
       const share = Math.round((this.hedge[lure] / total) * shown);
       for (let index = 0; index < share && drawn < shown; index += 1) {
@@ -237,6 +243,7 @@ export class Scene {
         drawn += 1;
       }
     }
+    ctx.restore();
   }
 
   /* Sprites ----------------------------------------------------------- */

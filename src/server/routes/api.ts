@@ -6,9 +6,11 @@ import {
   generateDay,
   isValidNote,
   isValidOffer,
-  MAX_TRIES,
+  triesFor,
+  twistFor,
   renderNote,
   parseNameSuggestion,
+  tipComment,
   shareGrid,
   type PlayerGame,
   type PuzzleResponse,
@@ -61,11 +63,11 @@ api.get('/puzzle', async (c) => {
   if (!ids) return c.json({ error: 'Sign in and open Nooklings from its post to play.' }, 401);
   const { postId, userId } = ids;
 
-  const [seed, date, game, stats, hedge, noteLeft] = await Promise.all([
-    getPostSeed(postId),
+  const seed = await getPostSeed(postId);
+  const [date, game, stats, hedge, noteLeft] = await Promise.all([
     getPostDate(postId),
     getGame(postId, userId),
-    getStats(postId),
+    getStats(postId, triesFor(seed)),
     getHedge(postId),
     hasLeftNote(postId, userId),
   ]);
@@ -94,6 +96,7 @@ api.get('/puzzle', async (c) => {
     topNames: names.top,
     myName: myName ?? null,
     goal,
+    friendsToday: names.friends,
     shared: Boolean(shared),
     ...(game.finished && !game.befriended ? { answer: getAnswer(seed) } : {}),
   };
@@ -112,12 +115,12 @@ api.post('/offer', async (c) => {
   const [seed, date, game] = await Promise.all([getPostSeed(postId), getPostDate(postId), getGame(postId, userId)]);
   if (game.finished) return c.json({ error: 'You already finished today.' }, 409);
 
-  const result = evaluateOffer(offer, getAnswer(seed));
+  const result = evaluateOffer(offer, getAnswer(seed), twistFor(seed));
   const tries = game.rows.length + 1;
   const updated: PlayerGame = {
     rows: [...game.rows, result],
     befriended: result.befriended,
-    finished: result.befriended || tries >= MAX_TRIES,
+    finished: result.befriended || tries >= triesFor(seed),
   };
   await saveGame(postId, userId, updated);
   await dropIntoHedge(postId, result);
@@ -131,7 +134,7 @@ api.post('/offer', async (c) => {
     if (updated.befriended && !(await isDemoPost(postId))) streak = await bumpStreak(userId, date);
   }
 
-  const [stats, hedge, goal] = await Promise.all([getStats(postId), getHedge(postId), getGoal(postId, seed)]);
+  const [stats, hedge, goal] = await Promise.all([getStats(postId, triesFor(seed)), getHedge(postId), getGoal(postId, seed)]);
   // Once it's over without a friend, say what it wanted: no sour ending.
   const answer = updated.finished && !updated.befriended ? getAnswer(seed) : undefined;
   return c.json({ result, game: updated, stats, hedge, streak, goal, ...(answer ? { answer } : {}) });
@@ -144,7 +147,14 @@ api.get('/notes', async (c) => {
   if (!game.finished && game.rows.length < NOTES_UNLOCK_AFTER) {
     return c.json({ locked: true, notes: [] });
   }
-  return c.json({ locked: false, notes: await getTopNotes(ids.postId, ids.userId) });
+  // In-game hearts plus Reddit upvotes on the tip's spoiler-tagged reply.
+  const seed = await getPostSeed(ids.postId);
+  const [notes, { tips }] = await Promise.all([getTopNotes(ids.postId, ids.userId, 10), namesFor(ids.postId, seed)]);
+  const ranked = notes
+    .map((note) => ({ ...note, likes: note.likes + (tips[note.text] ?? 0) }))
+    .sort((a, b) => b.likes - a.likes)
+    .slice(0, 3);
+  return c.json({ locked: false, notes: ranked });
 });
 
 api.post('/notes', async (c) => {
@@ -156,8 +166,22 @@ api.post('/notes', async (c) => {
 
   const draft: unknown = await c.req.json();
   if (!isValidNote(draft)) return c.json({ error: 'That note is not valid.' }, 400);
-  const { id, merged } = await addNote(ids.postId, ids.userId, renderNote(draft));
-  return c.json({ ok: true, id, merged });
+  const text = renderNote(draft);
+  const { id, merged } = await addNote(ids.postId, ids.userId, text);
+  // A new tip also goes in the thread as the player's own reply, behind a
+  // spoiler tag, where upvotes help rank it. Best effort: the in-game tip stands.
+  if (!merged) {
+    try {
+      const rootId = await getRootCommentId(ids.postId);
+      if (rootId && isCommentId(rootId)) {
+        await reddit.submitComment({ id: rootId, text: tipComment(text), runAs: 'USER' });
+        await refreshNames(ids.postId);
+      }
+    } catch (error) {
+      console.warn('Could not post the tip as a comment:', error);
+    }
+  }
+  return c.json({ ok: true, id, merged, posted: !merged });
 });
 
 api.post('/notes/:id/like', async (c) => {
@@ -258,8 +282,8 @@ api.post('/share-score', async (c) => {
   const [seed, date] = await Promise.all([getPostSeed(postId), getPostDate(postId)]);
   const { creature } = generateDay(seed);
   const headline = game.befriended
-    ? `Befriended ${creature.name} in ${game.rows.length}/${MAX_TRIES}`
-    : `${creature.name} stayed in the hedge (X/${MAX_TRIES})`;
+    ? `Befriended ${creature.name} in ${game.rows.length}/${triesFor(seed)}`
+    : `${creature.name} stayed in the hedge (X/${triesFor(seed)})`;
 
   const comment = await reddit.submitComment({
     id: rootId,

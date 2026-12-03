@@ -67,3 +67,13 @@ export function tallyNames(suggestions: readonly Suggestion[]): Omit<Nickname, '
   const best = rankNames(suggestions)[0];
   return best ? { name: best.name, by: best.by, votes: best.votes } : undefined;
 }
+
+/** A tip as the game posts it: "Tip for the next visitor: >!The honey goes first.!<" */
+export function tipComment(text: string): string {
+  return `Tip for the next visitor: >!${text}!<`;
+}
+
+/** The tip's words from a reply the game posted, or undefined. */
+export function parseTip(body: string): string | undefined {
+  return /Tip for the next visitor:\s*>!(.+?)!</.exec(body)?.[1]?.trim() || undefined;
+}

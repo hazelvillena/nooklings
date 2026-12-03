@@ -9,7 +9,9 @@ import {
   isValidOffer,
   LURE_LABELS,
   LURES,
-  MAX_TRIES,
+  triesFor,
+  twistFor,
+  TWISTS,
   shareGrid,
   NOTE_SLOTS,
   NOTE_TEMPLATES,
@@ -41,6 +43,7 @@ import { HOME_CAPACITY, HomeScene, type Friend } from './home';
 import { journeys } from './journeys';
 import { h, query, replay } from './design/dom';
 import { haptic, motion, wait } from './design/motion';
+import { isMuted, setMuted, sound } from './design/sound';
 import { applyTheme } from './design/theme';
 
 /**
@@ -108,6 +111,7 @@ const els = {
   subGoal: $<HTMLDivElement>('#sub-goal'),
   subGoalCopy: $<HTMLParagraphElement>('#sub-goal-copy'),
   subGoalFill: $<HTMLDivElement>('#sub-goal-fill'),
+  friendsToday: $<HTMLParagraphElement>('#friends-today'),
   countNooklings: $<HTMLSpanElement>('#count-nooklings'),
   countPlaces: $<HTMLSpanElement>('#count-places'),
   atlas: $<HTMLDivElement>('#atlas'),
@@ -213,7 +217,9 @@ function isPuzzle(value: unknown): value is PuzzleResponse {
     (value.myName === null || typeof value.myName === 'string') &&
     typeof value.shared === 'boolean' &&
     (value.answer === undefined || isValidOffer(value.answer)) &&
-    isSubGoal(value.goal)
+    isSubGoal(value.goal) &&
+    Array.isArray(value.friendsToday) &&
+    value.friendsToday.every((item) => isRecord(item) && typeof item.user === 'string' && typeof item.tries === 'number')
   );
 }
 
@@ -268,6 +274,36 @@ function isJournalEntry(value: unknown): value is JournalEntry {
 /* Small renders                                                       */
 /* ------------------------------------------------------------------ */
 
+/** Today's twist on the HUD, in the intro, and in the legend. */
+function renderTwist(): void {
+  const twist = twistFor(puzzle.seed);
+  const badge = $<HTMLSpanElement>('#twist-badge');
+  const note = $<HTMLParagraphElement>('#intro-twist');
+  $<HTMLSpanElement>('#intro-tries').textContent = String(maxTries());
+  if (twist === 'none') {
+    badge.hidden = true;
+    note.hidden = true;
+    return;
+  }
+  const { name, rule } = TWISTS[twist];
+  badge.hidden = false;
+  badge.textContent = name;
+  badge.title = rule;
+  note.hidden = false;
+  note.replaceChildren(h('strong', { text: `Today is ${name}. ` }), rule);
+  if (twist === 'whisper') {
+    els.legend.replaceChildren(
+      h('span', { className: 'legend-item' }, [h('span', { className: 'mark mark-loves', text: '♥' }), ' right spot']),
+      h('span', { className: 'legend-item' }, [h('span', { className: 'mark mark-hush', text: '·' }), ' not a heart (whisper day)']),
+    );
+  }
+}
+
+/** Offers allowed today (4 on Sunday Stumper, 6 on Wednesday Whisper, else 5). */
+function maxTries(): number {
+  return triesFor(puzzle.seed);
+}
+
 function setStatus(text: string): void {
   els.status.textContent = text;
   replay(els.status, 'is-new');
@@ -287,17 +323,18 @@ function trustLevel(rows: OfferResult[] = game.rows): number {
  * offer marks and in how far the nookling leans out (warmth, below).
  */
 function renderHud(): void {
-  const left = MAX_TRIES - game.rows.length;
+  const left = maxTries() - game.rows.length;
   els.offersLeft.replaceChildren(
-    ...Array.from({ length: MAX_TRIES }, (_, index) => h('span', { className: `pip pip-dot${index < left ? ' is-on' : ''}` }))
+    ...Array.from({ length: maxTries() }, (_, index) => h('span', { className: `pip pip-dot${index < left ? ' is-on' : ''}` }))
   );
-  els.offersLeft.setAttribute('aria-label', `${left} of ${MAX_TRIES} offers left`);
+  els.offersLeft.setAttribute('aria-label', `${left} of ${maxTries()} offers left`);
 }
 
 const REACTION_TEXT: Record<Reaction, { symbol: string; label: string }> = {
   loves: { symbol: '♥', label: 'right spot' },
   curious: { symbol: '?', label: 'wrong spot' },
   ignores: { symbol: 'z', label: 'not wanted' },
+  hush: { symbol: '·', label: 'not a heart' },
 };
 
 function reactionMark(reaction: Reaction): HTMLSpanElement {
@@ -397,7 +434,7 @@ function renderResult(): void {
   if (game.befriended) {
     els.resultTitle.textContent = `${todayName()} trusts you!`;
     els.resultCopy.textContent =
-      `${game.rows.length}/${MAX_TRIES} offers. ${percent}% of today's ${stats.players} visitors made friends with it.` +
+      `${game.rows.length}/${maxTries()} offers. ${percent}% of today's ${stats.players} visitors made friends with it.` +
       (puzzle.streak > 1 ? ` ${puzzle.streak}-day streak!` : '');
   } else {
     els.resultTitle.textContent = `You spotted ${todayName()}`;
@@ -427,7 +464,22 @@ function renderResult(): void {
   if (puzzle.noteLeft) els.noteButton.textContent = 'Tip left ✓';
   renderNaming();
   renderSubGoal();
+  renderFriendsToday();
   renderNextStep();
+}
+
+/** Real players who shared a win today, from their replies under the pinned comment. */
+function renderFriendsToday(): void {
+  const friends = puzzle.friendsToday;
+  els.friendsToday.hidden = friends.length === 0;
+  els.friendsToday.replaceChildren(
+    h('span', { className: 'friends-label', text: 'Befriended today: ' }),
+    ...friends.flatMap((friend, index) => [
+      ...(index ? [' · '] : []),
+      h('strong', { text: `u/${friend.user}` }),
+      ` in ${friend.tries}`,
+    ])
+  );
 }
 
 /** The sub's shared goal: friends made today, together, toward a gold card for all. */
@@ -620,7 +672,9 @@ function coachFirstOffer(result: OfferResult): void {
   const loved = at('loves');
   const lure = (index: number) => LURE_LABELS[result.offer[index] ?? 'berry'];
   const tip =
-    curious >= 0
+    result.reactions.includes('hush')
+      ? [h('span', { className: 'mark mark-hush', text: '·' }), ` Whisper day: · only means "not a heart". Wrong spot and not wanted look the same today.`]
+      : curious >= 0
       ? [h('span', { className: 'mark mark-curious', text: '?' }), ` On the ${lure(curious)}: it wants it, just in another spot. Try moving it.`]
       : loved >= 0
         ? [h('span', { className: 'mark mark-loves', text: '♥' }), ` On the ${lure(loved)}: right lure, right spot. Keep it there.`]
@@ -648,6 +702,7 @@ function toggleLure(lure: Lure): void {
   picks = removing ? picks.filter((item) => item !== lure) : [...picks, lure];
   els.status.querySelector('.coach-line')?.remove();
   haptic(6);
+  sound.tap();
   renderBasket();
 }
 
@@ -676,6 +731,8 @@ async function offer(): Promise<void> {
         mark.classList.remove('is-pending');
         replay(mark, 'is-flipping');
       }
+      const reaction = result.reactions[index];
+      if (reaction) sound[reaction]();
       // The nookling leans out as soon as this offer beats the best so far.
       const soFar = warmth(result.reactions.slice(0, index + 1));
       if (soFar > liveWarmth) {
@@ -697,18 +754,20 @@ async function offer(): Promise<void> {
 
     if (game.befriended) {
       scene.setBefriended(true);
+      sound.befriend();
       setStatus(`${todayName()} hops out and sniffs your hand!`);
       journeys.finish(true, game.rows.length);
       await wait(motion.hop + 500);
       showReveal(true);
     } else if (game.finished) {
       scene.setReveal(3);
+      sound.spotted();
       setStatus(`${todayName()} takes one long look at you, then slips back inside.`);
       journeys.finish(false, game.rows.length);
       await wait(900);
       showReveal(false);
     } else {
-      const left = MAX_TRIES - game.rows.length;
+      const left = maxTries() - game.rows.length;
       const loved = result.reactions.filter((r) => r === 'loves').length;
       const mood =
         loved === 2 ? 'So close! It is almost out.' : loved === 1 ? 'It edges a little closer.' : result.reactions.includes('curious') ? 'It sniffs the air, curious.' : 'It watches you warily.';
@@ -819,7 +878,7 @@ async function loadNotes(badgeOnly = false): Promise<void> {
       return;
     }
     els.notesIntro.textContent = notes.length
-      ? 'Left by earlier visitors. Tap ♥ on the helpful ones so they rise to the top.'
+      ? 'Left by earlier visitors, also as spoiler-tagged replies in the comments. Tap ♥ or upvote there so the helpful ones rise.'
       : 'No tips yet. Finish today and leave the first one.';
     notes.forEach((note, index) => els.notes.append(noteItem(note, index)));
   } catch (error) {
@@ -1001,7 +1060,7 @@ function setupNoteForm(): void {
       setStatus(
         isRecord(reply) && reply.merged === true
           ? 'Someone already left that tip, so you gave it a ♥. It rises for the next visitor.'
-          : 'Your tip is pinned for the next visitor.'
+          : 'Your tip is up for the next visitor, and in the comments behind a spoiler tag.'
       );
       renderResult();
     } catch (error) {
@@ -1094,6 +1153,24 @@ function bindControls(): void {
     else if (!$('#panel-journal').hidden) homeScene?.start();
   });
   els.offerButton.addEventListener('click', () => void offer());
+  const soundButton = $<HTMLButtonElement>('#sound-button');
+  const paintSound = () => {
+    soundButton.setAttribute('aria-pressed', String(!isMuted()));
+    soundButton.title = isMuted() ? 'Sound off' : 'Sound on';
+  };
+  paintSound();
+  soundButton.addEventListener('click', () => {
+    setMuted(!isMuted());
+    paintSound();
+    sound.tap();
+  });
+  // The lures lying in the scene were left by earlier visitors; say so once if tapped.
+  let sceneHintShown = false;
+  els.scene.addEventListener('click', () => {
+    if (busy || game.finished || sceneHintShown) return;
+    sceneHintShown = true;
+    setStatus('Those lures were left by earlier visitors. Pick yours from the basket below.');
+  });
   // Impatient? A tap anywhere while the nookling reacts shows the rest at once.
   document.addEventListener('pointerdown', () => {
     if (busy) scene.skip();
@@ -1141,18 +1218,30 @@ async function start(): Promise<void> {
     scene.setReveal(game.finished ? 3 : trustLevel(), true);
     if (game.befriended) scene.setBefriended(true);
     bindControls();
+    renderTwist();
     renderAll();
 
     const visitors = puzzle.stats.players;
+    const twist = twistFor(puzzle.seed);
     if (game.befriended) setStatus(`${todayName()} is your friend. A new one arrives at 7 PM ET.`);
     else if (game.finished) setStatus(`${todayName()} is hiding again. A new one arrives at 7 PM ET.`);
-    else if (game.rows.length) setStatus(`${todayName()} is still watching you. ${MAX_TRIES - game.rows.length} offers left.`);
+    else if (game.rows.length) setStatus(`${todayName()} is still watching you. ${maxTries() - game.rows.length} offers left.`);
+    else if (twist !== 'none') setStatus(`${TWISTS[twist].name}! ${TWISTS[twist].rule}`);
     else
       setStatus(
         `Something is hiding in ${HIDEOUT_LABELS[hideout]}. ${visitors ? `${visitors} visitors so far; their missed lures lie around.` : 'You are the first visitor today!'}`
       );
 
-    if (!hasSeenIntro() && !game.finished) showIntro();
+    // Twist days reopen the how-to once, so the changed rule is never a surprise.
+    const twistKey = `nooklings:twist-seen:${puzzle.seed}`;
+    let twistSeen = true;
+    try {
+      twistSeen = twist === 'none' || window.localStorage.getItem(twistKey) === '1';
+      if (!twistSeen) window.localStorage.setItem(twistKey, '1');
+    } catch {
+      // Private mode: the badge and status still say it.
+    }
+    if ((!hasSeenIntro() || !twistSeen) && !game.finished) showIntro();
     journeys.appReady();
     if (!game.finished) journeys.start();
   } catch (error) {
