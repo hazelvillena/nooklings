@@ -77,3 +77,30 @@ export function tipComment(text: string): string {
 export function parseTip(body: string): string | undefined {
   return /Tip for the next visitor:\s*>!(.+?)!</.exec(body)?.[1]?.trim() || undefined;
 }
+
+/** "Place: Mossy ruins" -> that place's name, if it is one of the choices. */
+export function parsePlaceVote(body: string, choices: readonly string[]): string | undefined {
+  const match = /(?:^|\n)[\s*_>]*place[\s*_]*[:\-–][\s*_]*([A-Za-z][A-Za-z ]{1,30})/i.exec(body);
+  const said = match?.[1]?.trim().toLowerCase();
+  if (!said) return undefined;
+  return choices.find((choice) => said.startsWith(choice.toLowerCase()));
+}
+
+/**
+ * Votes per place: each "Place: X" reply counts its upvotes (at least 1).
+ * Returned in the choices' order, which also breaks ties.
+ */
+export function tallyPlaces(suggestions: readonly Suggestion[], choices: readonly string[]): NameCount[] {
+  const votes = new Map(choices.map((choice) => [choice, 0]));
+  for (const suggestion of suggestions) {
+    const place = parsePlaceVote(suggestion.body, choices);
+    if (place) votes.set(place, (votes.get(place) ?? 0) + Math.max(1, suggestion.score));
+  }
+  return choices.map((name) => ({ name, votes: votes.get(name) ?? 0 }));
+}
+
+/** The winning place, or undefined when nobody voted. */
+export function winningPlace(tally: readonly NameCount[]): string | undefined {
+  const best = tally.reduce<NameCount | undefined>((top, entry) => (entry.votes > (top?.votes ?? 0) ? entry : top), undefined);
+  return best?.name;
+}

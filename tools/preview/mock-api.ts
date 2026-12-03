@@ -17,6 +17,8 @@ import {
   twistFor,
   parseNameSuggestion,
   renderNote,
+  placeChoices,
+  seedDate,
   shuffled,
   type JournalEntry,
   type PlayerGame,
@@ -82,6 +84,16 @@ export function createMockApi(initialSeed = getUtcDate()) {
     return picks.map((name, index) => ({ name, votes: [14, 9, 4][index] ?? 1 }));
   };
   let topNames = raceFor(seed);
+  /** Tomorrow's place vote: places not seen in the last three days, with a few votes in. */
+  const placeVoteFor = (day: string) => {
+    const date = seedDate(day);
+    if (!date) return null;
+    const time = Date.parse(`${date}T00:00:00Z`);
+    const before = [1, 2].map((back) => getUtcDate(new Date(time - back * 86_400_000)));
+    const counts = shuffled(createRandom(hashString(`preview-places:${day}`)), [11, 6, 3, 0]);
+    return { choices: placeChoices([day, ...before]).map((place, index) => ({ name: place.name, votes: counts[index] ?? 0 })), mine: null as string | null };
+  };
+  let placeVote = placeVoteFor(seed);
 
   /** Preview-only answer; the real one is salted on the server. */
   const dayStats = () => ({ ...stats, distribution: stats.distribution.slice(0, triesFor(seed)) });
@@ -104,12 +116,13 @@ export function createMockApi(initialSeed = getUtcDate()) {
       streak = 4;
       myName = null;
       topNames = raceFor(next);
-      journal = sampleJournal(/^\d{4}-\d{2}-\d{2}$/.test(next) ? next : getUtcDate());
+      placeVote = placeVoteFor(next);
+      journal = sampleJournal(seedDate(next) ?? getUtcDate());
     },
     answer,
     handle(method: string, path: string, input: unknown): MockReply {
       if (path.startsWith('/api/telemetry')) return ok({});
-      if (path === '/api/puzzle') return ok({ date: seed, seed, game, stats: dayStats(), hedge, streak, noteLeft, subreddit: 'nooklings', joined, nickname: topNames[0] ? { ...topNames[0], by: 'quiet_fern', final: false } : null, namingUrl: 'https://www.reddit.com/r/nooklings/', topNames, myName, shared, goal: goal(), friendsToday: [{ user: 'quiet_fern', tries: 2 }, { user: 'mosslight', tries: 3 }, { user: 'kettle_kip', tries: 4 }], ...(game.finished && !game.befriended ? { answer: answer() } : {}) });
+      if (path === '/api/puzzle') return ok({ date: seedDate(seed) ?? seed, seed, placeVote, game, stats: dayStats(), hedge, streak, noteLeft, subreddit: 'nooklings', joined, nickname: topNames[0] ? { ...topNames[0], by: 'quiet_fern', final: false } : null, namingUrl: 'https://www.reddit.com/r/nooklings/', topNames, myName, shared, goal: goal(), friendsToday: [{ user: 'quiet_fern', tries: 2 }, { user: 'mosslight', tries: 3 }, { user: 'kettle_kip', tries: 4 }], ...(game.finished && !game.befriended ? { answer: answer() } : {}) });
       if (path === '/api/offer' && method === 'POST') {
         const offer = typeof input === 'object' && input !== null ? Reflect.get(input, 'offer') : undefined;
         if (!isValidOffer(offer)) return fail(400, 'Offer three different lures.');
@@ -167,6 +180,16 @@ export function createMockApi(initialSeed = getUtcDate()) {
         const already = shared;
         shared = true;
         return ok({ ok: true, alreadyShared: already });
+      }
+      if (path === '/api/place' && method === 'POST') {
+        const raw = typeof input === 'object' && input !== null ? Reflect.get(input, 'place') : undefined;
+        const entry = placeVote?.choices.find((choice) => choice.name === raw);
+        if (!placeVote || !entry) return fail(400, 'That place isn’t on the list today.');
+        if (!game.finished) return fail(400, 'Meet today’s nookling first.');
+        if (placeVote.mine) return ok({ ok: true, place: placeVote.mine });
+        placeVote.mine = entry.name;
+        entry.votes += 1;
+        return ok({ ok: true, place: entry.name });
       }
       if (path === '/api/name' && method === 'POST') {
         const raw = typeof input === 'object' && input !== null ? Reflect.get(input, 'name') : undefined;

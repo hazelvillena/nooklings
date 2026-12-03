@@ -60,7 +60,6 @@ Three tabs, no menus inside them: **Play** (the puzzle and your result), **Tips*
 ## Planned
 
 - Streak flair tiers.
-- The sub picks tomorrow's place in the comments.
 
 ## After a miss
 
@@ -72,7 +71,7 @@ The inline card shows today's place and the nookling's eyes, the live hook (visi
 
 ## Daily rotation
 
-Daily posts rotate place, body and crown: every run of 7 days visits all 7 places once in a shuffled order, and no place, body or crown repeats two days running, even across runs (`rotation` in `shared/day.ts`, tested over 700 days). Practice posts still roll freely.
+Daily posts rotate place, body and crown: every run of 7 days visits all 7 places once in a shuffled order, and no place, body or crown repeats two days running, even across runs (`rotation` in `shared/day.ts`, tested over 700 days). Practice posts still roll freely. The sub can override the place for tomorrow (see below).
 
 ## Weekly twist
 
@@ -81,3 +80,7 @@ Sunday Stumper gives 4 offers. Wednesday Whisper shows only hearts (anything els
 ## Sound and tips
 
 Soft synth sounds for taps, reactions and befriending, with one mute button. Tips left in the game are also posted as spoiler-tagged comments, so the thread shows them too. See ADR 0017.
+
+## The sub picks tomorrow's place
+
+The pinned comment and the result screen offer the places not seen in the last three days. `Place: X` replies with the most upvotes at 7 PM ET decide where the next nookling hides; the feed card, post title and opening line credit the sub. See ADR 0018.

@@ -12,6 +12,8 @@ import {
   triesFor,
   twistFor,
   TWISTS,
+  pickedPlace,
+  seedDate,
   shareGrid,
   NOTE_SLOTS,
   NOTE_TEMPLATES,
@@ -105,6 +107,10 @@ const els = {
   nameButton: $<HTMLButtonElement>('#name-button'),
   naming: $<HTMLElement>('#naming'),
   nameChips: $<HTMLDivElement>('#name-chips'),
+  placeVote: $<HTMLDivElement>('#place-vote'),
+  placeCopy: $<HTMLParagraphElement>('#place-copy'),
+  placeChips: $<HTMLDivElement>('#place-chips'),
+  placeError: $<HTMLParagraphElement>('#place-error'),
   nameForm: $<HTMLFormElement>('#name-form'),
   nameInput: $<HTMLInputElement>('#name-input'),
   nameError: $<HTMLParagraphElement>('#name-error'),
@@ -219,7 +225,12 @@ function isPuzzle(value: unknown): value is PuzzleResponse {
     (value.answer === undefined || isValidOffer(value.answer)) &&
     isSubGoal(value.goal) &&
     Array.isArray(value.friendsToday) &&
-    value.friendsToday.every((item) => isRecord(item) && typeof item.user === 'string' && typeof item.tries === 'number')
+    value.friendsToday.every((item) => isRecord(item) && typeof item.user === 'string' && typeof item.tries === 'number') &&
+    (value.placeVote === null ||
+      (isRecord(value.placeVote) &&
+        Array.isArray(value.placeVote.choices) &&
+        value.placeVote.choices.every(isNameCount) &&
+        (value.placeVote.mine === null || typeof value.placeVote.mine === 'string')))
   );
 }
 
@@ -547,8 +558,58 @@ function renderNaming(): void {
     )
   );
   els.nameForm.hidden = !open || Boolean(mine);
+  renderPlaceVote();
   els.nameButton.hidden = puzzle.namingUrl === '';
   els.nameButton.textContent = nickname?.final ? 'See the naming thread' : 'See every suggestion in the comments';
+}
+
+/** The sub picks where tomorrow's nookling hides, with "Place: X" replies. */
+function renderPlaceVote(): void {
+  const vote = puzzle.placeVote;
+  els.placeVote.hidden = !vote;
+  if (!vote) return;
+  const mine = vote.mine;
+  els.placeCopy.replaceChildren(
+    ...(mine
+      ? ['You picked ', h('strong', { text: mine }), '. The most upvoted place at 7 PM ET is where the next one hides.']
+      : ['Where should the next nookling hide? Your pick goes in the comments, and upvotes decide at 7 PM ET.'])
+  );
+  els.placeChips.replaceChildren(
+    ...vote.choices.map((entry) =>
+      h(
+        'button',
+        {
+          className: `name-chip${entry.name === mine ? ' is-mine' : ''}`,
+          attrs: { type: 'button', 'aria-label': `Pick ${entry.name}, ${votes(entry.votes)}`, ...(mine ? { disabled: '' } : {}) },
+          on: { click: () => void pickPlace(entry.name) },
+        },
+        [h('strong', { text: entry.name }), h('span', { className: 'name-votes', text: votes(entry.votes) })]
+      )
+    )
+  );
+}
+
+async function pickPlace(place: string): Promise<void> {
+  const vote = puzzle.placeVote;
+  if (!vote || vote.mine) return;
+  els.placeError.hidden = true;
+  els.naming.setAttribute('aria-busy', 'true');
+  try {
+    const reply = await api('/place', { method: 'POST', body: JSON.stringify({ place }) });
+    const chosen = isRecord(reply) && typeof reply.place === 'string' ? reply.place : place;
+    vote.mine = chosen;
+    const entry = vote.choices.find((choice) => choice.name === chosen);
+    if (entry) entry.votes += 1;
+    renderPlaceVote();
+    haptic([10, 30, 10]);
+    sound.tap();
+    setStatus(`You picked ${chosen} for tomorrow. Upvotes in the comments decide.`);
+  } catch (error) {
+    els.placeError.hidden = false;
+    els.placeError.textContent = error instanceof Error ? error.message : 'Could not pick a place right now.';
+  } finally {
+    els.naming.removeAttribute('aria-busy');
+  }
 }
 
 async function suggestName(raw: string): Promise<void> {
@@ -1212,7 +1273,7 @@ async function start(): Promise<void> {
     today = generateDay(puzzle.seed);
     const { creature, place, hideout } = today;
     applyTheme(place, creature);
-    els.placeName.textContent = /^\d{4}-\d{2}-\d{2}$/.test(puzzle.seed) ? place.name : `Practice · ${place.name}`;
+    els.placeName.textContent = seedDate(puzzle.seed) ? place.name : `Practice · ${place.name}`;
     els.scene.setAttribute('aria-label', `A nookling hiding in ${HIDEOUT_LABELS[hideout]}, ${place.name}`);
     scene = new Scene(els.scene, puzzle.seed, today, puzzle.hedge);
     scene.setReveal(game.finished ? 3 : trustLevel(), true);
@@ -1229,7 +1290,7 @@ async function start(): Promise<void> {
     else if (twist !== 'none') setStatus(`${TWISTS[twist].name}! ${TWISTS[twist].rule}`);
     else
       setStatus(
-        `Something is hiding in ${HIDEOUT_LABELS[hideout]}. ${visitors ? `${visitors} visitors so far; their missed lures lie around.` : 'You are the first visitor today!'}`
+        `${pickedPlace(puzzle.seed) ? `The sub sent you to the ${place.name.toLowerCase()}. ` : ''}Something is hiding in ${HIDEOUT_LABELS[hideout]}. ${visitors ? `${visitors} visitors so far; their missed lures lie around.` : 'You are the first visitor today!'}`
       );
 
     // Twist days reopen the how-to once, so the changed rule is never a surprise.

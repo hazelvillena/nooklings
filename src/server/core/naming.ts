@@ -1,6 +1,7 @@
 import { context, reddit, redis } from '@devvit/web/server';
-import { parseTip, rankNames, type FriendReply, type NameCount, type Nickname } from '../../shared/nooklings';
+import { parseTip, rankNames, tallyPlaces, type FriendReply, type NameCount, type Nickname } from '../../shared/nooklings';
 import { getPostSeed, getRootCommentId } from './post';
+import { getPlaceChoices } from './store';
 
 /**
  * Community names. Suggestions are replies to the pinned comment; Reddit's
@@ -31,7 +32,7 @@ function parseNickname(raw: string | undefined, final: boolean): Nickname | null
   return { name: value.name, by: value.by, votes: value.votes, final };
 }
 
-type Running = { leader: Omit<Nickname, 'final'> | undefined; top: NameCount[]; ranked?: ReturnType<typeof rankNames>; friends?: FriendReply[]; tips?: Record<string, number> };
+type Running = { leader: Omit<Nickname, 'final'> | undefined; top: NameCount[]; ranked?: ReturnType<typeof rankNames>; friends?: FriendReply[]; tips?: Record<string, number>; places?: NameCount[] };
 
 /** Count today's suggestions under the pinned comment. */
 async function countSuggestions(postId: string): Promise<Running> {
@@ -52,6 +53,11 @@ async function countSuggestions(postId: string): Promise<Running> {
     const tip = parseTip(comment.body ?? '');
     if (tip) tips[tip] = (tips[tip] ?? 0) + Math.max(0, comment.score - 1);
   }
+  // "Place: X" replies vote for where tomorrow's nookling hides.
+  const places = tallyPlaces(
+    replies.map((comment) => ({ body: comment.body ?? '', author: comment.authorName, score: comment.score })),
+    await getPlaceChoices(postId)
+  );
   const best = ranked[0];
   return {
     leader: best ? { name: best.name, by: best.by, votes: best.votes } : undefined,
@@ -59,12 +65,13 @@ async function countSuggestions(postId: string): Promise<Running> {
     ranked,
     friends,
     tips,
+    places,
   };
 }
 
 function parseRunning(raw: string): Running {
   const value: unknown = JSON.parse(raw);
-  if (!isRecord(value) || !Array.isArray(value.top)) return { leader: undefined, top: [], friends: [], tips: {} };
+  if (!isRecord(value) || !Array.isArray(value.top)) return { leader: undefined, top: [], friends: [], tips: {}, places: [] };
   const leader = typeof value.leader === 'string' ? parseNickname(value.leader, false) : null;
   const top = value.top.filter(
     (item): item is NameCount => isRecord(item) && typeof item.name === 'string' && typeof item.votes === 'number'
@@ -72,9 +79,11 @@ function parseRunning(raw: string): Running {
   const friends = Array.isArray(value.friends)
     ? value.friends.filter((item): item is FriendReply => isRecord(item) && typeof item.user === 'string' && typeof item.tries === 'number')
     : [];
+  const isCount = (item: unknown): item is NameCount => isRecord(item) && typeof item.name === 'string' && typeof item.votes === 'number';
+  const places = Array.isArray(value.places) ? value.places.filter(isCount) : [];
   const tips: Record<string, number> = {};
   if (isRecord(value.tips)) for (const [text, votes] of Object.entries(value.tips)) if (typeof votes === 'number') tips[text] = votes;
-  return { leader: leader ? { name: leader.name, by: leader.by, votes: leader.votes } : undefined, top, friends, tips };
+  return { leader: leader ? { name: leader.name, by: leader.by, votes: leader.votes } : undefined, top, friends, tips, places };
 }
 
 /**
@@ -84,14 +93,14 @@ function parseRunning(raw: string): Running {
 export async function namesFor(
   postId: string,
   seed: string
-): Promise<{ nickname: Nickname | null; top: NameCount[]; friends: FriendReply[]; tips: Record<string, number> }> {
+): Promise<{ nickname: Nickname | null; top: NameCount[]; friends: FriendReply[]; tips: Record<string, number>; places: NameCount[] }> {
   const final = parseNickname(await redis.hGet(FINAL, seed), true);
-  if (final) return { nickname: final, top: [], friends: [], tips: {} };
+  if (final) return { nickname: final, top: [], friends: [], tips: {}, places: [] };
   try {
     const cached = await redis.get(live(postId));
     const running = cached ? parseRunning(cached) : await countSuggestions(postId);
     if (!cached) {
-      const stored = { leader: running.leader ? JSON.stringify(running.leader) : null, top: running.top, friends: running.friends ?? [], tips: running.tips ?? {} };
+      const stored = { leader: running.leader ? JSON.stringify(running.leader) : null, top: running.top, friends: running.friends ?? [], tips: running.tips ?? {}, places: running.places ?? [] };
       await redis.set(live(postId), JSON.stringify(stored), { expiration: new Date(Date.now() + CACHE_MS) });
     }
     return {
@@ -99,10 +108,11 @@ export async function namesFor(
       top: running.top,
       friends: running.friends ?? [],
       tips: running.tips ?? {},
+      places: running.places ?? [],
     };
   } catch (error) {
     console.warn('Could not read name suggestions:', error);
-    return { nickname: null, top: [], friends: [], tips: {} };
+    return { nickname: null, top: [], friends: [], tips: {}, places: [] };
   }
 }
 
@@ -144,4 +154,9 @@ export async function namingUrl(postId: string): Promise<string> {
   const sub = context.subredditName ?? '';
   if (!rootId || !sub) return '';
   return `https://www.reddit.com/r/${sub}/comments/${postId.replace(/^t3_/, '')}/comment/${rootId.replace(/^t1_/, '')}/`;
+}
+
+/** Final count of the vote for the day after this post. */
+export async function countPlaceVotes(postId: string): Promise<NameCount[]> {
+  return (await countSuggestions(postId)).places ?? [];
 }

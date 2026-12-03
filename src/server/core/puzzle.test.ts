@@ -22,6 +22,12 @@ import {
   shareGrid,
   SLOTS,
   triesFor,
+  parsePlaceVote,
+  tallyPlaces,
+  winningPlace,
+  pickedPlace,
+  placeChoices,
+  seedWithPlace,
   twistFor,
   TWISTS,
   MAX_TRIES,
@@ -300,5 +306,47 @@ void describe('weekly twists', () => {
     assert.ok(winRate('stumper', TWISTS.stumper.tries) >= 0.85);
     assert.ok(winRate('whisper', TWISTS.whisper.tries) >= 0.85);
     assert.ok(winRate('none', MAX_TRIES) >= 0.95);
+  });
+});
+
+void describe('the sub picks tomorrow\'s place', () => {
+  const choices = ['Meadow', 'Mossy ruins', 'Riverbank'];
+  void it('reads "Place: X" replies for places on offer only', () => {
+    assert.equal(parsePlaceVote('Place: mossy ruins', choices), 'Mossy ruins');
+    assert.equal(parsePlaceVote('**Place:** Meadow please!', choices), 'Meadow');
+    assert.equal(parsePlaceVote('Place: the moon', choices), undefined);
+    assert.equal(parsePlaceVote('Name: Fig', choices), undefined);
+  });
+
+  void it('counts upvotes, breaks ties by order, and has no winner without votes', () => {
+    const tally = tallyPlaces(
+      [
+        { body: 'Place: Riverbank', author: 'a', score: 5 },
+        { body: 'Place: Meadow', author: 'b', score: 2 },
+        { body: 'Place: Meadow', author: 'c', score: 3 },
+      ],
+      choices
+    );
+    assert.deepEqual(tally, [{ name: 'Meadow', votes: 5 }, { name: 'Mossy ruins', votes: 0 }, { name: 'Riverbank', votes: 5 }]);
+    assert.equal(winningPlace(tally), 'Meadow');
+    assert.equal(winningPlace(tallyPlaces([], choices)), undefined);
+  });
+
+  void it('changes the place, and nothing else, for a picked day', () => {
+    const ruins = PLACES.find((place) => place.name === 'Mossy ruins')!;
+    const seed = seedWithPlace('2026-12-09', ruins);
+    assert.equal(pickedPlace(seed)?.name, 'Mossy ruins');
+    assert.equal(generateDay(seed).place.name, 'Mossy ruins');
+    assert.deepEqual(generateDay(seed).creature.name, generateDay('2026-12-09').creature.name);
+    assert.equal(twistFor(seed), 'whisper');
+    assert.equal(pickedPlace('2026-12-09'), undefined);
+  });
+
+  void it('only offers places not seen in the last three days', () => {
+    const recent = ['2026-12-09', '2026-12-08', '2026-12-07'];
+    const seen = new Set(recent.map((seed) => generateDay(seed).place.name));
+    const offered = placeChoices(recent).map((place) => place.name);
+    assert.equal(offered.length, PLACES.length - seen.size);
+    assert.ok(offered.every((name) => !seen.has(name)));
   });
 });

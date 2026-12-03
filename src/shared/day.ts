@@ -65,10 +65,38 @@ const TEMPERAMENTS = [
   'friendly once fed',
 ];
 
-/** Days since 1970 for a YYYY-MM-DD seed; undefined for practice seeds. */
+/**
+ * Daily seeds are the date, YYYY-MM-DD. When the sub picked the place in the
+ * comments, the seed carries it: YYYY-MM-DD@mossy-ruins. Practice seeds are
+ * anything else.
+ */
+const DAILY_SEED = /^(\d{4}-\d{2}-\d{2})(?:@([a-z-]+))?$/;
+
+/** The date part of a daily seed; undefined for practice seeds. */
+export function seedDate(seed: string): string | undefined {
+  return DAILY_SEED.exec(seed)?.[1];
+}
+
+export function placeSlug(place: Pick<Place, 'name'>): string {
+  return place.name.toLowerCase().replace(/[^a-z]+/g, '-');
+}
+
+/** The place the sub picked for this seed, if it did. */
+export function pickedPlace(seed: string): Place | undefined {
+  const slug = DAILY_SEED.exec(seed)?.[2];
+  return slug ? PLACES.find((place) => placeSlug(place) === slug) : undefined;
+}
+
+/** A daily seed with the sub's pick in it. */
+export function seedWithPlace(date: string, place: Place): string {
+  return `${date}@${placeSlug(place)}`;
+}
+
+/** Days since 1970 for a daily seed; undefined for practice seeds. */
 function dayNumber(seed: string): number | undefined {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(seed)) return undefined;
-  const time = Date.parse(`${seed}T00:00:00Z`);
+  const date = seedDate(seed);
+  if (!date) return undefined;
+  const time = Date.parse(`${date}T00:00:00Z`);
   return Number.isNaN(time) ? undefined : Math.floor(time / 86_400_000);
 }
 
@@ -95,7 +123,8 @@ export function rotation<T>(list: readonly T[], salt: string, day: number): T {
 
 /** Same seed, same nookling and place, on every device and on the server. */
 export function generateDay(seed: string): Day {
-  const random = createRandom(hashString(`look:${seed}`));
+  // The sub's place pick changes the place only, never the nookling.
+  const random = createRandom(hashString(`look:${seedDate(seed) ?? seed}`));
   const day = dayNumber(seed);
   const rolledBody = pick(random, BODIES);
   const rolledCrown = pick(random, CROWNS);
@@ -113,7 +142,7 @@ export function generateDay(seed: string): Day {
     size: 8 + Math.round(random() * 14),
   };
   const rolledPlace = pick(random, PLACES);
-  const place = day === undefined ? rolledPlace : rotation(PLACES, 'place', day);
+  const place = pickedPlace(seed) ?? (day === undefined ? rolledPlace : rotation(PLACES, 'place', day));
   // Pick a body color that stands out from the hedge, so the nookling never
   // blends in. Palettes are tried in a seeded order; the most distant wins.
   const candidates = shuffled(random, CREATURE_PALETTES);
@@ -145,4 +174,13 @@ export function colorDistance(a: string, b: string): number {
   const dg = g1 - g2;
   const db = b1 - b2;
   return Math.sqrt((2 + mean / 256) * dr * dr + 4 * dg * dg + (2 + (255 - mean) / 256) * db * db);
+}
+
+/**
+ * Places the sub may pick for tomorrow: any place not seen in the last three
+ * days (today's seed and the two before it), so picks can't loop one place.
+ */
+export function placeChoices(recentSeeds: readonly string[]): Place[] {
+  const recent = new Set(recentSeeds.map((seed) => generateDay(seed).place.name));
+  return PLACES.filter((place) => !recent.has(place.name));
 }

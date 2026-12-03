@@ -7,7 +7,7 @@ import { createMockApi } from './mock-api';
 
 // The day is kept in the URL hash (#2026-12-05) because some hosts strip
 // query strings. Changing the hash reloads into that day.
-const hashSeed = /^#\d{4}-\d{2}-\d{2}$/.test(location.hash) ? location.hash.slice(1) : undefined;
+const hashSeed = /^#\d{4}-\d{2}-\d{2}(@[a-z-]+)?$/.test(location.hash) ? location.hash.slice(1) : undefined;
 const api = createMockApi(hashSeed);
 window.addEventListener('hashchange', () => location.reload());
 const realFetch = window.fetch.bind(window);

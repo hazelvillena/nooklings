@@ -45,8 +45,9 @@ export const TWISTS: Record<Exclude<Twist, 'none'>, { name: string; rule: string
 
 /** Daily posts (YYYY-MM-DD seeds) get the weekday's twist; practice posts never do. */
 export function twistFor(seed: string): Twist {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(seed)) return 'none';
-  const weekday = new Date(`${seed}T12:00:00Z`).getUTCDay();
+  const date = /^(\d{4}-\d{2}-\d{2})(@[a-z-]+)?$/.exec(seed)?.[1];
+  if (!date) return 'none';
+  const weekday = new Date(`${date}T12:00:00Z`).getUTCDay();
   return weekday === 0 ? 'stumper' : weekday === 3 ? 'whisper' : 'none';
 }
 

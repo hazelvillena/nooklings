@@ -21,3 +21,4 @@ One file per decision, numbered, never rewritten; supersede with a new ADR inste
 | [0015](0015-answer-after-a-miss-and-a-fair-hedge.md) | Show the answer after a miss, and keep the hedge from leaking it | Accepted |
 | [0016](0016-sub-goal.md) | A sub-wide daily goal that turns the day's card gold | Accepted |
 | [0017](0017-weekly-twist-sound-and-tips-as-comments.md) | A weekly twist, soft sounds, and tips that live in the comments | Accepted |
+| [0018](0018-the-sub-picks-tomorrows-place.md) | The sub picks tomorrow's place in the comments | Accepted |

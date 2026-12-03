@@ -1,6 +1,6 @@
 import { redis, reddit } from '@devvit/web/server';
-import { generateDay, getUtcDate, TWISTS, twistFor } from '../../shared/nooklings';
-import { finalizeName } from './naming';
+import { generateDay, getUtcDate, PLACES, placeChoices, seedWithPlace, TWISTS, twistFor, winningPlace } from '../../shared/nooklings';
+import { countPlaceVotes, finalizeName } from './naming';
 import { getStats, keys } from './store';
 import { nextGoal } from '../../shared/nooklings';
 
@@ -50,6 +50,43 @@ async function closeNaming(): Promise<string> {
   }
 }
 
+/** The two days before this date, YYYY-MM-DD. */
+function daysBefore(date: string, count: number): string[] {
+  const time = Date.parse(`${date}T00:00:00Z`);
+  return Array.from({ length: count }, (_, index) => getUtcDate(new Date(time - (index + 1) * 86_400_000)));
+}
+
+/** Seeds of the daily posts from the two days before this date. */
+async function recentSeeds(date: string): Promise<string[]> {
+  const seeds: string[] = [];
+  for (const day of daysBefore(date, 2)) {
+    const postId = await redis.get(DAILY_POST_KEY(day));
+    seeds.push(postId ? await getPostSeed(postId) : day);
+  }
+  return seeds;
+}
+
+/**
+ * The place yesterday's comments picked for today, if anyone voted. With no
+ * votes the usual rotation decides, unless it would repeat yesterday's place
+ * (possible after a pick); then the first choice on offer stands in.
+ */
+async function closePlaceVote(date: string): Promise<(typeof PLACES)[number] | undefined> {
+  const previous = await redis.get(CURRENT_DAILY_POST);
+  if (!previous || !isPostId(previous)) return undefined;
+  try {
+    const tally = await countPlaceVotes(previous);
+    const name = winningPlace(tally);
+    if (name) return PLACES.find((place) => place.name === name);
+    const yesterday = generateDay(await getPostSeed(previous)).place.name;
+    if (generateDay(date).place.name !== yesterday) return undefined;
+    return PLACES.find((place) => place.name === tally[0]?.name);
+  } catch (error) {
+    console.warn('Could not count the place vote:', error);
+    return undefined;
+  }
+}
+
 /**
  * Create today's post (idempotent per date) or an extra demo post.
  * The scheduler, install trigger and moderator menu all call this.
@@ -60,8 +97,12 @@ export async function createDailyPost(date = getUtcDate(), options: CreateOption
     if (existing) return { id: existing };
   }
 
-  const seed = options.demo ? `demo-${Date.now().toString(36)}` : date;
+  // Yesterday's pinned comment ran a vote for today's place.
+  const picked = options.demo ? undefined : await closePlaceVote(date);
+  const seed = options.demo ? `demo-${Date.now().toString(36)}` : picked ? seedWithPlace(date, picked) : date;
   const { creature, place } = generateDay(seed);
+  // Tomorrow's choices: places not seen today or the two days before.
+  const choices = options.demo ? [] : placeChoices([seed, ...(await recentSeeds(date))]).map((option) => option.name);
   const twist = twistFor(seed);
   const twistTitle = twist === 'none' ? '' : ` (${TWISTS[twist].name})`;
   const twistNote = twist === 'none' ? '' : `**Today is ${TWISTS[twist].name}.** ${TWISTS[twist].rule}\n\n`;
@@ -75,7 +116,7 @@ export async function createDailyPost(date = getUtcDate(), options: CreateOption
   const post = await reddit.submitCustomPost({
     title: options.demo
       ? `Nooklings practice: something is rustling in the ${place.name.toLowerCase()}`
-      : `Nooklings ${date}: something is rustling in the ${place.name.toLowerCase()}${twistTitle}`,
+      : `Nooklings ${date}: something is rustling in the ${place.name.toLowerCase()}${picked ? ', where the sub sent us' : ''}${twistTitle}`,
     textFallback: { text: 'A new nookling is hiding in the hedge. Open the post to coax it out.' },
   });
 
@@ -90,6 +131,10 @@ export async function createDailyPost(date = getUtcDate(), options: CreateOption
       `Reply with \`Name: Something\` (one word) and upvote the names you like. ` +
       `When the next nookling arrives, the top name becomes its name in everyone's Home.\n\n` +
       `**Sub goal:** make ${goal} friends with it today, together, and its card turns gold for everyone who visited.` +
+      (choices.length
+        ? `\n\n**Pick tomorrow's place.** Reply \`Place: ${choices[0]}\` (or ${choices.slice(1).join(', ')}). The pick with the most upvotes at 7 PM ET is where tomorrow's nookling hides.`
+        : '') +
+      (picked ? `\n\n*The sub picked today's place: ${picked.name}.*` : '') +
       yesterday,
   });
   await root.distinguish(true);
@@ -115,6 +160,7 @@ export async function createDailyPost(date = getUtcDate(), options: CreateOption
     redis.set(DATE_KEY(post.id), date),
     redis.set(ROOT_COMMENT_KEY(post.id), root.id),
     redis.set(keys.goal(post.id), String(goal)),
+    ...(choices.length ? [redis.set(keys.placeChoices(post.id), JSON.stringify(choices))] : []),
     ...(options.demo ? [] : [redis.set(DAILY_POST_KEY(date), post.id), redis.set(CURRENT_DAILY_POST, post.id)]),
   ]);
 

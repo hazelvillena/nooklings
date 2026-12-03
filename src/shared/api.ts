@@ -73,7 +73,12 @@ export type PuzzleResponse = {
   goal: SubGoal;
   /** Up to 3 players who shared a win today, newest first. */
   friendsToday: FriendReply[];
+  /** The vote for tomorrow's place, on daily posts; null on practice posts. */
+  placeVote: PlaceVote | null;
 };
+
+/** Tomorrow's place, picked by "Place: X" replies under the pinned comment. */
+export type PlaceVote = { choices: NameCount[]; mine: string | null };
 
 export function emptyHedge(): Hedge {
   return { berry: 0, acorn: 0, bell: 0, feather: 0, honey: 0, lamp: 0, ribbon: 0 };

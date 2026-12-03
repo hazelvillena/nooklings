@@ -31,6 +31,9 @@ export const keys = {
   noteLeft: (postId: string, userId: string) => `nk:note-left:${postId}:${userId}`,
   shared: (postId: string, userId: string) => `nk:shared:${postId}:${userId}`,
   named: (postId: string, userId: string) => `nk:named:${postId}:${userId}`,
+  /** Places the sub may pick for the day after this post (JSON list of names). */
+  placeChoices: (postId: string) => `nk:place-choices:${postId}`,
+  placed: (postId: string, userId: string) => `nk:placed:${postId}:${userId}`,
   journal: (userId: string) => `nk:journal:${userId}`,
   streak: (userId: string) => `nk:streak:${userId}`,
   joined: (subreddit: string, userId: string) => `nk:joined:${subreddit}:${userId}`,
@@ -226,4 +229,12 @@ export async function likeNote(postId: string, userId: string, noteId: string): 
   if (await redis.hGet(keys.noteLikes(postId, noteId), userId)) return exists;
   await redis.hSet(keys.noteLikes(postId, noteId), { [userId]: '1' });
   return redis.zIncrBy(keys.notes(postId), noteId, 1);
+}
+
+/** The places on offer for tomorrow's vote; empty for posts without one. */
+export async function getPlaceChoices(postId: string): Promise<string[]> {
+  const raw = await redis.get(keys.placeChoices(postId));
+  if (!raw) return [];
+  const value: unknown = JSON.parse(raw);
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
 }

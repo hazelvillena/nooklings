@@ -26,6 +26,7 @@ import {
   getGame,
   getGoal,
   getHedge,
+  getPlaceChoices,
   goldDays,
   getJournal,
   getStats,
@@ -73,13 +74,14 @@ api.get('/puzzle', async (c) => {
   ]);
   const goal = await getGoal(postId, seed);
   const subreddit = context.subredditName ?? '';
-  const [streak, joined, names, url, shared, myName] = await Promise.all([
+  const [streak, joined, names, url, shared, myName, myPlace] = await Promise.all([
     getStreak(userId, date),
     redis.get(keys.joined(subreddit, userId)),
     namesFor(postId, seed),
     namingUrl(postId),
     redis.get(keys.shared(postId, userId)),
     redis.get(keys.named(postId, userId)),
+    redis.get(keys.placed(postId, userId)),
   ]);
   const response: PuzzleResponse = {
     date,
@@ -97,6 +99,7 @@ api.get('/puzzle', async (c) => {
     myName: myName ?? null,
     goal,
     friendsToday: names.friends,
+    placeVote: names.places.length ? { choices: names.places, mine: myPlace ?? null } : null,
     shared: Boolean(shared),
     ...(game.finished && !game.befriended ? { answer: getAnswer(seed) } : {}),
   };
@@ -261,6 +264,29 @@ api.post('/name', async (c) => {
   await redis.set(keys.named(postId, userId), name);
   await refreshNames(postId);
   return c.json({ ok: true, name });
+});
+
+/** Vote for tomorrow's place: posts "Place: X" as the player's reply, once a day. */
+api.post('/place', async (c) => {
+  const ids = requireIds();
+  if (!ids) return c.json({ error: 'Sign in to pick a place.' }, 401);
+  const { postId, userId } = ids;
+  const body: unknown = await c.req.json().catch(() => null);
+  const raw = typeof body === 'object' && body !== null && 'place' in body && typeof body.place === 'string' ? body.place : '';
+  const choices = await getPlaceChoices(postId);
+  const place = choices.find((choice) => choice === raw);
+  if (!place) return c.json({ error: 'That place isn’t on the list today.' }, 400);
+  const game = await getGame(postId, userId);
+  if (!game.finished) return c.json({ error: 'Meet today’s nookling first.' }, 400);
+  const already = await redis.get(keys.placed(postId, userId));
+  if (already) return c.json({ ok: true, place: already });
+
+  const rootId = await getRootCommentId(postId);
+  if (!rootId || !isCommentId(rootId)) return c.json({ error: 'The pinned comment is missing.' }, 404);
+  await reddit.submitComment({ id: rootId, text: `Place: ${place}`, runAs: 'USER' });
+  await redis.set(keys.placed(postId, userId), place);
+  await refreshNames(postId);
+  return c.json({ ok: true, place });
 });
 
 /**
