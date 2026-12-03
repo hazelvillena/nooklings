@@ -125,6 +125,16 @@ export function createMockApi(initialSeed = getUtcDate()) {
     return { species: generateDay(before).creature.name, name: named.name, by: named.by };
   };
 
+  /** A believable thread for the preview: what real players might say. */
+  const quotesFor = (day: string) => {
+    const species = generateDay(day).creature.name;
+    return [
+      { user: 'quiet_fern', text: `${species} looked me dead in the eye and took the bell. 10/10 would offer again.`, score: 24, url: 'https://www.reddit.com/r/nooklings/' },
+      { user: 'mosslight', text: 'Name: Sir Crumbs', score: 17, url: 'https://www.reddit.com/r/nooklings/' },
+      { user: 'kettle_kip', text: 'Befriended it in 3/5 ❤️🤍💛 ❤️💛❤️ ❤️❤️❤️ the field note saved me', score: 9, url: 'https://www.reddit.com/r/nooklings/' },
+    ];
+  };
+
   /** Preview-only answer; the real one is salted on the server. */
   const dayStats = () => ({ ...stats, distribution: stats.distribution.slice(0, triesFor(seed)) });
   const GOAL = 60;
@@ -152,7 +162,7 @@ export function createMockApi(initialSeed = getUtcDate()) {
     answer,
     handle(method: string, path: string, input: unknown): MockReply {
       if (path.startsWith('/api/telemetry')) return ok({});
-      if (path === '/api/puzzle') return ok({ date: seedDate(seed) ?? seed, seed, placeVote, yesterday: yesterdayFor(seed), clue: clueText(cluesFor(answer())[Math.abs(hashString(seed)) % Math.max(1, cluesFor(answer()).length)] ?? { type: 'fond', kind: 'sweet' }), game, stats: dayStats(), hedge, streak, noteLeft, subreddit: 'nooklings', joined, nickname: topNames[0] ? { ...topNames[0], by: 'quiet_fern', final: false } : null, namingUrl: 'https://www.reddit.com/r/nooklings/', topNames, myName, shared, goal: goal(), friendsToday: [{ user: 'quiet_fern', tries: 2 }, { user: 'mosslight', tries: 3 }, { user: 'kettle_kip', tries: 4 }], ...(game.finished && !game.befriended ? { answer: answer() } : {}) });
+      if (path === '/api/puzzle') return ok({ date: seedDate(seed) ?? seed, seed, placeVote, yesterday: yesterdayFor(seed), clue: clueText(cluesFor(answer())[Math.abs(hashString(seed)) % Math.max(1, cluesFor(answer()).length)] ?? { type: 'fond', kind: 'sweet' }), game, stats: dayStats(), hedge, streak, noteLeft, subreddit: 'nooklings', joined, nickname: topNames[0] ? { ...topNames[0], by: 'quiet_fern', final: false } : null, namingUrl: 'https://www.reddit.com/r/nooklings/', topNames, myName, shared, goal: goal(), friendsToday: [{ user: 'quiet_fern', tries: 2 }, { user: 'mosslight', tries: 3 }, { user: 'kettle_kip', tries: 4 }], ...(game.finished ? { quotes: quotesFor(seed) } : {}), ...(game.finished && !game.befriended ? { answer: answer() } : {}) });
       if (path === '/api/offer' && method === 'POST') {
         const offer = typeof input === 'object' && input !== null ? Reflect.get(input, 'offer') : undefined;
         if (!isValidOffer(offer, slotsFor(seed))) return fail(400, `Offer ${slotsFor(seed)} different lures.`);
@@ -175,7 +185,7 @@ export function createMockApi(initialSeed = getUtcDate()) {
           }
           journal.unshift({ seed, date: seed, tries, befriended: game.befriended });
         }
-        return ok({ result, game, stats: dayStats(), hedge, streak, goal: goal(), ...(game.finished && !game.befriended ? { answer: answer() } : {}) });
+        return ok({ result, game, stats: dayStats(), hedge, streak, goal: goal(), ...(game.finished ? { quotes: quotesFor(seed) } : {}), ...(game.finished && !game.befriended ? { answer: answer() } : {}) });
       }
       if (path === '/api/notes' && method === 'GET') {
         return ok({ locked: !game.finished && game.rows.length < 3, notes: [...notes].sort((a, b) => b.likes - a.likes) });
@@ -219,7 +229,9 @@ export function createMockApi(initialSeed = getUtcDate()) {
         const entry = placeVote?.choices.find((choice) => choice.name === raw);
         if (!placeVote || !entry) return fail(400, 'That place isn’t on the list today.');
         if (!game.finished) return fail(400, 'Meet today’s nookling first.');
-        if (placeVote.mine) return ok({ ok: true, place: placeVote.mine });
+        if (placeVote.mine === entry.name) return ok({ ok: true, place: entry.name });
+        const old = placeVote.choices.find((choice) => choice.name === placeVote?.mine);
+        if (old) old.votes = Math.max(0, old.votes - 1);
         placeVote.mine = entry.name;
         entry.votes += 1;
         return ok({ ok: true, place: entry.name });

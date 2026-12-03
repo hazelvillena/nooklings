@@ -120,6 +120,8 @@ api.get('/puzzle', async (c) => {
     friendsToday: names.friends,
     clue: getClue(seed),
     placeVote: names.places.length ? { choices: names.places, mine: myPlace ?? null } : null,
+    // Comments can name the answer, so they show only once you're done.
+    ...(game.finished && names.quotes.length ? { quotes: names.quotes } : {}),
     shared: Boolean(shared),
     sharedUrl: shared && shared.startsWith('t1_') ? commentUrl(postId, shared, subreddit) : '',
     ...(game.finished && !game.befriended ? { answer: getAnswer(seed) } : {}),
@@ -154,7 +156,7 @@ api.post('/offer', async (c) => {
   let streak = await getStreak(userId, date);
   if (updated.finished) {
     const reachedGoal = await recordFinish(postId, seed, updated.befriended, tries);
-    if (reachedGoal) await announceGoal(postId);
+    if (reachedGoal) await announceGoal(postId, await reddit.getCurrentUsername().catch(() => undefined));
     // Misses still go in the journal as "spotted", so every day adds a page.
     await addToJournal(userId, { seed, date, tries, befriended: updated.befriended });
     if (updated.befriended && !(await isDemoPost(postId))) streak = await bumpStreak(userId, date);
@@ -163,7 +165,9 @@ api.post('/offer', async (c) => {
   const [stats, hedge, goal] = await Promise.all([getStats(postId, triesFor(seed)), getHedge(postId), getGoal(postId, seed)]);
   // Once it's over without a friend, say what it wanted: no sour ending.
   const answer = updated.finished && !updated.befriended ? getAnswer(seed) : undefined;
-  return c.json({ result, game: updated, stats, hedge, streak, goal, ...(answer ? { answer } : {}) });
+  // Done: the thread's top comments join the result (they may name the answer).
+  const quotes = updated.finished ? (await namesFor(postId, seed)).quotes : [];
+  return c.json({ result, game: updated, stats, hedge, streak, goal, ...(answer ? { answer } : {}), ...(quotes.length ? { quotes } : {}) });
 });
 
 api.get('/notes', async (c) => {
@@ -245,13 +249,14 @@ api.get('/journal', async (c) => {
 });
 
 /** Say so on the pinned comment when the sub reaches today's goal. Best effort. */
-async function announceGoal(postId: string): Promise<void> {
+async function announceGoal(postId: string, username: string | undefined): Promise<void> {
   try {
     const rootId = await getRootCommentId(postId);
     if (!rootId || !isCommentId(rootId)) return;
     const root = await reddit.getCommentById(rootId);
     // The goal line goes above the live tally, which is rewritten as votes come in.
-    const goal = `\n\n---\n\n**Sub goal reached!** Today's card turns gold in everyone's Home. Thank you all.`;
+    const clincher = username ? ` u/${username} made the friend that got us there.` : '';
+    const goal = `\n\n---\n\n**Sub goal reached!**${clincher} Today's card turns gold in everyone's Home. Thank you all.`;
     const body = root.body ?? '';
     await root.edit({ text: body.includes(TALLY_MARK) ? body.replace(TALLY_MARK, `${goal}${TALLY_MARK}`) : `${body}${goal}` });
   } catch (error) {
@@ -309,13 +314,15 @@ api.post('/place', async (c) => {
   if (!place) return c.json({ error: 'That place isn’t on the list today.' }, 400);
   const game = await getGame(postId, userId);
   if (!game.finished) return c.json({ error: 'Meet today’s nookling first.' }, 400);
+  // You can change your pick until the day ends: your vote moves with you.
   const already = await redis.get(keys.placed(postId, userId));
-  if (already) return c.json({ ok: true, place: already });
+  if (already === place) return c.json({ ok: true, place });
 
   const rootId = await getRootCommentId(postId);
   if (!rootId || !isCommentId(rootId)) return c.json({ error: 'The pinned comment is missing.' }, 404);
   // A pick from the game counts like an upvote on that place, without a
   // reply of its own, so the thread stays readable.
+  if (already) await redis.hIncrBy(keys.placeBacks(postId), already, -1);
   await redis.hIncrBy(keys.placeBacks(postId), place, 1);
   await redis.set(keys.placed(postId, userId), place);
   await refreshNames(postId);

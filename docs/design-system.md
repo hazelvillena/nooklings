@@ -72,6 +72,7 @@
 | `.nooks`, `.nook`, `.is-found` | A place's hiding spots as small chips; found ones are inked |
 | `.ribbons`, `.ribbon`, `.ribbon-place/-nook/-postcard` | What today added to the collections, on the reward card |
 | `.guide`, `.guide-row`, `.guide-name`, `.guide-meta`, `.guide-mine`, `.is-gold`, `.guide-more` | The sub's field guide in Home: one slim row per named nookling; a button when it's one you met, sticky yellow on gold days |
+| `.thread-quotes`, `.quotes`, `.quote`, `.quote-text`, `.quote-meta` | "From the comments" on the result: top replies as tappable quotes that open Reddit |
 | `.field-note`, `.field-note-label` | Today's field note above the basket; one slim line across the top on desktop |
 
 ## Layout across screens

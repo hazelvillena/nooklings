@@ -974,7 +974,7 @@
   }
 
   #intro .steps li {
-    grid-template-columns: 80px 1fr;
+    grid-template-columns: minmax(80px, max-content) 1fr;
     gap: var(--space-3);
     font-size: var(--text-sm);
   }
@@ -1117,4 +1117,62 @@ button.guide-row:focus-visible {
 
 .scene-window .hud-label {
   white-space: nowrap;
+}
+
+/* From the comments: the thread's top replies, each a tap back to Reddit. */
+.thread-quotes {
+  margin: var(--space-5) 0 0;
+}
+
+.thread-quotes-title {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-md);
+}
+
+.quotes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.quote {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--color-ink);
+  text-align: left;
+  background: var(--color-highlight);
+  border: var(--border);
+  border-left-width: 6px;
+  cursor: pointer;
+}
+
+.quote:hover,
+.quote:focus-visible {
+  background: var(--color-sticky);
+}
+
+.quote-meta {
+  font-size: var(--text-xs);
+  color: var(--color-ink-soft);
+}
+
+@media (max-width: 859px) {
+  .result .thread-quotes { order: 6; }
+}
+
+/* Four-spot Friday's example dish is wider: the icon column grows to fit it. */
+#intro .steps li {
+  grid-template-columns: minmax(84px, max-content) 1fr;
+}
+
+#intro .step-row {
+  padding-inline: var(--space-2);
 }

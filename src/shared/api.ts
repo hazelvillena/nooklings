@@ -33,6 +33,9 @@ export type JournalEntry = {
 /** One page of the sub's field guide: a nookling the community named. */
 export type GuideEntry = { seed: string; name: string; by: string; votes: number; gold?: boolean };
 
+/** A top comment from today's thread, shown on the result with a link back. */
+export type ThreadQuote = { user: string; text: string; score: number; url: string };
+
 /** A player who shared a win today, read from their reply under the pinned comment. */
 export type FriendReply = { user: string; tries: number };
 
@@ -84,6 +87,8 @@ export type PuzzleResponse = {
   clue: string;
   /** The vote for tomorrow's place, on daily posts; null on practice posts. */
   placeVote: PlaceVote | null;
+  /** The thread's top comments right now, once you've finished; spoilers hidden. */
+  quotes?: ThreadQuote[];
 };
 
 /** Tomorrow's place, picked by "Place: X" replies under the pinned comment. */

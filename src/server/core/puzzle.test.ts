@@ -34,6 +34,7 @@ import {
   twistFor,
   TWISTS,
   slotsFor,
+  quoteText,
   isSnowDay,
   MAX_TRIES,
   type Lure,
@@ -446,5 +447,14 @@ void describe('holiday visitors', () => {
     assert.ok(isSnowDay('2026-12-25'));
     assert.ok(!isSnowDay('2026-10-31'));
     assert.notEqual(generateDay('2026-12-25').place.ground, PLACES.find((place) => place.name === generateDay('2026-12-25').place.name)?.ground);
+  });
+});
+
+void describe('comments on the result screen', () => {
+  void it('hide spoilers, drop markdown and cut long comments', () => {
+    assert.equal(quoteText('Tip for the next visitor: >!The bell goes first.!<'), 'Tip for the next visitor: [spoiler]');
+    assert.equal(quoteText('**Name:** Sir   Crumbs'), 'Name: Sir Crumbs');
+    const long = quoteText('word '.repeat(60), 40);
+    assert.ok(long.length <= 41 && long.endsWith('…'));
   });
 });

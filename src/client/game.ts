@@ -127,6 +127,8 @@ const els = {
   subGoalCopy: $<HTMLParagraphElement>('#sub-goal-copy'),
   subGoalFill: $<HTMLDivElement>('#sub-goal-fill'),
   friendsToday: $<HTMLParagraphElement>('#friends-today'),
+  threadQuotes: $<HTMLElement>('#thread-quotes'),
+  quotes: $<HTMLUListElement>('#quotes'),
   countNooklings: $<HTMLSpanElement>('#count-nooklings'),
   countPlaces: $<HTMLSpanElement>('#count-places'),
   countGuide: $<HTMLSpanElement>('#count-guide'),
@@ -536,6 +538,7 @@ function renderResult(): void {
   renderNaming();
   renderSubGoal();
   renderFriendsToday();
+  renderQuotes();
   renderNextStep();
 }
 
@@ -550,6 +553,28 @@ function renderFriendsToday(): void {
       h('strong', { text: `u/${friend.user}` }),
       ` in ${friend.tries}`,
     ])
+  );
+}
+
+/** The thread's top comments, so players read each other, each a tap from Reddit. */
+function renderQuotes(): void {
+  const quotes = (puzzle.quotes ?? []).filter(
+    (quote) => isRecord(quote) && typeof quote.user === 'string' && typeof quote.text === 'string' && typeof quote.url === 'string' && typeof quote.score === 'number'
+  );
+  els.threadQuotes.hidden = quotes.length === 0;
+  els.quotes.replaceChildren(
+    ...quotes.map((quote) =>
+      h('li', {}, [
+        h(
+          'button',
+          { className: 'quote', attrs: { type: 'button', title: 'Open this comment on Reddit' }, on: { click: () => navigateTo(quote.url) } },
+          [
+            h('span', { className: 'quote-text', text: quote.text }),
+            h('span', { className: 'quote-meta', text: `u/${quote.user} · ${quote.score} ${quote.score === 1 ? 'point' : 'points'} · reply ↗` }),
+          ]
+        ),
+      ])
+    )
   );
 }
 
@@ -633,7 +658,7 @@ function renderPlaceVote(): void {
   const mine = vote.mine;
   els.placeCopy.replaceChildren(
     ...(mine
-      ? ['You picked ', h('strong', { text: mine }), `. The most upvoted place at ${arrivalLabel()} is where the next one hides.`]
+      ? ['You picked ', h('strong', { text: mine }), `. Changed your mind? Tap another until ${arrivalLabel()}, when the most votes win.`]
       : [`Where should the next nookling hide? Picks here count with the Place: replies in the comments; most votes at ${arrivalLabel()} wins.`])
   );
   els.placeChips.replaceChildren(
@@ -642,7 +667,7 @@ function renderPlaceVote(): void {
         'button',
         {
           className: `name-chip${entry.name === mine ? ' is-mine' : ''}`,
-          attrs: { type: 'button', 'aria-label': `Pick ${entry.name}, ${votes(entry.votes)}`, ...(mine ? { disabled: '' } : {}) },
+          attrs: { type: 'button', 'aria-label': `Pick ${entry.name}, ${votes(entry.votes)}`, 'aria-pressed': String(entry.name === mine) },
           on: { click: () => void pickPlace(entry.name) },
         },
         [h('strong', { text: entry.name }), h('span', { className: 'name-votes', text: votes(entry.votes) })]
@@ -653,7 +678,8 @@ function renderPlaceVote(): void {
 
 async function pickPlace(place: string): Promise<void> {
   const vote = puzzle.placeVote;
-  if (!vote || vote.mine) return;
+  if (!vote || vote.mine === place) return;
+  const before = vote.mine;
   els.placeError.hidden = true;
   els.naming.setAttribute('aria-busy', 'true');
   try {
@@ -661,7 +687,9 @@ async function pickPlace(place: string): Promise<void> {
     const chosen = isRecord(reply) && typeof reply.place === 'string' ? reply.place : place;
     vote.mine = chosen;
     const entry = vote.choices.find((choice) => choice.name === chosen);
-    if (entry) entry.votes += 1;
+    if (entry && chosen !== before) entry.votes += 1;
+    const old = vote.choices.find((choice) => choice.name === before);
+    if (old && chosen !== before) old.votes = Math.max(0, old.votes - 1);
     renderPlaceVote();
     haptic([10, 30, 10]);
     sound.tap();
@@ -785,13 +813,23 @@ function showIntro(): void {
   // Step 2 numbers the spots; step 3 shows one offer with a reaction under each spot.
   const column = (lure: Lure, label: HTMLElement) =>
     h('span', { className: 'step-lure' }, [gridCanvas(lureGrid(lure), 2, LURE_LABELS[lure]), label]);
+  // Twist days teach their own dish: 4 spots on Fridays, hearts only on Whisper days.
+  const twist = twistFor(puzzle.seed);
+  const lures: readonly Lure[] = twist === 'four' ? [...INTRO_LURES, 'feather'] : INTRO_LURES;
   els.introLures.replaceChildren(
-    ...INTRO_LURES.map((lure, index) => column(lure, h('span', { className: 'step-spot', text: String(index + 1) })))
+    ...lures.map((lure, index) => column(lure, h('span', { className: 'step-spot', text: String(index + 1) })))
   );
-  const example: Reaction[] = ['loves', 'curious', 'ignores'];
+  const example: Reaction[] =
+    twist === 'whisper' ? ['loves', 'hush', 'hush'] : twist === 'four' ? ['loves', 'curious', 'ignores', 'loves'] : ['loves', 'curious', 'ignores'];
   $<HTMLSpanElement>('#intro-example').replaceChildren(
-    ...INTRO_LURES.map((lure, index) => column(lure, reactionMark(example[index] ?? 'ignores')))
+    ...lures.map((lure, index) => column(lure, reactionMark(example[index] ?? 'ignores')))
   );
+  if (twist === 'whisper') {
+    $<HTMLSpanElement>('.intro-key').replaceChildren(
+      h('span', {}, [reactionMark('loves'), ' right lure, right spot']),
+      h('span', {}, [reactionMark('hush'), ' anything else, today']),
+    );
+  }
   els.intro.showModal();
 }
 
@@ -896,6 +934,7 @@ async function offer(): Promise<void> {
     puzzle.hedge = reply.hedge;
     if (typeof reply.streak === 'number') puzzle.streak = reply.streak;
     if (isAnyOffer(reply.answer)) puzzle.answer = reply.answer;
+    if (Array.isArray(reply.quotes)) puzzle.quotes = reply.quotes;
     scene.setHedge(reply.hedge);
     scene.setReveal(trustLevel());
     journeys.offerCommitted(game.rows.length);

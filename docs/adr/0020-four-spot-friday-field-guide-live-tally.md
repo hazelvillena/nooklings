@@ -23,3 +23,10 @@ Judge 11 scored 16.5 of 20 and named the gaps: the core loop is the same every d
 - One more weekday plays differently; three of seven days now change a rule.
 - The pinned comment changes during the day; its first part never does.
 - The tally can lag a vote by up to a minute.
+
+## Addendum: the thread in the game
+
+- **From the comments.** Once you've finished, the result shows the thread's top 3 comments right now (replies under the pinned comment and top-level comments), most upvoted first, each a tap back to the comment on Reddit. Spoilers stay hidden (`quoteText`); comments never show mid-game, since they can name the answer.
+- **The goal's clincher.** The pinned comment's "Sub goal reached!" line names the player whose friend got the sub there.
+- **Change your place pick** until the day ends; your vote moves with you.
+- **Twist days teach their own dish** in the how-to: 4 spots on Fridays, hearts and dots on Whisper days.

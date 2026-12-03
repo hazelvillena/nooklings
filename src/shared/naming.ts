@@ -104,3 +104,18 @@ export function winningPlace(tally: readonly NameCount[]): string | undefined {
   const best = tally.reduce<NameCount | undefined>((top, entry) => (entry.votes > (top?.votes ?? 0) ? entry : top), undefined);
   return best?.name;
 }
+
+/**
+ * A comment as a one-line quote for the game: spoilers stay hidden, markdown
+ * and extra spaces go, and long ones are cut at a word.
+ */
+export function quoteText(body: string, max = 140): string {
+  const plain = body
+    .replace(/>!.*?!</gs, '[spoiler]')
+    .replace(/[*_`~#>]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (plain.length <= max) return plain;
+  const cut = plain.slice(0, max);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), max - 20))}…`;
+}
