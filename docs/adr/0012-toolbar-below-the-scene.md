@@ -15,6 +15,9 @@ ADR 0011 put the scene on the left and the tabs and panels on the right in wide 
 - The status line and the trust and offers meters share one row under the world, to give the world more height.
 - On the Play tab in wide windows the controls become one toolbar row: the lures on the left, then the three spots and the Offer button, with the legend underneath. It reads left to right in the order you act.
 
+- Phones use the same idea: the world grows into spare height, cropping a little off each side (`--scene-fit: cover`), never the hideout.
+- The big world is for playing. Each past offer takes one row of height back from it, and on Tips, Home or the finished result it steps back to a banner, so what you opened is in view.
+
 ## Consequences
 
 - Phone and desktop share the same mental model; only spacing changes.

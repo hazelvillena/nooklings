@@ -101,6 +101,17 @@ body {
   cursor: pointer;
 }
 
+/* The square stays small; the tap target around it is --tap-target wide. */
+button.window-close {
+  position: relative;
+}
+
+button.window-close::after {
+  content: '';
+  position: absolute;
+  inset: calc((14px - var(--tap-target)) / 2);
+}
+
 button.window-close:hover {
   box-shadow: 0 0 0 2px var(--color-highlight), 0 0 0 4px var(--color-ink);
 }
@@ -208,6 +219,14 @@ button.window-close:hover {
 @container (max-width: 400px) {
   .tile {
     font-size: var(--text-2xs);
+  }
+}
+
+/* The smallest phones (320 px): tighter still, so "Feather" isn't clipped. */
+@container (max-width: 300px) {
+  .tile {
+    font-size: var(--text-3xs);
+    letter-spacing: -0.02em;
   }
 }
 
@@ -589,12 +608,12 @@ button.window-close:hover {
   color: var(--color-ink-soft);
 }
 
-.legend-line .mark {
-  margin-left: var(--space-3);
-}
-
-.legend-line .mark:first-child {
-  margin-left: 0;
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-right: var(--space-3);
+  white-space: nowrap;
 }
 
 /* Big button: the one action on screen. */

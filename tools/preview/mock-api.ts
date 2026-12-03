@@ -50,6 +50,7 @@ export function createMockApi(initialSeed = getUtcDate()) {
   let game: PlayerGame = { rows: [], finished: false, befriended: false };
   let noteLeft = false;
   let joined = false;
+  let streak = 4;
   const stats = { players: 41, befriended: 29, distribution: [1, 4, 11, 9, 4] };
   const hedge = { ...emptyHedge(), berry: 7, acorn: 3, bell: 5, feather: 2, honey: 4, lamp: 6 };
   const notes: PublicNote[] = [
@@ -77,7 +78,7 @@ export function createMockApi(initialSeed = getUtcDate()) {
     answer,
     handle(method: string, path: string, input: unknown): MockReply {
       if (path.startsWith('/api/telemetry')) return ok({});
-      if (path === '/api/puzzle') return ok({ date: seed, seed, game, stats, hedge, streak: 4, noteLeft, subreddit: 'nooklings', joined });
+      if (path === '/api/puzzle') return ok({ date: seed, seed, game, stats, hedge, streak, noteLeft, subreddit: 'nooklings', joined });
       if (path === '/api/offer' && method === 'POST') {
         const offer = typeof input === 'object' && input !== null ? Reflect.get(input, 'offer') : undefined;
         if (!isValidOffer(offer)) return fail(400, 'Offer three different lures.');
@@ -96,11 +97,12 @@ export function createMockApi(initialSeed = getUtcDate()) {
           const tries = game.rows.length;
           if (game.befriended) {
             stats.befriended += 1;
+            streak += 1;
             stats.distribution[tries - 1] = (stats.distribution[tries - 1] ?? 0) + 1;
           }
           journal.unshift({ seed, date: seed, tries, befriended: game.befriended });
         }
-        return ok({ result, game, stats, hedge, streak: 5 });
+        return ok({ result, game, stats, hedge, streak });
       }
       if (path === '/api/notes' && method === 'GET') {
         return ok({ locked: !game.finished && game.rows.length < 2, notes: [...notes].sort((a, b) => b.likes - a.likes) });

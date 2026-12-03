@@ -11,5 +11,6 @@ Everything about how Nooklings is designed and built. Keep it current: update th
 | [submission.md](submission.md) | Hackathon deliverables, judges' tips, Devpost description draft |
 | [reddit-setup.md](reddit-setup.md) | Devvit login, test subreddit, demo post |
 | [ux-audit.md](ux-audit.md) | Daily and cozy game research, what fell short, what changed |
+| [playtest.md](playtest.md) | Full playtest and stress test: every path, 8 screens, keyboard, errors, slow network, scored against the judging criteria |
 | [adr/](adr/) | Architecture decision records, one per decision |
 | [TEMPLATE-README.md](TEMPLATE-README.md) | The original README of Reddit's demo template we started from |

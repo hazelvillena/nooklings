@@ -116,10 +116,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 async function api(path: string, init?: RequestInit): Promise<unknown> {
-  const response = await fetch(`/api${path}`, {
-    ...init,
-    headers: { 'content-type': 'application/json', ...(init?.headers ?? {}) },
-  });
+  let response: Response;
+  try {
+    response = await fetch(`/api${path}`, {
+      ...init,
+      headers: { 'content-type': 'application/json', ...(init?.headers ?? {}) },
+    });
+  } catch {
+    // Offline or a dropped connection: say so in the game's voice, not the browser's.
+    throw new Error('The woods are out of reach. Check your connection and try again.');
+  }
   const text = await response.text();
   let body: unknown;
   try {
@@ -699,7 +705,7 @@ async function loadJournal(): Promise<void> {
       els.journal.append(h('div', { className: 'card card-empty', text: '?' }));
     }
   } catch (error) {
-    els.journalIntro.textContent = error instanceof Error ? error.message : 'Could not open your home.';
+    els.journalIntro.textContent = `${error instanceof Error ? error.message : 'Could not open your home.'} Your friends are safe; tap Home again to retry.`;
   }
 }
 

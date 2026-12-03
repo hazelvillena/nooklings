@@ -209,6 +209,26 @@
   align-items: center;
 }
 
+/* Each offer adds a row under the toolbar; the world gives up that height
+   so your past offers stay in view while you play. */
+.shell {
+  --history-rows: 0;
+  --history-row: 30px;
+}
+
+.shell:has(#history > li:nth-child(1)) {
+  --history-rows: 1;
+}
+.shell:has(#history > li:nth-child(2)) {
+  --history-rows: 2;
+}
+.shell:has(#history > li:nth-child(3)) {
+  --history-rows: 3;
+}
+.shell:has(#history > li:nth-child(4)) {
+  --history-rows: 4;
+}
+
 /* Phones: the world takes the spare height under the toolbar, up to a
    squarer frame; the scene crops a little off each side (never the hideout). */
 @media (max-width: 859px) {
@@ -219,7 +239,20 @@
 
   .scene-frame {
     aspect-ratio: auto;
-    height: clamp(calc(100cqw * 128 / 200), calc(100dvh - var(--play-chrome)), calc(100cqw * 128 / 136));
+    height: clamp(
+      calc(100cqw * 128 / 200),
+      calc(
+        100dvh - var(--play-chrome) - var(--history-rows) * var(--history-row)
+      ),
+      calc(100cqw * 128 / 136)
+    );
+  }
+
+  /* Off the Play tab, or once today is done, the world steps back to its
+     natural size so Tips, Home and the result are in view. */
+  .shell:has(#panel-play[hidden]) .scene-frame,
+  .shell:has(#result:not([hidden])) .scene-frame {
+    height: calc(100cqw * 128 / 200);
   }
 
   #scene {
@@ -251,7 +284,19 @@
   /* The world takes every pixel the toolbar doesn't need. */
   .scene-frame {
     aspect-ratio: auto;
-    height: max(320px, calc(100dvh - var(--play-chrome)));
+    height: max(
+      320px,
+      calc(
+        100dvh - var(--play-chrome) - var(--history-rows) * var(--history-row)
+      )
+    );
+  }
+
+  /* Off the Play tab, or once today is done, the world becomes a banner so
+     Tips, Home and the result are in view without scrolling. */
+  .shell:has(#panel-play[hidden]) .scene-frame,
+  .shell:has(#result:not([hidden])) .scene-frame {
+    height: clamp(200px, 34dvh, 340px);
   }
 
   #scene {
@@ -272,14 +317,30 @@
     border-bottom: 0;
   }
 
+  /* The control window under the world: narrower, centered, so lines and
+     bars stay readable instead of stretching across a wide screen. */
+  .tabs,
+  .panel {
+    width: min(100%, var(--panel-wide));
+    margin-inline: auto;
+  }
+
+  .tabs {
+    margin-bottom: calc(var(--space-5) * -1 + var(--space-1));
+  }
+
+  /* Your home fits on screen with the Friends list starting below it. */
+  #panel-journal .frame {
+    max-width: calc(48dvh * 200 / 128);
+    margin-inline: auto;
+  }
+
   /* One toolbar row: pick lures, then your 3 spots and Offer. */
   #play-area {
     display: grid;
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
     column-gap: var(--space-6);
     align-items: stretch;
-    max-width: 920px;
-    margin-inline: auto;
   }
 
   #play-area .dish-row {

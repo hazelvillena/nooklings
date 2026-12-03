@@ -77,8 +77,9 @@
 | Where | Size | Layout |
 | --- | --- | --- |
 | Feed card (inline) | Phone or desktop width; 320 to 512 px tall | Scene fills the space and crops around the hideout; the bar keeps its size. Under 360 px tall the description lines hide |
-| Game on phones | Full screen, 360 px and up | One column: scene, tabs, panel. Tile labels shrink under 380 px |
-| Game in a desktop modal or wide window | 860 px and up | A game screen: the world fills the window width and every bit of height the toolbar doesn't need. The art keeps its proportions and the place carries on to the left and right (grass, river, paddies, props, no hideout). Status and meters share one row. The Play tab is a toolbar row under the world: lures, then the 3 spots and Offer, legend below |
+| Game on phones | Full screen, 320 px and up | One column: scene, tabs, panel. The world grows into spare height, up to a squarer frame that crops a little off each side. Tile labels shrink in narrow baskets |
+| Game in a desktop modal or wide window | 860 px and up | A game screen: the world fills the window width and every bit of height the toolbar doesn't need. The art keeps its proportions and the place carries on to the left and right (grass, river, paddies, props, no hideout). Status and meters share one row. The Play tab is a toolbar row under the world: lures, then the 3 spots and Offer, legend below. The control window is centered and at most `--panel-wide` |
+| Every size | After each offer; off the Play tab; once today is done | The world gives up one row of height per offer so past offers stay in view. On Tips, Home and the result, the world steps back (a banner on desktop, natural size on phones) |
 | Desktop keyboards | Any width | `1`-`6` pick, `Backspace` undo, `Enter` offer; the hint shows only with a precise pointer |
 
 ## Motion principles
