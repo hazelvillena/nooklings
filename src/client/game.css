@@ -209,6 +209,25 @@
   align-items: center;
 }
 
+/* Phones: the world takes the spare height under the toolbar, up to a
+   squarer frame; the scene crops a little off each side (never the hideout). */
+@media (max-width: 859px) {
+  .shell {
+    --play-chrome: 398px; /* titlebar, meters, status, tabs, toolbar and padding */
+    container-type: inline-size;
+  }
+
+  .scene-frame {
+    aspect-ratio: auto;
+    height: clamp(calc(100cqw * 128 / 200), calc(100dvh - var(--play-chrome)), calc(100cqw * 128 / 136));
+  }
+
+  #scene {
+    --scene-fit: cover;
+    height: 100%;
+  }
+}
+
 /* Wide windows (desktop modal): a game screen. The world fills the window
    above a compact toolbar; tools stay at the bottom, read left to right. */
 @media (min-width: 860px) {
@@ -236,8 +255,8 @@
   }
 
   #scene {
+    --scene-fit: contain;
     height: 100%;
-    object-fit: contain;
   }
 
   .scene-window .status {

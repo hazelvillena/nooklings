@@ -92,19 +92,23 @@ export class Scene {
   }
 
   /**
-   * Match the canvas to its on-screen size in device pixels. In a letterboxed
-   * frame (object-fit: contain, wide screens) the canvas fills the frame, the
-   * world fits its height, and the place carries on to the sides.
+   * Match the canvas to its on-screen size in device pixels. When the frame
+   * sets `--scene-fit`, the canvas fills the frame: `contain` fits the world's
+   * height and continues the place to the sides; `cover` crops the sides.
    */
   resize(): void {
     const ratio = window.devicePixelRatio || 1;
     const cssWidth = this.canvas.clientWidth || WORLD_WIDTH * 2;
-    const fill = getComputedStyle(this.canvas).objectFit === 'contain' && this.canvas.clientHeight > 0;
+    // `--scene-fit` comes from CSS: `contain` (wide screens: whole world, place
+    // continues to the sides) or `cover` (tall phones: crop the sides a little).
+    const fit = getComputedStyle(this.canvas).getPropertyValue('--scene-fit').trim();
+    const fill = (fit === 'contain' || fit === 'cover') && this.canvas.clientHeight > 0;
     const width = Math.round(cssWidth * ratio);
     let height: number;
     if (fill) {
       height = Math.round(this.canvas.clientHeight * ratio);
-      this.scale = Math.min(width / WORLD_WIDTH, height / WORLD_HEIGHT);
+      const pick = fit === 'cover' ? Math.max : Math.min;
+      this.scale = pick(width / WORLD_WIDTH, height / WORLD_HEIGHT);
     } else {
       this.scale = width / WORLD_WIDTH;
       height = Math.round(WORLD_HEIGHT * this.scale);
