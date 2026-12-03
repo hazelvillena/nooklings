@@ -209,23 +209,58 @@
   align-items: center;
 }
 
-/* Wide screens (desktop, tablets, Reddit's expanded view on the web):
-   the same top-to-bottom order as on phones, so it reads the same
-   everywhere: the world on top, the tools underneath like a toolbar.
-   The column is as wide as the window's height allows, so the scene and
-   the tools fit on one screen without scrolling. */
+/* Wide windows (desktop modal): a game screen. The world fills the window
+   above a compact toolbar; tools stay at the bottom, read left to right. */
 @media (min-width: 860px) {
   .shell {
-    max-width: clamp(620px, calc((100vh - 300px) * 1.5625 + 2 * var(--space-6)), 980px);
-    padding: var(--space-6);
+    --play-chrome: 284px; /* titlebar, status row, tabs, toolbar and padding */
+    max-width: 1440px;
+    padding: var(--space-5) var(--space-6);
   }
 
-  /* One toolbar row, read left to right: pick lures, then your 3 spots and Offer. */
+  /* Status on the left, trust and offers on the right: one row, not two. */
+  .scene-window {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .scene-window > .window-titlebar,
+  .scene-frame {
+    grid-column: 1 / -1;
+  }
+
+  /* The world takes every pixel the toolbar doesn't need. */
+  .scene-frame {
+    aspect-ratio: auto;
+    height: max(320px, calc(100dvh - var(--play-chrome)));
+  }
+
+  #scene {
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .scene-window .status {
+    grid-row: 3;
+    grid-column: 1;
+    align-self: center;
+    min-height: 0;
+  }
+
+  .scene-window .hud {
+    grid-row: 3;
+    grid-column: 2;
+    border-bottom: 0;
+  }
+
+  /* One toolbar row: pick lures, then your 3 spots and Offer. */
   #play-area {
     display: grid;
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
     column-gap: var(--space-6);
     align-items: stretch;
+    max-width: 920px;
+    margin-inline: auto;
   }
 
   #play-area .dish-row {
@@ -243,5 +278,9 @@
 
   #play-area .legend-line {
     grid-column: 1 / -1;
+  }
+
+  .panel {
+    padding: var(--space-4) var(--space-5);
   }
 }

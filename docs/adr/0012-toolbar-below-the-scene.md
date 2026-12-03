@@ -11,11 +11,14 @@ ADR 0011 put the scene on the left and the tabs and panels on the right in wide 
 ## Decision
 
 - Every screen uses one column: scene, tabs, panel.
-- In wide windows (860 px and up) the column is centered and its width is clamped by the window height, so the scene and the tools fit without scrolling.
+- In wide windows (860 px and up) the world is the screen: it spans the window's width and takes all the height the toolbar leaves. The 200 x 128 art keeps its proportions and stays centered; the place carries on to the left and right (`buildSide` in `world.ts`: grass, river, paddies, wires and props, never a hideout or path), so there are no bars or empty margins.
+- The status line and the trust and offers meters share one row under the world, to give the world more height.
 - On the Play tab in wide windows the controls become one toolbar row: the lures on the left, then the three spots and the Offer button, with the legend underneath. It reads left to right in the order you act.
 
 ## Consequences
 
 - Phone and desktop share the same mental model; only spacing changes.
 - No sticky columns, so fewer layout edge cases in Reddit's desktop modal.
+- The scene canvas fills its frame on wide screens and draws the world at an offset; anything drawn in world coordinates must go through that offset (the frame loop sets it once).
+- The toolbar height is a CSS estimate (`--play-chrome`); once the offer history grows, the page scrolls a little, as on phones.
 - Long Home and Places lists scroll below the scene, as on phones.

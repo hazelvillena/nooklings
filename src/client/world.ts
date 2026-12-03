@@ -375,6 +375,74 @@ export function buildWorld(seed: string, place: Place, hideout: Hideout): World 
   return { ground, rim: rimGrid(rimMaterial, place) };
 }
 
+/**
+ * More of the same place beyond the left or right edge, for wide screens:
+ * grass, the river, paddies and wires carry on, with a few props scattered
+ * well clear of the edge. No hideout, no path, so nothing to read there.
+ */
+export function buildSide(seed: string, place: Place, cols: number, side: 'left' | 'right'): Grid {
+  const grid = emptyGrid(cols, WORLD_HEIGHT);
+  const x0 = side === 'left' ? -cols : WORLD_WIDTH;
+  const random = createRandom(hashString(`side:${side}:${seed}`));
+  const mod = (value: number, by: number): number => ((value % by) + by) % by;
+  for (let y = 0; y < WORLD_HEIGHT; y += 1) {
+    for (let x = 0; x < cols; x += 1) {
+      set(grid, x, y, mod((x0 + x) * 7 + y * 13, 29) === 0 ? place.groundDots : place.ground);
+    }
+  }
+  for (let index = 0; index < Math.round((cols * 120) / WORLD_WIDTH); index += 1) {
+    const x = Math.floor(random() * cols);
+    const y = Math.floor(random() * WORLD_HEIGHT);
+    set(grid, x, y, place.groundDots);
+    set(grid, x + 1, y - 1, place.groundDots);
+  }
+  if (place.water === 'river') {
+    for (let x = 0; x < cols; x += 1) {
+      const wx = x0 + x;
+      const top = 6 + Math.round(Math.sin(wx / 17) * 3);
+      for (let y = top; y < top + 16; y += 1) set(grid, x, y, place.waterColor);
+      set(grid, x, top - 1, place.path);
+      set(grid, x, top + 16, place.path);
+      if (mod(wx + top, 9) === 0) set(grid, x, top + 5 + mod(wx, 3), CREAM);
+    }
+  } else if (place.water === 'paddies') {
+    const first = Math.floor((x0 + 4) / 42) - 1;
+    for (let col = first; col <= first + Math.ceil(cols / 42) + 1; col += 1) {
+      for (let row = 0; row < 2; row += 1) {
+        const left = col * 42 - 4 - x0;
+        const y0 = 2 + row * 14;
+        rect(grid, left, y0, left + 37, y0 + 10, place.waterColor);
+        for (let tuft = 0; tuft < 6; tuft += 1) {
+          const tx = left + 4 + tuft * 6;
+          set(grid, tx, y0 + 5, place.hedgeLight);
+          set(grid, tx, y0 + 4, place.hedgeLight);
+          set(grid, tx + 1, y0 + 3, place.hedgeLight);
+        }
+      }
+    }
+  }
+  if (place.props.includes('pole')) {
+    for (let x = 0; x < cols; x += 1) {
+      const wireY = 30 + Math.round(Math.sin((x0 + x) / 60) * 2);
+      set(grid, x, wireY, STONE.shade);
+      set(grid, x, wireY + 4, STONE.shade);
+    }
+  }
+  const scattered = place.props.filter((prop) => prop !== 'pole');
+  const spots: { x: number; y: number }[] = [];
+  const room = cols - 30;
+  for (let attempt = 0; room > 0 && spots.length < Math.ceil(cols / 12) && attempt < 120; attempt += 1) {
+    const x = side === 'left' ? Math.floor(random() * room) : 2 + Math.floor(random() * room);
+    const y = Math.floor(10 + random() * (WORLD_HEIGHT - 40));
+    if (spots.some((spot) => Math.abs(spot.x - x) < 18 && Math.abs(spot.y - y) < 14)) continue;
+    spots.push({ x, y });
+  }
+  spots
+    .sort((a, b) => a.y - b.y)
+    .forEach(({ x, y }) => stamp(grid, propGrid(pick(random, scattered), place, random), x, y));
+  return grid;
+}
+
 /* ------------------------------------------------------------------ */
 /* Home                                                                */
 /* ------------------------------------------------------------------ */

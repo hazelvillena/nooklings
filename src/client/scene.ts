@@ -1,6 +1,6 @@
 import { createRandom, hashString, LURES, type Day, type Hedge, type Lure, type Reaction } from '../shared/nooklings';
 import { CREATURE_SIZE, creatureGrid, drawGrid, emptyGrid, INK, lureGrid, outline, silhouette, type Expression, type Grid } from './pixels';
-import { buildWorld, HOLE, HOLE_BOTTOM, WORLD_HEIGHT, WORLD_WIDTH, type World } from './world';
+import { buildSide, buildWorld, HOLE, HOLE_BOTTOM, WORLD_HEIGHT, WORLD_WIDTH, type World } from './world';
 import { haptic, motion, wait } from './design/motion';
 
 /**
@@ -52,8 +52,12 @@ export class Scene {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly world: World;
   private scale = 1;
+  /** Where the world's art starts on the canvas, in device pixels (wide screens). */
+  private offsetX = 0;
+  private offsetY = 0;
   private groundLayer: HTMLCanvasElement | undefined;
   private rimLayer: HTMLCanvasElement | undefined;
+  private sides: { key: string; left: Grid; right: Grid } | undefined;
   private hedge: Hedge;
   private reveal = 0;
   private targetReveal = 0;
@@ -87,13 +91,26 @@ export class Scene {
     requestAnimationFrame((time) => this.frame(time));
   }
 
-  /** Match the canvas to its on-screen size in device pixels. */
+  /**
+   * Match the canvas to its on-screen size in device pixels. In a letterboxed
+   * frame (object-fit: contain, wide screens) the canvas fills the frame, the
+   * world fits its height, and the place carries on to the sides.
+   */
   resize(): void {
-    const cssWidth = this.canvas.clientWidth || WORLD_WIDTH * 2;
     const ratio = window.devicePixelRatio || 1;
+    const cssWidth = this.canvas.clientWidth || WORLD_WIDTH * 2;
+    const fill = getComputedStyle(this.canvas).objectFit === 'contain' && this.canvas.clientHeight > 0;
     const width = Math.round(cssWidth * ratio);
-    this.scale = width / WORLD_WIDTH;
-    const height = Math.round(WORLD_HEIGHT * this.scale);
+    let height: number;
+    if (fill) {
+      height = Math.round(this.canvas.clientHeight * ratio);
+      this.scale = Math.min(width / WORLD_WIDTH, height / WORLD_HEIGHT);
+    } else {
+      this.scale = width / WORLD_WIDTH;
+      height = Math.round(WORLD_HEIGHT * this.scale);
+    }
+    this.offsetX = Math.round((width - WORLD_WIDTH * this.scale) / 2);
+    this.offsetY = Math.round((height - WORLD_HEIGHT * this.scale) / 2);
     if (this.canvas.width === width && this.canvas.height === height && this.groundLayer) return;
     this.canvas.width = width;
     this.canvas.height = height;
@@ -139,12 +156,34 @@ export class Scene {
 
   private paintStatic(): void {
     const [ground, groundCtx] = layer(this.canvas.width, this.canvas.height);
+    this.paintSides(groundCtx);
+    groundCtx.translate(this.offsetX, this.offsetY);
     drawGrid(groundCtx, this.world.ground, 0, 0, { scale: this.scale });
     this.paintDroppedLures(groundCtx);
     const [rim, rimCtx] = layer(this.canvas.width, this.canvas.height);
+    rimCtx.translate(this.offsetX, this.offsetY);
     drawGrid(rimCtx, this.world.rim, 0, 0, { scale: this.scale });
     this.groundLayer = ground;
     this.rimLayer = rim;
+  }
+
+  /** Wide screens: more of today's place to the left and right of the world. */
+  private paintSides(ctx: CanvasRenderingContext2D): void {
+    if (this.offsetX <= 0) return;
+    const cols = Math.ceil(this.offsetX / this.scale) + 1;
+    const key = `${cols}`;
+    if (this.sides?.key !== key) {
+      this.sides = {
+        key,
+        left: buildSide(this.seed, this.day.place, cols, 'left'),
+        right: buildSide(this.seed, this.day.place, cols, 'right'),
+      };
+    }
+    ctx.save();
+    ctx.translate(this.offsetX, this.offsetY);
+    drawGrid(ctx, this.sides.left, -cols, 0, { scale: this.scale });
+    drawGrid(ctx, this.sides.right, WORLD_WIDTH, 0, { scale: this.scale });
+    ctx.restore();
   }
 
   /** The more players miss, the more lures lie around the hideout. */
@@ -201,6 +240,9 @@ export class Scene {
 
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     if (this.groundLayer) ctx.drawImage(this.groundLayer, 0, 0);
+    // Sprites are placed in world art pixels; the layers already include the offset.
+    ctx.setTransform(1, 0, 0, 1, this.offsetX, this.offsetY);
+    const rimAt = [-this.offsetX, -this.offsetY] as const;
 
     const expression: Expression = this.expression === 'idle' && blinking ? 'blink' : this.expression;
     const sprite = this.creatureFor(expression);
@@ -213,7 +255,7 @@ export class Scene {
       const landY = HOLE_BOTTOM + 8;
       const startY = HOLE_BOTTOM - 28;
       const y = Math.round(startY + (landY - startY) * t - arc) + (t >= 1 ? bob : 0);
-      if (this.rimLayer) ctx.drawImage(this.rimLayer, 0, 0);
+      if (this.rimLayer) ctx.drawImage(this.rimLayer, ...rimAt);
       this.drawShadow(left + 6, landY + 31, 20);
       drawGrid(ctx, sprite, left, y, { scale: s });
       headTop = y;
@@ -222,7 +264,7 @@ export class Scene {
       const top = Math.round(HOLE_BOTTOM - visible) + bob;
       const shown = this.reveal < 0.5 ? this.silhouetteFor(expression) : sprite;
       drawGrid(ctx, shown, left, top, { clipBottom: HOLE_BOTTOM + 1, scale: s });
-      if (this.rimLayer) ctx.drawImage(this.rimLayer, 0, 0);
+      if (this.rimLayer) ctx.drawImage(this.rimLayer, ...rimAt);
       headTop = top;
     }
 
@@ -263,6 +305,7 @@ export class Scene {
       }
     }
 
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     requestAnimationFrame((next) => this.frame(next));
   }
 
