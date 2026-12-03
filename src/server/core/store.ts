@@ -36,6 +36,8 @@ export const keys = {
   placed: (postId: string, userId: string) => `nk:placed:${postId}:${userId}`,
   /** In-game backings per name, added to the name's upvotes (no duplicate comments). */
   nameBacks: (postId: string) => `nk:name-backs:${postId}`,
+  /** Place picks made in the game, added to "Place:" reply upvotes. */
+  placeBacks: (postId: string) => `nk:place-backs:${postId}`,
   journal: (userId: string) => `nk:journal:${userId}`,
   streak: (userId: string) => `nk:streak:${userId}`,
   joined: (subreddit: string, userId: string) => `nk:joined:${subreddit}:${userId}`,
@@ -201,6 +203,12 @@ export async function addNote(postId: string, userId: string, text: string): Pro
   await redis.zAdd(keys.notes(postId), { member: noteId, score: 0 });
   await redis.set(keys.noteLeft(postId, userId), noteId);
   return { id: noteId, merged: false };
+}
+
+/** The text of the tip this player left today, if any. */
+export async function myNoteText(postId: string, userId: string): Promise<string | undefined> {
+  const noteId = await redis.get(keys.noteLeft(postId, userId));
+  return noteId ? await redis.hGet(keys.noteBodies(postId), noteId) : undefined;
 }
 
 export async function hasLeftNote(postId: string, userId: string): Promise<boolean> {

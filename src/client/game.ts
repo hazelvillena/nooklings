@@ -320,6 +320,14 @@ function renderTwist(): void {
   }
 }
 
+/** The nookling's nature, as a field note: one true thing about what it wants. */
+function renderFieldNote(): void {
+  const note = $<HTMLParagraphElement>('#field-note');
+  const clue = typeof puzzle.clue === 'string' ? puzzle.clue : '';
+  note.hidden = !clue;
+  note.replaceChildren(h('span', { className: 'field-note-label', text: 'Field note' }), ` ${todayName()}: ${clue}`);
+}
+
 /** Offers allowed today (4 on Sunday Stumper, 6 on Wednesday Whisper, else 5). */
 function maxTries(): number {
   return triesFor(puzzle.seed);
@@ -609,7 +617,7 @@ function renderPlaceVote(): void {
   els.placeCopy.replaceChildren(
     ...(mine
       ? ['You picked ', h('strong', { text: mine }), `. The most upvoted place at ${arrivalLabel()} is where the next one hides.`]
-      : [`Where should the next nookling hide? Your pick goes in the comments, and upvotes decide at ${arrivalLabel()}.`])
+      : [`Where should the next nookling hide? Picks here count with the Place: replies in the comments; most votes at ${arrivalLabel()} wins.`])
   );
   els.placeChips.replaceChildren(
     ...vote.choices.map((entry) =>
@@ -962,6 +970,7 @@ function showReveal(befriended: boolean): void {
     ['Found', `${HIDEOUT_LABELS[hideout]}, ${place.name.toLowerCase()}`],
     ['Size', `${creature.size} cm`],
     ['Nature', creature.temperament],
+    ...(puzzle.clue ? ([['Field note', puzzle.clue]] as [string, string][]) : []),
     ['Today', `${percent}% befriended it`],
   ];
   els.revealFacts.replaceChildren(...facts.flatMap(([term, value]) => [h('dt', { text: term }), h('dd', { text: value })]));
@@ -1287,7 +1296,7 @@ function setupNoteForm(): void {
   NOTE_TEMPLATES.forEach((template, index) => {
     const option = document.createElement('option');
     option.value = String(index);
-    option.textContent = template.replace('{lure}', '___').replace('{slot}', '___');
+    option.textContent = template.replace('{lure}', '…').replace('{slot}', '…').replace('….', '…');
     els.noteTemplate.append(option);
   });
   for (const lure of LURES) {
@@ -1315,7 +1324,9 @@ function setupNoteForm(): void {
       setStatus(
         isRecord(reply) && reply.merged === true
           ? 'Someone already left that tip, so you gave it a ♥. It rises for the next visitor.'
-          : 'Your tip is up for the next visitor, and in the comments behind a spoiler tag.'
+          : isRecord(reply) && reply.inReply === true
+            ? 'Your tip is up for the next visitor. It also rides along, behind a spoiler, when you share your result.'
+            : 'Your tip is up for the next visitor.'
       );
       renderResult();
     } catch (error) {
@@ -1532,6 +1543,7 @@ async function start(): Promise<void> {
     if (game.befriended) scene.setBefriended(true);
     bindControls();
     loadRevealedTips();
+    renderFieldNote();
     renderTwist();
     renderAll();
 
@@ -1544,7 +1556,7 @@ async function start(): Promise<void> {
     else if (twist !== 'none') setStatus(`${TWISTS[twist].name}! ${TWISTS[twist].rule}`);
     else
       setStatus(
-        `${pickedPlace(puzzle.seed) ? `The sub sent you to the ${place.name.toLowerCase()}. ` : ''}Something is hiding in ${HIDEOUT_LABELS[hideout]}. ${visitors ? `${visitors} visitors so far; their missed lures lie around.` : 'You are the first visitor today!'}`
+        `${puzzle.yesterday ? `Yesterday's ${puzzle.yesterday.species} is now ${puzzle.yesterday.name}, named by u/${puzzle.yesterday.by}. ` : ''}${pickedPlace(puzzle.seed) ? `The sub sent you to the ${place.name.toLowerCase()}. ` : ''}Something is hiding in ${HIDEOUT_LABELS[hideout]}. ${visitors ? `${visitors} visitors so far; their missed lures lie around.` : 'You are the first visitor today!'}`
       );
 
     // Twist days reopen the how-to once, so the changed rule is never a surprise.

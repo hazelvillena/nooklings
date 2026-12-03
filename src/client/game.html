@@ -41,6 +41,7 @@
 
       <section class="window panel" role="tabpanel" id="panel-play" aria-labelledby="tab-play">
         <div id="play-area">
+          <p class="field-note" id="field-note" hidden></p>
           <div class="basket" id="basket" aria-label="Lures. Tap 3, in order."></div>
           <div class="dish-row">
             <div class="dish" id="dish" aria-label="Your offering, in order"></div>
@@ -74,20 +75,9 @@
           </details>
           </div>
           <div class="result-side">
-          <form class="note-form" id="note-form" hidden>
-            <label for="note-template">Leave a tip for the next visitor</label>
-            <select class="select" id="note-template"></select>
-            <select class="select" id="note-lure" hidden></select>
-            <select class="select" id="note-slot" hidden></select>
-            <p class="note-preview" id="note-preview"></p>
-            <p class="note-hint">Only what you saw today: every lure here got that reaction from you.</p>
-            <div class="note-actions">
-              <button class="button button-primary" id="note-submit" type="submit">Post tip</button>
-              <button class="link-button" id="note-cancel" type="button">Cancel</button>
-            </div>
-          </form>
-          <section class="naming" id="naming" aria-labelledby="naming-title">
-            <h3 class="naming-title" id="naming-title">Name it</h3>
+          <section class="naming" id="naming" aria-labelledby="help-title">
+            <h3 class="help-title" id="help-title">Help the sub</h3>
+            <h4 class="naming-title" id="naming-title"><span class="step-no">1</span> Name it</h4>
             <p class="naming-copy" id="naming-copy"></p>
             <div class="name-chips" id="name-chips"></div>
             <form class="name-form" id="name-form">
@@ -96,15 +86,30 @@
             </form>
             <p class="name-error" id="name-error" role="alert" hidden></p>
             <div class="place-vote" id="place-vote" hidden>
-              <h3 class="naming-title">Pick tomorrow's place</h3>
+              <h4 class="naming-title"><span class="step-no">2</span> Pick tomorrow's place</h4>
               <p class="naming-copy" id="place-copy"></p>
               <div class="name-chips" id="place-chips"></div>
               <p class="name-error" id="place-error" role="alert" hidden></p>
             </div>
+            <div class="tip-step">
+              <h4 class="naming-title"><span class="step-no">3</span> Leave a tip for the next visitor</h4>
+              <button class="button" id="note-button" type="button">Write a tip</button>
+            <form class="note-form" id="note-form" hidden>
+              <label class="sr-only" for="note-template">Your tip</label>
+              <select class="select" id="note-template"></select>
+              <select class="select" id="note-lure" hidden></select>
+              <select class="select" id="note-slot" hidden></select>
+              <p class="note-preview" id="note-preview"></p>
+              <p class="note-hint">Only what you saw today: every lure here got that reaction from you.</p>
+              <div class="note-actions">
+                <button class="button button-primary" id="note-submit" type="submit">Post tip</button>
+                <button class="link-button" id="note-cancel" type="button">Cancel</button>
+              </div>
+            </form>
+            </div>
             <button class="link-button" id="name-button" type="button">See every suggestion in the comments</button>
           </section>
           <div class="actions actions-compact">
-            <button class="button" id="note-button" type="button">Leave a tip</button>
             <button class="button" id="join-button" type="button" hidden>Join for tomorrow's</button>
             <button class="button" id="home-button" type="button">Visit your home</button>
           </div>
@@ -142,7 +147,7 @@
         <h2 class="window-title" id="intro-title">HOW TO PLAY</h2>
       </header>
       <ol class="steps">
-        <li><span class="step-icon" id="intro-creature"></span><span><b>A nookling is hiding.</b> A new one every day.</span></li>
+        <li><span class="step-icon" id="intro-creature"></span><span><b>A nookling is hiding.</b> A new one every day, with a field note about what it likes.</span></li>
         <li><span class="step-icon step-row" id="intro-lures"></span><span><b>Order matters.</b> It wants a secret 3 lures, each in its own spot: 1st, 2nd and 3rd.</span></li>
         <li>
           <span class="step-icon step-row" id="intro-example"></span>

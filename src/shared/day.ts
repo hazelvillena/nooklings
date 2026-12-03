@@ -42,7 +42,7 @@ function rollRarity(roll: number): Rarity {
 
 export type Day = { creature: Creature; place: Place; hideout: Hideout };
 
-const NAME_STARTS = ['Pip', 'Bram', 'Moss', 'Tum', 'Fen', 'Wick', 'Dew', 'Nib', 'Clo', 'Bur', 'Grub', 'Sor', 'Thorn', 'Rok', 'Flint', 'Bog', 'Quill', 'Mur', 'Tansy', 'Loam', 'Fern', 'Hob', 'Skib', 'Wren'];
+const NAME_STARTS = ['Pip', 'Bram', 'Moss', 'Tum', 'Fen', 'Wick', 'Dew', 'Nib', 'Clo', 'Bur', 'Grub', 'Sor', 'Thorn', 'Rok', 'Flint', 'Bog', 'Quin', 'Mur', 'Tansy', 'Loam', 'Fern', 'Hob', 'Skib', 'Wren'];
 const fieldName = (start: string, end: string): string => `${start}${end}`.replace(/(.)\1\1/g, '$1$1');
 
 /** True for any name the field guide could give a nookling, like "Bramble". */

@@ -51,7 +51,7 @@ tools/preview/         Local preview server + headless screenshot driver
 | --- | --- | --- |
 | GET | /api/puzzle | Seed, date, my game, stats, hedge, streak, subreddit, joined |
 | POST | /api/name | `{ name }` -> posts `Name: X` as the player's reply under the pinned comment, once a day |
-| POST | /api/place | `{ place }` -> posts `Place: X` as the player's reply under the pinned comment, once a day |
+| POST | /api/place | `{ place }` -> counts as a vote for that place (no comment), once a day |
 | POST | /api/offer | `{ offer: Lure[3] }` -> reactions, game, stats, hedge |
 | GET | /api/notes | Top tips (locked until 2 offers): in-game likes plus upvoted tip comments |
 | POST | /api/notes | Leave a tip `{ template, lure?, slot? }` (after finishing); also posted as a spoiler comment |

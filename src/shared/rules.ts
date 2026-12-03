@@ -158,3 +158,64 @@ export function renderNote(note: NoteDraft): string {
     .replace('{lure}', note.lure ? LURE_LABELS[note.lure].toLowerCase() : '')
     .replace('{slot}', note.slot === undefined ? '' : (NOTE_SLOTS[note.slot] ?? ''));
 }
+
+/**
+ * Field notes: every nookling has a nature that says one true thing about
+ * what it wants, so you read the creature, not just the marks. Lures come in
+ * four kinds; the server picks a note that holds for today's secret answer.
+ */
+export const LURE_KINDS = {
+  sweet: ['berry', 'honey'],
+  shiny: ['bell', 'lamp'],
+  soft: ['feather', 'ribbon'],
+  nutty: ['acorn'],
+} as const satisfies Record<string, readonly Lure[]>;
+
+export type LureKind = keyof typeof LURE_KINDS;
+export type Clue = { type: 'fond' | 'never' | 'first' | 'last'; kind: LureKind };
+
+const KIND_WORDS: Record<LureKind, string> = { sweet: 'sweet', shiny: 'shiny', soft: 'soft', nutty: 'nutty' };
+
+export function clueHolds(clue: Clue, answer: readonly Lure[]): boolean {
+  const kinds: readonly Lure[] = LURE_KINDS[clue.kind];
+  switch (clue.type) {
+    case 'fond':
+      return answer.some((lure) => kinds.includes(lure));
+    case 'never':
+      return !answer.some((lure) => kinds.includes(lure));
+    case 'first':
+      return kinds.includes(answer[0] as Lure);
+    case 'last':
+      return kinds.includes(answer[answer.length - 1] as Lure);
+  }
+}
+
+/** Every true field note for an answer, most telling first. */
+export function cluesFor(answer: readonly Lure[]): Clue[] {
+  const all: Clue[] = [];
+  for (const type of ['first', 'last', 'never', 'fond'] as const) {
+    for (const kind of Object.keys(LURE_KINDS) as LureKind[]) {
+      const clue = { type, kind };
+      // "Fond of nutty things" would name the acorn outright; keep notes gentle.
+      if (kind === 'nutty' && type !== 'never') continue;
+      if (clueHolds(clue, answer)) all.push(clue);
+    }
+  }
+  return all;
+}
+
+export function clueText(clue: Clue): string {
+  const kind = KIND_WORDS[clue.kind];
+  const names = LURE_KINDS[clue.kind].map((lure) => LURE_LABELS[lure].toLowerCase()).join(' or ');
+  switch (clue.type) {
+    case 'fond':
+      return `It's fond of ${kind} things (${names}).`;
+    case 'never':
+      return `It never touches anything ${kind} (${names}).`;
+    case 'first':
+      return `It always starts with something ${kind} (${names}).`;
+    case 'last':
+      return `It saves something ${kind} for last (${names}).`;
+  }
+}
+

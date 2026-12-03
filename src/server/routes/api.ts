@@ -6,6 +6,7 @@ import {
   generateDay,
   isValidNote,
   isValidOffer,
+  seedDate,
   noteIsBacked,
   triesFor,
   twistFor,
@@ -16,8 +17,8 @@ import {
   type PlayerGame,
   type PuzzleResponse,
 } from '../../shared/nooklings';
-import { getAnswer } from '../core/puzzle';
-import { getPostDate, getPostSeed, getRootCommentId, isDemoPost } from '../core/post';
+import { getAnswer, getClue } from '../core/puzzle';
+import { getPostDate, getPostSeed, getRootCommentId, isDemoPost, previousDailySeed } from '../core/post';
 import { finalNames, namesFor, namingUrl, refreshNames } from '../core/naming';
 import {
   addNote,
@@ -28,6 +29,7 @@ import {
   getGoal,
   getHedge,
   getPlaceChoices,
+  myNoteText,
   goldDays,
   getJournal,
   getStats,
@@ -54,6 +56,10 @@ function requireIds(): { postId: string; userId: string } | undefined {
   const { postId, userId } = context;
   if (!postId || !userId) return undefined;
   return { postId, userId };
+}
+
+function isDailySeed(seed: string): boolean {
+  return seedDate(seed) !== undefined;
 }
 
 /** Link straight to one comment in this post. */
@@ -90,7 +96,12 @@ api.get('/puzzle', async (c) => {
     redis.get(keys.named(postId, userId)),
     redis.get(keys.placed(postId, userId)),
   ]);
+  // The sub's voice up front: yesterday's nookling and who named it.
+  const previous = isDailySeed(seed) ? await previousDailySeed(date) : undefined;
+  const named = previous ? (await finalNames())[previous] : undefined;
+  const yesterday = previous && named ? { species: generateDay(previous).creature.name, name: named.name, by: named.by } : undefined;
   const response: PuzzleResponse = {
+    ...(yesterday ? { yesterday } : {}),
     date,
     seed,
     game,
@@ -106,6 +117,7 @@ api.get('/puzzle', async (c) => {
     myName: myName ?? null,
     goal,
     friendsToday: names.friends,
+    clue: getClue(seed),
     placeVote: names.places.length ? { choices: names.places, mine: myPlace ?? null } : null,
     shared: Boolean(shared),
     sharedUrl: shared && shared.startsWith('t1_') ? commentUrl(postId, shared, subreddit) : '',
@@ -183,20 +195,10 @@ api.post('/notes', async (c) => {
   if (!noteIsBacked(draft, game.rows)) return c.json({ error: 'Tips have to match what you saw today.' }, 400);
   const text = renderNote(draft);
   const { id, merged } = await addNote(ids.postId, ids.userId, text);
-  // A new tip also goes in the thread as the player's own reply, behind a
-  // spoiler tag, where upvotes help rank it. Best effort: the in-game tip stands.
-  if (!merged) {
-    try {
-      const rootId = await getRootCommentId(ids.postId);
-      if (rootId && isCommentId(rootId)) {
-        await reddit.submitComment({ id: rootId, text: tipComment(text), runAs: 'USER' });
-        await refreshNames(ids.postId);
-      }
-    } catch (error) {
-      console.warn('Could not post the tip as a comment:', error);
-    }
-  }
-  return c.json({ ok: true, id, merged, posted: !merged });
+  // One reply per player: a tip left before sharing rides along in the share
+  // reply (behind a spoiler tag) instead of posting a comment of its own.
+  const shared = Boolean(await redis.get(keys.shared(ids.postId, ids.userId)));
+  return c.json({ ok: true, id, merged, inReply: !shared });
 });
 
 api.post('/notes/:id/like', async (c) => {
@@ -299,7 +301,9 @@ api.post('/place', async (c) => {
 
   const rootId = await getRootCommentId(postId);
   if (!rootId || !isCommentId(rootId)) return c.json({ error: 'The pinned comment is missing.' }, 404);
-  await reddit.submitComment({ id: rootId, text: `Place: ${place}`, runAs: 'USER' });
+  // A pick from the game counts like an upvote on that place, without a
+  // reply of its own, so the thread stays readable.
+  await redis.hIncrBy(keys.placeBacks(postId), place, 1);
   await redis.set(keys.placed(postId, userId), place);
   await refreshNames(postId);
   return c.json({ ok: true, place });
@@ -328,9 +332,10 @@ api.post('/share-score', async (c) => {
     ? `Befriended ${creature.name} in ${game.rows.length}/${triesFor(seed)}`
     : `${creature.name} stayed in the hedge (X/${triesFor(seed)})`;
 
+  const tip = await myNoteText(postId, userId);
   const comment = await reddit.submitComment({
     id: rootId,
-    text: `Nooklings ${date}: ${headline}\n\n${shareGrid(game.rows).split('\n').join('  \n')}`,
+    text: `Nooklings ${date}: ${headline}\n\n${shareGrid(game.rows).split('\n').join('  \n')}${tip ? `\n\n${tipComment(tip)}` : ''}`,
     runAs: 'USER',
   });
   await redis.set(keys.shared(postId, userId), comment.id);

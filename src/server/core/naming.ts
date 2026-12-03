@@ -61,10 +61,11 @@ async function countSuggestions(postId: string): Promise<Running> {
     if (tip) tips[tip] = (tips[tip] ?? 0) + Math.max(0, comment.score - 1);
   }
   // "Place: X" replies vote for where tomorrow's nookling hides.
+  const placeBacks = await redis.hGetAll(keys.placeBacks(postId));
   const places = tallyPlaces(
     replies.map((comment) => ({ body: comment.body ?? '', author: comment.authorName, score: comment.score })),
     await getPlaceChoices(postId)
-  );
+  ).map((entry) => ({ ...entry, votes: entry.votes + Number(placeBacks[entry.name] ?? 0) }));
   const best = ranked[0];
   return {
     leader: best ? { name: best.name, by: best.by, votes: best.votes } : undefined,

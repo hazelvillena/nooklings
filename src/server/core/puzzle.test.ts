@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { getAnswer } from './puzzle';
+import { getAnswer, getClue } from './puzzle';
 import {
   colorDistance,
   evaluateOffer,
@@ -23,6 +23,8 @@ import {
   SLOTS,
   triesFor,
   noteIsBacked,
+  cluesFor,
+  clueHolds,
   parsePlaceVote,
   tallyPlaces,
   winningPlace,
@@ -373,3 +375,17 @@ void describe('honest tips', () => {
     assert.equal(noteIsBacked({ template: 1, lure: 'acorn' }, hushed), false);
   });
 });
+
+void describe('field notes', () => {
+  void it('always say something true about the answer', () => {
+    for (let day = 0; day < 400; day += 1) {
+      const seed = new Date(Date.UTC(2026, 0, 1 + day)).toISOString().slice(0, 10);
+      const answer = getAnswer(seed);
+      const options = cluesFor(answer);
+      assert.ok(options.length > 0);
+      assert.ok(options.every((clue) => clueHolds(clue, answer)));
+      assert.ok(getClue(seed).length > 0);
+    }
+  });
+});
+

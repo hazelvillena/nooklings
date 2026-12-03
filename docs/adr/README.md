@@ -22,3 +22,4 @@ One file per decision, numbered, never rewritten; supersede with a new ADR inste
 | [0016](0016-sub-goal.md) | A sub-wide daily goal that turns the day's card gold | Accepted |
 | [0017](0017-weekly-twist-sound-and-tips-as-comments.md) | A weekly twist, soft sounds, and tips that live in the comments | Accepted |
 | [0018](0018-the-sub-picks-tomorrows-place.md) | The sub picks tomorrow's place in the comments | Accepted |
+| [0019](0019-field-notes-and-one-reply-per-player.md) | Field notes, one reply per player, and a "Help the sub" card | Accepted |

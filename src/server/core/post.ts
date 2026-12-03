@@ -167,6 +167,13 @@ export async function createDailyPost(date = getUtcDate(), options: CreateOption
   return { id: post.id };
 }
 
+/** Yesterday's daily seed, if a post went up that day. */
+export async function previousDailySeed(date: string): Promise<string | undefined> {
+  const [yesterday] = daysBefore(date, 1);
+  const postId = yesterday ? await redis.get(DAILY_POST_KEY(yesterday)) : undefined;
+  return postId ? getPostSeed(postId) : undefined;
+}
+
 /** The post's seed. Posts without one (should not happen) fall back to the date. */
 export async function getPostSeed(postId: string): Promise<string> {
   return (await redis.get(SEED_KEY(postId))) ?? (await getPostDate(postId));

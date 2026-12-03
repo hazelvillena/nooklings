@@ -1,4 +1,4 @@
-import { createRandom, hashString, LURES, shuffled, SLOTS, type Lure } from '../../shared/nooklings';
+import { clueText, cluesFor, createRandom, hashString, LURES, pick, shuffled, SLOTS, type Lure } from '../../shared/nooklings';
 
 /**
  * The secret ingredient that turns a public seed into a private answer.
@@ -13,3 +13,11 @@ export function getAnswer(seed: string): Lure[] {
   const random = createRandom(hashString(`answer:${ANSWER_SALT}:${seed}`));
   return shuffled(random, LURES).slice(0, SLOTS);
 }
+
+/** Today's field note: one true thing about the answer, picked per seed. */
+export function getClue(seed: string): string {
+  const options = cluesFor(getAnswer(seed));
+  const random = createRandom(hashString(`clue:${ANSWER_SALT}:${seed}`));
+  return options.length ? clueText(pick(random, options)) : '';
+}
+

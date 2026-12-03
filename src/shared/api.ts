@@ -75,6 +75,10 @@ export type PuzzleResponse = {
   goal: SubGoal;
   /** Up to 3 players who shared a win today, newest first. */
   friendsToday: FriendReply[];
+  /** Yesterday's nookling and the name the sub gave it, once locked in. */
+  yesterday?: { species: string; name: string; by: string };
+  /** Today's field note: one true thing about what the nookling wants. */
+  clue: string;
   /** The vote for tomorrow's place, on daily posts; null on practice posts. */
   placeVote: PlaceVote | null;
 };
