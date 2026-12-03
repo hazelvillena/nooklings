@@ -56,6 +56,7 @@ tools/preview/         Local preview server + headless screenshot driver
 | GET | /api/notes | Top tips (locked until 2 offers): in-game likes plus upvoted tip comments |
 | POST | /api/notes | Leave a tip `{ template, lure?, slot? }` (after finishing); also posted as a spoiler comment |
 | POST | /api/notes/:id/like | Like a note once |
+| DELETE | /api/notes/:id/like | Take back a like on a tip |
 | GET | /api/journal | My journal: every day played, befriended or spotted (the atlas is derived from it), plus `guide`: every nookling the sub has named |
 | POST | /api/share-score | Post my result as a reply to the pinned comment |
 | POST | /api/subscribe | Join the subreddit (as the user, after a button press) |

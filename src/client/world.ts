@@ -4,6 +4,7 @@ import {
   pick,
   PLACES,
   isSnowDay,
+  seedDate,
   type Hideout,
   type Place,
   type Prop,
@@ -79,6 +80,38 @@ function paintSnow(grid: Grid, seed: string, place: Place, left: number, top: nu
     drift.forEach((row, y) => row.forEach((color, x) => {
       if (color && open.has(get(grid, x, y) ?? '')) set(grid, x, y, color);
     }));
+  }
+}
+
+const PUMPKIN = ['...gg....', '..oogoo..', '.oOoooOo.', 'oOoOoOoOo', 'oOoOoOoOo', '.oOoOoOo.', '..ooooo..'];
+const BAT = ['k.....k', 'kk.k.kk', '.kkkkk.', '..k.k..'];
+const HALLOWEEN_COLORS: Record<string, string> = { g: '#3f7a32', o: '#f08a24', O: '#c8641a', k: '#2a2230' };
+
+/** Draw pixel art only where every pixel lands on open ground. */
+function stampOnOpen(grid: Grid, art: readonly string[], x: number, y: number, open: ReadonlySet<string>): boolean {
+  for (let dy = 0; dy < art.length; dy += 1) {
+    for (let dx = 0; dx < (art[dy]?.length ?? 0); dx += 1) {
+      if (art[dy]?.[dx] !== '.' && !open.has(get(grid, x + dx, y + dy) ?? '')) return false;
+    }
+  }
+  art.forEach((row, dy) => [...row].forEach((key, dx) => {
+    const color = HALLOWEEN_COLORS[key];
+    if (color) set(grid, x + dx, y + dy, color);
+  }));
+  return true;
+}
+
+/** Halloween: pumpkins on open ground and a few bats, whatever the place. */
+function paintHalloween(grid: Grid, seed: string, place: Place, left: number, top: number, cols: number, rows: number): void {
+  const random = createRandom(hashString(`halloween:${seed}:${left}:${top}`));
+  const open = new Set([place.ground, place.groundDots]);
+  let pumpkins = Math.max(3, Math.round(cols / 28));
+  for (let attempt = 0; attempt < 200 && pumpkins > 0; attempt += 1) {
+    if (stampOnOpen(grid, PUMPKIN, Math.floor(random() * (cols - 9)), Math.floor(random() * (rows - 7)), open)) pumpkins -= 1;
+  }
+  let bats = Math.max(2, Math.round(cols / 60));
+  for (let attempt = 0; attempt < 200 && bats > 0; attempt += 1) {
+    if (stampOnOpen(grid, BAT, Math.floor(random() * (cols - 7)), Math.floor(random() * Math.max(1, rows / 3)), open)) bats -= 1;
   }
 }
 
@@ -477,6 +510,7 @@ export function buildWorld(seed: string, place: Place, hideout: Hideout): World 
   paintHole(shell, place);
   stamp(ground, outline(shell, place.outline));
   if (isSnowDay(seed)) paintSnow(ground, seed, place, 0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+  if (seedDate(seed)?.endsWith('-10-31')) paintHalloween(ground, seed, place, 0, 0, WORLD_WIDTH, WORLD_HEIGHT);
   return { ground, rim: rimGrid(rimMaterial, place) };
 }
 
@@ -586,6 +620,7 @@ export function buildBackdrop(seed: string, place: Place, left: number, top: num
     .sort((a, b) => a.y - b.y)
     .forEach(({ x, y }) => stamp(grid, propGrid(pick(random, scattered), place, random), x - left, y - top));
   if (isSnowDay(seed)) paintSnow(grid, seed, place, left, top, cols, rows);
+  if (seedDate(seed)?.endsWith('-10-31')) paintHalloween(grid, seed, place, left, top, cols, rows);
   return grid;
 }
 

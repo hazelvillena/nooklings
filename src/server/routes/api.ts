@@ -40,6 +40,7 @@ import {
   hasLeftNote,
   keys,
   likeNote,
+  unlikeNote,
   recordFinish,
   saveGame,
 } from '../core/store';
@@ -211,6 +212,14 @@ api.post('/notes/:id/like', async (c) => {
   const ids = requireIds();
   if (!ids) return c.json({ error: 'Sign in to like notes.' }, 401);
   const likes = await likeNote(ids.postId, ids.userId, c.req.param('id'));
+  if (likes === undefined) return c.json({ error: 'That note is gone.' }, 404);
+  return c.json({ likes });
+});
+
+api.delete('/notes/:id/like', async (c) => {
+  const ids = requireIds();
+  if (!ids) return c.json({ error: 'Sign in to like notes.' }, 401);
+  const likes = await unlikeNote(ids.postId, ids.userId, c.req.param('id'));
   if (likes === undefined) return c.json({ error: 'That note is gone.' }, 404);
   return c.json({ likes });
 });

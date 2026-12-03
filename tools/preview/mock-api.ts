@@ -205,12 +205,16 @@ export function createMockApi(initialSeed = getUtcDate()) {
         notes.push({ id: String(notes.length), text, likes: 0, likedByMe: false });
         return ok({ ok: true, id: String(notes.length - 1), merged: false, inReply });
       }
-      if (path.startsWith('/api/notes/') && method === 'POST') {
+      if (path.startsWith('/api/notes/') && (method === 'POST' || method === 'DELETE')) {
         const note = notes.find((item) => path === `/api/notes/${item.id}/like`);
         if (!note) return fail(404, 'That note is gone.');
-        if (!note.likedByMe) {
+        if (method === 'POST' && !note.likedByMe) {
           note.likes += 1;
           note.likedByMe = true;
+        }
+        if (method === 'DELETE' && note.likedByMe) {
+          note.likes -= 1;
+          note.likedByMe = false;
         }
         return ok({ likes: note.likes });
       }

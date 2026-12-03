@@ -194,10 +194,17 @@ export const TALLY_MARK = '\n\n---\n\n**Live tally**';
 const tallyLock = (postId: string) => `nk:tally-lock:${postId}`;
 const TALLY_EVERY_MS = 60 * 1000;
 
-/** "Pebble 12 · Moss 8 · Fig 3", or a dash when nobody has voted yet. */
-function tallyLine(counts: readonly NameCount[]): string {
+/** "Pebble 12 (3 from the game) · Moss 8 · Fig 3", or "no votes yet". */
+function tallyLine(counts: readonly NameCount[], fromGame: Record<string, string> = {}): string {
   const shown = counts.filter((entry) => entry.votes > 0).slice(0, 4);
-  return shown.length ? shown.map((entry) => `${entry.name} ${entry.votes}`).join(' · ') : 'no votes yet';
+  return shown.length
+    ? shown
+        .map((entry) => {
+          const inGame = Number(fromGame[entry.name] ?? 0);
+          return `${entry.name} ${entry.votes}${inGame > 0 ? ` (${inGame} from the game)` : ''}`;
+        })
+        .join(' · ')
+    : 'no votes yet';
 }
 
 /**
@@ -216,11 +223,12 @@ export async function updateTally(postId: string): Promise<void> {
     const root = await reddit.getCommentById(rootId);
     const base = (root.body ?? '').split(TALLY_MARK)[0] ?? '';
     const places = running.places ?? [];
+    const [nameBacks, placeBacks] = await Promise.all([redis.hGetAll(keys.nameBacks(postId)), redis.hGetAll(keys.placeBacks(postId))]);
     const time = new Date().toISOString().slice(11, 16);
     const tally =
       `${TALLY_MARK} (${time} UTC)\n\n` +
-      `Names: ${tallyLine(running.ranked?.map(({ name, votes }) => ({ name, votes })) ?? running.top)}` +
-      (places.length ? `\n\nTomorrow's place: ${tallyLine([...places].sort((a, b) => b.votes - a.votes))}` : '');
+      `Names: ${tallyLine(running.ranked?.map(({ name, votes }) => ({ name, votes })) ?? running.top, nameBacks)}` +
+      (places.length ? `\n\nTomorrow's place: ${tallyLine([...places].sort((a, b) => b.votes - a.votes), placeBacks)}` : '');
     await root.edit({ text: `${base}${tally}` });
   } catch (error) {
     console.warn('Could not update the live tally:', error);

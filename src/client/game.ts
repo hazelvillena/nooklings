@@ -1143,13 +1143,15 @@ function noteItem(note: PublicNote, index: number): HTMLLIElement {
     text: `♥ ${note.likes}`,
     attrs: { type: 'button', 'aria-pressed': String(note.likedByMe), 'aria-label': `Helpful, ${note.likes} likes` },
   });
+  // A second tap takes the heart back.
   like.addEventListener('click', async () => {
-    if (like.getAttribute('aria-pressed') === 'true') return;
+    const liked = like.getAttribute('aria-pressed') === 'true';
     try {
-      const reply = await api(`/notes/${encodeURIComponent(note.id)}/like`, { method: 'POST' });
+      const reply = await api(`/notes/${encodeURIComponent(note.id)}/like`, { method: liked ? 'DELETE' : 'POST' });
       if (isRecord(reply) && typeof reply.likes === 'number') {
         like.textContent = `♥ ${reply.likes}`;
-        like.setAttribute('aria-pressed', 'true');
+        like.setAttribute('aria-pressed', String(!liked));
+        like.setAttribute('aria-label', `Helpful, ${reply.likes} likes`);
         haptic(8);
       }
     } catch {
@@ -1715,12 +1717,19 @@ async function start(): Promise<void> {
     if (game.befriended) setStatus(`${todayName()} is your friend. A new one arrives at ${arrivalLabel()}.`);
     else if (game.finished) setStatus(`${todayName()} is hiding again. A new one arrives at ${arrivalLabel()}.`);
     else if (game.rows.length) setStatus(`${todayName()} is still watching you. ${maxTries() - game.rows.length} offers left.`);
-    else if (specialDay(puzzle.seed)) setStatus(`A ${specialPhrase(puzzle.seed) ?? ''} is hiding today, and it's legendary. ${twist !== 'none' ? `${TWISTS[twist].name}: ${TWISTS[twist].short}` : 'Go gently.'}`);
-    else if (twist !== 'none') setStatus(`${TWISTS[twist].name}! ${TWISTS[twist].short} Tap ? for how it works.`);
-    else
-      setStatus(
-        `${pickedPlace(puzzle.seed) ? `The sub sent you to the ${place.name.toLowerCase()}. ` : ''}Something is hiding in ${HIDEOUT_LABELS[hideout]}. ${visitors ? `The faded lures are what ${visitors} visitors tried.` : 'You are the first visitor today!'}${puzzle.yesterday ? ` Yesterday's ${puzzle.yesterday.species} is now ${puzzle.yesterday.name}.` : ''}`
-      );
+    else {
+      // One opening line: what's special today, where the sub sent you, and
+      // what the faded lures are. Plain days also carry yesterday's name.
+      const opener = specialDay(puzzle.seed)
+        ? `A ${specialPhrase(puzzle.seed) ?? ''} is hiding today, and it's legendary.${twist !== 'none' ? ` ${TWISTS[twist].name}: ${TWISTS[twist].short}` : ''}`
+        : twist !== 'none'
+          ? `${TWISTS[twist].name}! ${TWISTS[twist].short}`
+          : `Something is hiding in ${HIDEOUT_LABELS[hideout]}.`;
+      const sent = pickedPlace(puzzle.seed) ? ` The sub voted you to the ${place.name.toLowerCase()}.` : '';
+      const ghosts = visitors ? ` The faded lures are what ${visitors} visitors tried.` : ' You are the first visitor today!';
+      const named = puzzle.yesterday && twist === 'none' && !specialDay(puzzle.seed) ? ` Yesterday's ${puzzle.yesterday.species} is now ${puzzle.yesterday.name}.` : '';
+      setStatus(`${opener}${sent}${ghosts}${named}`);
+    }
 
     // Twist days reopen the how-to once, so the changed rule is never a surprise.
     const twistKey = `nooklings:twist-seen:${puzzle.seed}`;

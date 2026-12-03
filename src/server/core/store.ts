@@ -241,6 +241,15 @@ export async function likeNote(postId: string, userId: string, noteId: string): 
   return redis.zIncrBy(keys.notes(postId), noteId, 1);
 }
 
+/** Take back a like. Returns the new count, or undefined if the note is gone. */
+export async function unlikeNote(postId: string, userId: string, noteId: string): Promise<number | undefined> {
+  const exists = await redis.zScore(keys.notes(postId), noteId);
+  if (exists === undefined) return undefined;
+  if (!(await redis.hGet(keys.noteLikes(postId, noteId), userId))) return exists;
+  await redis.hDel(keys.noteLikes(postId, noteId), [userId]);
+  return redis.zIncrBy(keys.notes(postId), noteId, -1);
+}
+
 /** The places on offer for tomorrow's vote; empty for posts without one. */
 export async function getPlaceChoices(postId: string): Promise<string[]> {
   const raw = await redis.get(keys.placeChoices(postId));
