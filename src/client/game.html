@@ -143,10 +143,18 @@
       </header>
       <ol class="steps">
         <li><span class="step-icon" id="intro-creature"></span><span><b>A nookling is hiding.</b> A new one every day.</span></li>
-        <li><span class="step-icon" id="intro-lures"></span><span><b>Offer 3 lures in order.</b> It wants a secret 3.</span></li>
+        <li><span class="step-icon step-row" id="intro-lures"></span><span><b>Order matters.</b> It wants a secret 3 lures, each in its own spot: 1st, 2nd and 3rd.</span></li>
         <li>
-          <span class="step-icon step-marks"><span class="mark mark-loves">♥</span><span class="mark mark-curious">?</span><span class="mark mark-ignores">z</span></span>
-          <span><b>Read its reaction</b> and try again. <span id="intro-tries">5</span> offers to win its trust.</span>
+          <span class="step-icon step-row" id="intro-example"></span>
+          <span>
+            <b>Read each reaction</b> and try again:
+            <span class="intro-key">
+              <span><span class="mark mark-loves">♥</span> right lure, right spot</span>
+              <span><span class="mark mark-curious">?</span> right lure, wrong spot</span>
+              <span><span class="mark mark-ignores">z</span> not wanted</span>
+            </span>
+            <span id="intro-tries">5</span> offers to win its trust.
+          </span>
         </li>
       </ol>
       <p class="modal-note intro-twist" id="intro-twist" hidden></p>
@@ -167,6 +175,20 @@
       <dl class="facts" id="reveal-facts"></dl>
       <span class="stamp stamp-big" id="reveal-stamp">FRIEND</span>
       <button class="button button-primary button-big modal-cta" id="reveal-close" type="button">Take it home</button>
+    </dialog>
+
+    <!-- Home: a closer look at a journal card or a place. -->
+    <dialog class="window modal reveal detail" id="detail" aria-labelledby="detail-title">
+      <header class="window-titlebar">
+        <button class="window-close" id="detail-x" type="button" aria-label="Close"></button>
+        <h2 class="window-title" id="detail-kicker">FRIEND</h2>
+      </header>
+      <div class="reveal-art detail-art" id="detail-art"></div>
+      <h3 class="reveal-name" id="detail-title"></h3>
+      <p class="rarity" id="detail-rarity"></p>
+      <p class="detail-lore" id="detail-lore" hidden></p>
+      <dl class="facts" id="detail-facts"></dl>
+      <button class="button button-primary button-big modal-cta" id="detail-close" type="button">Close</button>
     </dialog>
 
     <script type="module" src="game.ts"></script>

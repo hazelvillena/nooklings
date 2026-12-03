@@ -382,6 +382,23 @@ export function buildWorld(seed: string, place: Place, hideout: Hideout): World 
  * world coordinates [left, left + cols) x [top, top + rows); the world is
  * drawn on top of it, so nothing inside the world matters here.
  */
+/**
+ * An explored place's postcard: that place's world, with the friends you
+ * made there standing in front of the nook. Drawn in the game's own pixel
+ * style, so every place (old or new) gets one automatically.
+ */
+export function buildPostcard(seed: string, place: Place, hideout: Hideout, friends: readonly Grid[]): Grid {
+  const card = buildWorld(seed, place, hideout).ground.map((row) => [...row]);
+  const shown = friends.slice(0, 5);
+  shown.forEach((sprite, index) => {
+    const width = sprite[0]?.length ?? 0;
+    const x = Math.round(((index + 1) / (shown.length + 1)) * WORLD_WIDTH - width / 2);
+    const y = WORLD_HEIGHT - sprite.length - 4 - (index % 2) * 5;
+    stamp(card, sprite, x, y);
+  });
+  return card;
+}
+
 export function buildBackdrop(seed: string, place: Place, left: number, top: number, cols: number, rows: number): Grid {
   const grid = emptyGrid(cols, rows);
   const random = createRandom(hashString(`backdrop:${left}:${top}:${seed}`));

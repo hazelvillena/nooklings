@@ -17,3 +17,7 @@ Add **Places** next to the nooklings in the journal (now the Home tab, see [0010
 - No migration or new Redis keys; old journals light up the atlas right away.
 - Postcard art adds about 150 KB to a chunk loaded on demand; the feed card and first game load are unchanged.
 - Hazel can finish the set by adding art for Meadow, Pine ridge, Autumn lane and Mossy ruins.
+
+## Amendment (2026-12-03): postcards drawn from the scenes
+
+Hazel chose to drop the two hand-painted postcards, since judges read them as a different style. An explored place's postcard is now drawn in code (`buildPostcard` in `client/world.ts`): that place's world with the friends you made there standing in front of the nook, plus a "Greetings from" label. Every place, including new ones, gets one automatically, and the 150 KB art chunk is gone. The source images stay in `src/client/assets/postcards/` but nothing loads them. Tapping a place card (or a journal card) in Home opens a detail window.

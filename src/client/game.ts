@@ -16,6 +16,7 @@ import {
   pickedPlace,
   seedDate,
   shareGrid,
+  NOOK_NAMES,
   NOTE_SLOTS,
   noteIsBacked,
   NOTE_TEMPLATES,
@@ -25,6 +26,8 @@ import {
   templateNeedsLure,
   templateNeedsSlot,
   type Creature,
+  type PlaceProgress,
+  type Rarity,
   type Day,
   type DayStats,
   type Hedge,
@@ -43,7 +46,7 @@ import {
 import { exitExpandedMode, navigateTo } from '@devvit/web/client';
 import { creatureGrid, gridCanvas, lureGrid, silhouette } from './pixels';
 import { Scene } from './scene';
-import { atlasSummary, renderAtlas } from './atlas';
+import { atlasSummary, placePicture, renderAtlas } from './atlas';
 import { HOME_CAPACITY, HomeScene, type Friend } from './home';
 import { journeys } from './journeys';
 import { h, query, replay } from './design/dom';
@@ -739,7 +742,16 @@ function showIntro(): void {
   els.introCreature.replaceChildren(
     gridCanvas(silhouette(creatureGrid(today.creature, 'idle'), today.place.hedgeShade), 2, 'A hidden nookling')
   );
-  els.introLures.replaceChildren(...INTRO_LURES.map((lure) => gridCanvas(lureGrid(lure), 2, LURE_LABELS[lure])));
+  // Step 2 numbers the spots; step 3 shows one offer with a reaction under each spot.
+  const column = (lure: Lure, label: HTMLElement) =>
+    h('span', { className: 'step-lure' }, [gridCanvas(lureGrid(lure), 2, LURE_LABELS[lure]), label]);
+  els.introLures.replaceChildren(
+    ...INTRO_LURES.map((lure, index) => column(lure, h('span', { className: 'step-spot', text: String(index + 1) })))
+  );
+  const example: Reaction[] = ['loves', 'curious', 'ignores'];
+  $<HTMLSpanElement>('#intro-example').replaceChildren(
+    ...INTRO_LURES.map((lure, index) => column(lure, reactionMark(example[index] ?? 'ignores')))
+  );
   els.intro.showModal();
 }
 
@@ -1021,9 +1033,33 @@ function noteItem(note: PublicNote, index: number): HTMLLIElement {
   );
 }
 
-/** Mid-game, a tip stays blurred until tapped, like a spoiler tag. */
+/** Tips you uncovered today, so they stay uncovered when you come back to the tab. */
+const revealedTips = new Set<string>();
+const revealedKey = () => `nooklings:tips-seen:${puzzle.seed}`;
+
+function loadRevealedTips(): void {
+  revealedTips.clear();
+  try {
+    const raw = window.localStorage.getItem(revealedKey());
+    const list: unknown = raw ? JSON.parse(raw) : [];
+    if (Array.isArray(list)) for (const text of list) if (typeof text === 'string') revealedTips.add(text);
+  } catch {
+    // Storage is a nicety; tips simply start covered.
+  }
+}
+
+function rememberTip(text: string): void {
+  revealedTips.add(text);
+  try {
+    window.localStorage.setItem(revealedKey(), JSON.stringify([...revealedTips]));
+  } catch {
+    // Still remembered for this visit.
+  }
+}
+
+/** Mid-game, a tip stays blurred until tapped, like a spoiler tag. Once tapped it stays open. */
 function hiddenTip(text: string): HTMLElement {
-  if (game.finished) return h('span', { className: 'sticky-text', text });
+  if (game.finished || revealedTips.has(text)) return h('span', { className: 'sticky-text', text });
   const tip = h('button', {
     className: 'sticky-text is-hidden',
     attrs: { type: 'button', 'aria-label': 'Hidden tip. Tap to read it.' },
@@ -1032,6 +1068,7 @@ function hiddenTip(text: string): HTMLElement {
         tip.classList.remove('is-hidden');
         tip.removeAttribute('aria-label');
         tip.setAttribute('disabled', '');
+        rememberTip(text);
         sound.tap();
       },
     },
@@ -1087,15 +1124,70 @@ function renderHome(entries: readonly JournalEntry[]): void {
   }
 }
 
-/** Tapping a journal card says where you met it, and greets it in Home if it lives there. */
+/** A closer look at one journal card: big art, rarity and the day you met. */
 function aboutCard(entry: JournalEntry, creature: Creature, place: string): void {
   const name = entry.nickname ?? creature.name;
-  els.homeCaption.textContent = entry.befriended
-    ? `${name}, ${RARITY_LABELS[creature.rarity].toLowerCase()} and ${creature.temperament}. Befriended ${shortDate(entry.date)} in ${place.toLowerCase()}, in ${entry.tries} ${entry.tries === 1 ? 'offer' : 'offers'}.`
-    : `${name}, ${RARITY_LABELS[creature.rarity].toLowerCase()}. Spotted ${shortDate(entry.date)} in ${place.toLowerCase()}; it stayed in the hedge that day.`;
+  const facts: [string, string][] = [
+    [entry.befriended ? 'Befriended' : 'Spotted', `${shortDate(entry.date)}, ${place.toLowerCase()}`],
+    ['Offers', entry.befriended ? `${entry.tries}/${triesFor(entry.seed)}` : `stayed hidden (${entry.tries}/${triesFor(entry.seed)})`],
+    ['Nature', creature.temperament],
+    ['Size', `${creature.size} cm`],
+  ];
+  if (entry.nickname && entry.nickname !== creature.name) facts.push(['Field name', creature.name]);
+  if (entry.gold) facts.push(['Sub goal', '★ reached together that day']);
+  openDetail({
+    kicker: entry.befriended ? 'FRIEND' : 'SPOTTED',
+    title: name,
+    rarity: creature.rarity,
+    art: gridCanvas(creatureGrid(creature, entry.befriended ? 'loves' : 'idle'), 5, name),
+    ground: generateDay(entry.seed).place.ground,
+    facts,
+    lore: entry.befriended ? 'Lives in your home now. Tap it there to say hi.' : 'It peeked out, then slipped back inside. Maybe next time.',
+  });
+}
+
+/** A closer look at one place: its picture, lore, nooks and who you met there. */
+function openPlace(progress: PlaceProgress, entries: readonly JournalEntry[]): void {
+  const met = entries.filter((entry) => generateDay(entry.seed).place.name === progress.place.name);
+  const friends = met.filter((entry) => entry.befriended).map((entry) => entry.nickname ?? generateDay(entry.seed).creature.name);
+  const facts: [string, string][] = [
+    ['Visits', String(progress.visits)],
+    ['Nooks', `${progress.nooks.length} of ${progress.place.hideouts.length}: ${progress.place.hideouts.map((nook) => `${progress.nooks.includes(nook) ? '✓' : '·'} ${NOOK_NAMES[nook]}`).join(', ')}`],
+    ['Friends', friends.length ? friends.join(', ') : 'none yet'],
+  ];
+  openDetail({
+    kicker: progress.explored ? 'EXPLORED' : 'PLACE',
+    title: progress.place.name,
+    art: placePicture(progress, entries, 2),
+    ground: progress.place.ground,
+    facts,
+    lore: progress.explored ? progress.place.lore : `${progress.place.lore} Find every nook here to earn its painted postcard.`,
+  });
+}
+
+type Detail = { kicker: string; title: string; rarity?: Rarity; art: HTMLElement; ground: string; facts: [string, string][]; lore: string };
+
+function openDetail(detail: Detail): void {
+  const dialog = $<HTMLDialogElement>('#detail');
+  $('#detail-kicker').textContent = detail.kicker;
+  $('#detail-title').textContent = detail.title;
+  const rarity = $<HTMLParagraphElement>('#detail-rarity');
+  rarity.hidden = !detail.rarity;
+  if (detail.rarity) {
+    rarity.textContent = RARITY_LABELS[detail.rarity];
+    dialog.dataset.rarity = detail.rarity;
+  } else delete dialog.dataset.rarity;
+  const art = $<HTMLDivElement>('#detail-art');
+  art.style.setProperty('--place-ground', detail.ground);
+  art.classList.toggle('is-place', !detail.rarity);
+  art.replaceChildren(detail.art);
+  const lore = $<HTMLParagraphElement>('#detail-lore');
+  lore.hidden = !detail.lore;
+  lore.textContent = detail.lore;
+  $('#detail-facts').replaceChildren(...detail.facts.flatMap(([term, value]) => [h('dt', { text: term }), h('dd', { text: value })]));
   haptic(8);
   sound.tap();
-  els.home.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  dialog.showModal();
 }
 
 /** "2026-12-03" -> "Dec 3". */
@@ -1118,7 +1210,7 @@ async function loadJournal(): Promise<void> {
     els.atlasIntro.textContent = atlas.visited
       ? `${atlas.explored} of ${atlas.total} fully explored. Find all 3 nooks in a place (the dots on its card) to earn its painted postcard.${atlas.visited < atlas.total ? ' Dashed cards are places you haven’t been to yet.' : ''}`
       : 'Each place you visit gets a postcard here.';
-    void renderAtlas(els.atlas, entries);
+    renderAtlas(els.atlas, entries, (place) => openPlace(place, entries));
     els.journalIntro.textContent = entries.length
       ? `${friends} befriended, ${entries.length - friends} spotted.${puzzle.streak > 1 ? ` ${puzzle.streak}-day streak.` : ''}${entries.some((entry) => entry.gold) ? ' ★ Gold cards: days the sub hit its goal together.' : ''}`
       : 'Empty for now. Meet today’s nookling to add your first card.';
@@ -1325,6 +1417,12 @@ function bindControls(): void {
   });
   $('#intro-close').addEventListener('click', closeIntro);
   $('#reveal-x').addEventListener('click', closeReveal);
+  const detail = $<HTMLDialogElement>('#detail');
+  for (const id of ['#detail-x', '#detail-close']) $(id).addEventListener('click', () => detail.close());
+  // A tap on the dimmed backdrop closes it too.
+  detail.addEventListener('click', (event) => {
+    if (event.target === detail) detail.close();
+  });
   // Pause the home's animation when the game is hidden (tab switch, app in background).
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) homeScene?.stop();
@@ -1397,6 +1495,7 @@ async function start(): Promise<void> {
     scene.setReveal(game.finished ? 3 : trustLevel(), true);
     if (game.befriended) scene.setBefriended(true);
     bindControls();
+    loadRevealedTips();
     renderTwist();
     renderAll();
 

@@ -1,28 +1,23 @@
 import { atlasProgress, generateDay, NOOK_NAMES, type JournalEntry, type PlaceProgress } from '../shared/nooklings';
 import { h } from './design/dom';
 import { motion } from './design/motion';
-import { gridCanvas } from './pixels';
-import { buildWorld } from './world';
+import { creatureGrid, gridCanvas } from './pixels';
+import { buildPostcard, buildWorld } from './world';
 
 /**
- * The places atlas: one postcard per place. Locked until visited, a
- * code-drawn view once visited, and Hazel's postcard art (when the place
- * has one) once every nook there has been found.
+ * The places atlas: one card per place. Locked until visited, the place's
+ * view once visited, and a postcard (the place with the friends you made
+ * there) once every nook there has been found.
  */
 
-let postcards: Promise<Readonly<Record<string, string>>> | undefined;
-
-/** Lazy-load the postcard art chunk once. */
-function loadPostcards(): Promise<Readonly<Record<string, string>>> {
-  postcards ??= import('./postcards').then((module) => module.POSTCARD_ART).catch(() => ({}));
-  return postcards;
-}
-
-/** The place as last seen by the player, drawn from that day's world. */
-function placeView(entry: PlaceProgress, seeds: readonly string[]): HTMLCanvasElement {
-  const seed = seeds.find((candidate) => generateDay(candidate).place.name === entry.place.name) ?? entry.place.name;
-  const day = generateDay(seed);
-  return gridCanvas(buildWorld(seed, entry.place, day.hideout).ground, 1, entry.place.name);
+/** A place's picture: a postcard with your friends from there once explored, otherwise the plain view. */
+export function placePicture(entry: PlaceProgress, entries: readonly JournalEntry[], scale = 1): HTMLCanvasElement {
+  const here = entries.filter((item) => generateDay(item.seed).place.name === entry.place.name);
+  const seed = here[0]?.seed ?? entry.place.name;
+  const hideout = generateDay(seed).hideout;
+  if (!entry.explored) return gridCanvas(buildWorld(seed, entry.place, hideout).ground, scale, entry.place.name);
+  const friends = here.filter((item) => item.befriended).map((item) => creatureGrid(generateDay(item.seed).creature, 'loves'));
+  return gridCanvas(buildPostcard(seed, entry.place, hideout, friends), scale, `${entry.place.name}, a postcard`);
 }
 
 function nookPips(entry: PlaceProgress): HTMLElement {
@@ -35,7 +30,9 @@ function nookPips(entry: PlaceProgress): HTMLElement {
   );
 }
 
-function postcard(entry: PlaceProgress, seeds: readonly string[], art: Readonly<Record<string, string>>, index: number): HTMLElement {
+export type OpenPlace = (entry: PlaceProgress) => void;
+
+function postcard(entry: PlaceProgress, entries: readonly JournalEntry[], index: number, open?: OpenPlace): HTMLElement {
   const delay = { 'animation-delay': `${index * motion.stagger}ms` };
   if (entry.visits === 0) {
     return h('div', { className: 'postcard is-locked', style: delay }, [
@@ -43,18 +40,17 @@ function postcard(entry: PlaceProgress, seeds: readonly string[], art: Readonly<
       h('span', { className: 'postcard-name', text: 'Not visited yet' }),
     ]);
   }
-  const painted = entry.explored ? art[entry.place.name] : undefined;
-  const picture = painted
-    ? h('img', { className: 'postcard-img', attrs: { src: painted, alt: `${entry.place.name}, a postcard`, loading: 'lazy' } })
-    : placeView(entry, seeds);
+  const picture = placePicture(entry, entries);
   return h(
-    'div',
+    'button',
     {
       className: `postcard${entry.explored ? ' is-explored' : ''}`,
       style: { ...delay, '--card-ground': entry.place.ground },
+      attrs: { type: 'button', 'aria-label': `${entry.place.name}: ${entry.visits} ${entry.visits === 1 ? 'visit' : 'visits'}, ${entry.nooks.length} of ${entry.place.hideouts.length} nooks found` },
+      ...(open ? { on: { click: () => open(entry) } } : {}),
     },
     [
-      h('div', { className: 'postcard-art' }, [picture]),
+      h('div', { className: 'postcard-art' }, [picture, ...(entry.explored ? [h('span', { className: 'postcard-greeting', text: `Greetings from ${entry.place.name}` })] : [])]),
       h('span', { className: 'postcard-name', text: entry.place.name }),
       h('span', { className: 'postcard-lore', text: entry.place.lore }),
       nookPips(entry),
@@ -75,10 +71,9 @@ export function atlasSummary(entries: readonly JournalEntry[]): AtlasSummary {
 }
 
 /** Render every place into the container: explored, then visited, then still unknown. */
-export async function renderAtlas(container: HTMLElement, entries: readonly JournalEntry[]): Promise<void> {
+export function renderAtlas(container: HTMLElement, entries: readonly JournalEntry[], open?: OpenPlace): void {
   const seeds = entries.map((entry) => entry.seed);
   const rank = (entry: { visits: number; explored: boolean }) => (entry.explored ? 0 : entry.visits > 0 ? 1 : 2);
   const progress = atlasProgress(seeds).sort((a, b) => rank(a) - rank(b));
-  const art = await loadPostcards();
-  container.replaceChildren(...progress.map((entry, index) => postcard(entry, seeds, art, index)));
+  container.replaceChildren(...progress.map((entry, index) => postcard(entry, entries, index, open)));
 }
