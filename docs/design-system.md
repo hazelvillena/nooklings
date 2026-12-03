@@ -24,7 +24,7 @@
 | Per day | `--place-ground`, `--place-ground-dots`, `--place-hedge`, `--place-hedge-light`, `--accent`, `--accent-ink` |
 | Rarity | `--color-rarity-common` (stone), `-uncommon` (green), `-rare` (blue), `-legendary` (gold) |
 | Overlay | `--color-scrim` (dialog backdrop), `--color-sheen` (legendary card shine) |
-| Type | `--font-display` (Pixelify Sans, OFL) for titles, tabs, buttons, names and numbers; `--font-body` (the device's rounded sans) for everything you read: status, hints, facts, tips. Sizes `--text-xs` 11 to `--text-2xl` 26, `--weight-regular`, `--weight-bold` |
+| Type | `--font-display` (Pixelify Sans, OFL) for titles, tabs, buttons, names and numbers; `--font-body` (the device's rounded sans) for everything you read: status, hints, facts, tips. Sizes `--text-2xs` 11 to `--text-2xl` 26, `--weight-regular`, `--weight-bold` |
 | Space | `--space-1` 2px to `--space-6` 16px, on a 2px pixel grid |
 | Corners | `--radius` 0: square everywhere, no exceptions (also resets iOS rounded buttons and selects) |
 | Border, shadow | `--border` 2px ink; `--shadow-sm/md/lg` 2/3/4px hard offsets, never blurred |
