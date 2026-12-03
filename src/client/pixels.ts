@@ -77,7 +77,34 @@ export function creatureGrid(creature: Creature, expression: Expression = 'idle'
     pear: { rx: 8 + plump, ry: 9 },
     wide: { rx: 10.5 + plump, ry: 7 },
     bean: { rx: 7.5 + plump * 0.5, ry: 9 + plump * 0.5 },
+    tall: { rx: 6.5 + plump * 0.5, ry: 10 },
+    squat: { rx: 9.5 + plump, ry: 6.2 },
+    drop: { rx: 8 + plump * 0.5, ry: 8 },
+    cloud: { rx: 8.5 + plump * 0.5, ry: 7.5 },
   }[creature.body];
+  const top = cy - shape.ry;
+
+  // Tail first, so it peeks out from behind the body.
+  switch (creature.tail) {
+    case 'curl':
+      for (const [dx, dy] of [[0, 0], [1, 0], [2, -1], [2, -2], [1, -3], [0, -2], [3, 0], [3, 1]] as const) {
+        set(grid, Math.round(cx + shape.rx + dx), Math.round(cy + 2 + dy), palette.base);
+      }
+      break;
+    case 'fluffy':
+      ellipse(grid, cx + shape.rx + 1, cy + 2, 3.2, 3, palette.light);
+      break;
+    case 'leaf':
+      ellipse(grid, cx + shape.rx + 2, cy + 1, 3.4, 1.6, '#7fc04a');
+      set(grid, Math.round(cx + shape.rx), cy + 2, '#4f9a3a');
+      break;
+    case 'spade':
+      for (let step = 0; step < 3; step += 1) set(grid, Math.round(cx + shape.rx + step), cy + 3 - step, palette.shade);
+      ellipse(grid, cx + shape.rx + 4, cy, 1.8, 1.8, palette.accent);
+      break;
+    case 'none':
+      break;
+  }
 
   // Crown sits behind the body so the outline merges with it.
   switch (creature.crown) {
@@ -137,6 +164,39 @@ export function creatureGrid(creature: Creature, expression: Expression = 'idle'
       ellipse(grid, cx + 2, cy - shape.ry - 2, 4.5, 2.2, '#7fc04a');
       ellipse(grid, cx - 3, cy - shape.ry - 1, 3, 1.8, '#4f9a3a');
       break;
+    case 'cat-ears':
+      for (const side of [-1, 1]) {
+        for (let step = 0; step < 5; step += 1) {
+          const half = Math.max(0, 2 - Math.floor(step / 2));
+          for (let dx = -half; dx <= half; dx += 1) {
+            set(grid, Math.round(cx + side * 5 + dx), Math.round(top + 1 - step), step < 2 && dx === 0 ? palette.accent : palette.base);
+          }
+        }
+      }
+      break;
+    case 'unihorn':
+      for (let step = 0; step < 7; step += 1) {
+        const color = step % 2 ? '#e7c768' : '#f6f1df';
+        set(grid, cx, Math.round(top - step + 1), color);
+        if (step < 4) set(grid, cx - 1, Math.round(top - step + 1), color);
+      }
+      break;
+    case 'fin':
+      for (let step = 0; step < 5; step += 1) {
+        for (let dx = -(4 - step); dx <= Math.max(0, 1 - step); dx += 1) set(grid, cx + dx, Math.round(top + 1 - step), palette.accent);
+      }
+      break;
+    case 'moth-wings':
+      for (const side of [-1, 1]) {
+        ellipse(grid, cx + side * (shape.rx + 1), cy - 3, 4, 5.5, palette.light);
+        ellipse(grid, cx + side * (shape.rx + 1.5), cy - 3, 1.4, 1.4, palette.accent);
+      }
+      break;
+    case 'cap':
+    case 'flower':
+    case 'bow':
+    case 'acorn-hat':
+      break; // Worn in front of the body, below.
     case 'tuft':
       for (let index = -2; index <= 2; index += 1) {
         const height = 4 - Math.abs(index);
@@ -148,6 +208,19 @@ export function creatureGrid(creature: Creature, expression: Expression = 'idle'
   // Body with a soft highlight and shade, like gouache on a pixel grid.
   ellipse(grid, cx, cy, shape.rx, shape.ry, palette.base);
   if (creature.body === 'pear') ellipse(grid, cx, cy + 3, shape.rx + 1.5, shape.ry - 3, palette.base);
+  if (creature.body === 'drop') {
+    // A teardrop: the top narrows to a soft point.
+    for (let step = 1; step <= 4; step += 1) {
+      const half = Math.max(0, 3 - step);
+      for (let dx = -half; dx <= half; dx += 1) set(grid, cx + dx, Math.round(top - step + 1), palette.base);
+    }
+  }
+  if (creature.body === 'cloud') {
+    // Puffy bumps along the top and sides.
+    for (const angle of [-2.6, -2, -1.57, -1.1, -0.5]) {
+      ellipse(grid, cx + Math.cos(angle) * (shape.rx - 1), cy + Math.sin(angle) * (shape.ry - 1), 3, 3, palette.base);
+    }
+  }
   for (let y = 0; y < size; y += 1) {
     for (let x = 0; x < size; x += 1) {
       if (get(grid, x, y) !== palette.base) continue;
@@ -179,19 +252,79 @@ export function creatureGrid(creature: Creature, expression: Expression = 'idle'
         if (get(grid, x, y + 1)) set(grid, x, y + 1, palette.shade);
       }
       break;
-    case 'cheeks':
+    case 'mask':
+      for (let x = 0; x < size; x += 1) {
+        for (const y of [cy - 4, cy - 3, cy - 2]) if (get(grid, x, y)) set(grid, x, y, palette.shade);
+      }
       break;
+    case 'freckles':
+      for (const [x, y] of [[cx - 6, cy], [cx - 5, cy + 1], [cx - 7, cy + 1], [cx + 5, cy], [cx + 6, cy + 1], [cx + 4, cy + 1]] as const) {
+        if (get(grid, x, y)) set(grid, x, y, palette.accent);
+      }
+      break;
+    case 'heart': {
+      const hy = Math.round(cy + shape.ry * 0.35);
+      for (const [dx, dy] of [[-2, 0], [-1, 0], [1, 0], [2, 0], [-2, 1], [-1, 1], [0, 1], [1, 1], [2, 1], [-1, 2], [0, 2], [1, 2], [0, 3]] as const) {
+        set(grid, cx + dx, hy + dy, palette.accent);
+      }
+      break;
+    }
+    case 'patch':
+      ellipse(grid, cx - 3, cy - 2, 2.6, 2.4, palette.shade);
+      break;
+    case 'socks':
+    case 'cheeks':
     case 'plain':
+      break;
+  }
+
+  // Hats and bows sit in front of the body.
+  switch (creature.crown) {
+    case 'cap':
+      ellipse(grid, cx, top + 1, shape.rx + 1.5, 3.4, palette.accent);
+      for (const [x, y] of [[cx - 4, top], [cx + 2, top - 1], [cx + 5, top + 1]] as const) set(grid, x, Math.round(y), WHITE);
+      break;
+    case 'acorn-hat':
+      ellipse(grid, cx, top + 1, 6, 2.8, '#8a5a2b');
+      for (let x = cx - 5; x <= cx + 5; x += 2) set(grid, x, Math.round(top + 1), '#a8743c');
+      set(grid, cx, Math.round(top - 2), '#5b3a1a');
+      set(grid, cx + 1, Math.round(top - 3), '#5b3a1a');
+      break;
+    case 'flower': {
+      const fx = Math.round(cx + shape.rx * 0.55);
+      const fy = Math.round(top + 1);
+      for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) ellipse(grid, fx + dx * 2, fy + dy * 2, 1.4, 1.4, '#fbe9f0');
+      set(grid, fx, fy, '#f2b53c');
+      break;
+    }
+    case 'bow': {
+      const bx = Math.round(cx - shape.rx * 0.45);
+      const by = Math.round(top + 1);
+      for (const side of [-1, 1]) {
+        for (let step = 1; step <= 3; step += 1) for (let dy = -step + 1; dy <= step - 1; dy += 1) set(grid, bx + side * step, by + dy, '#e8505f');
+      }
+      set(grid, bx, by, '#b8323f');
+      break;
+    }
+    default:
       break;
   }
 
   // Feet: two little nubs under the body.
   const footY = Math.round(cy + shape.ry);
-  ellipse(grid, cx - 4, footY, 2, 1.2, palette.shade);
-  ellipse(grid, cx + 4, footY, 2, 1.2, palette.shade);
+  const feet = creature.pattern === 'socks' ? palette.light : palette.shade;
+  ellipse(grid, cx - 4, footY, 2, 1.2, feet);
+  ellipse(grid, cx + 4, footY, 2, 1.2, feet);
 
   drawFace(grid, creature, expression, cx, cy - 1);
-  return outline(grid);
+  const drawn = outline(grid);
+  // Legendary nooklings carry a few sparkles with them, wherever they go.
+  if (creature.rarity === 'legendary') {
+    for (const [x, y] of [[3, 6], [28, 9], [2, 24], [29, 22]] as const) {
+      for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const) if (!get(drawn, x + dx, y + dy)) set(drawn, x + dx, y + dy, dx || dy ? '#ffe9a3' : '#fff8d6');
+    }
+  }
+  return drawn;
 }
 
 function drawFace(grid: Grid, creature: Creature, expression: Expression, cx: number, cy: number): void {
@@ -212,6 +345,12 @@ function drawFace(grid: Grid, creature: Creature, expression: Expression, cx: nu
       set(grid, x, eyeY, INK);
       set(grid, x + 1, eyeY, INK);
       set(grid, x + 2, eyeY, INK);
+    } else if (creature.eyes === 'tiny') {
+      set(grid, x + 1, eyeY, INK);
+    } else if (creature.eyes === 'sparkle') {
+      for (let dy = 0; dy <= 1; dy += 1) for (let dx = 1; dx <= 2; dx += 1) set(grid, x + dx, eyeY + dy, INK);
+      set(grid, x + 2, eyeY, WHITE);
+      set(grid, x + 1, eyeY + 1, WHITE);
     } else if (creature.eyes === 'big') {
       for (let dy = -1; dy <= 1; dy += 1) for (let dx = 0; dx < 3; dx += 1) set(grid, x + dx, eyeY + dy, WHITE);
       set(grid, x + 1, eyeY, INK);

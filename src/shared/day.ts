@@ -1,4 +1,4 @@
-import { BODIES, CREATURE_PALETTES, CROWNS, EYES, PATTERNS, PLACES, type Body, type Crown, type CreaturePalette, type Eyes, type Hideout, type Pattern, type Place } from './palettes';
+import { BODIES, CREATURE_PALETTES, CROWNS, EYES, PATTERNS, PLACES, TAILS, type Body, type Crown, type CreaturePalette, type Eyes, type Hideout, type Pattern, type Place, type Tail } from './palettes';
 import { createRandom, hashString, pick, shuffled } from './random';
 
 /**
@@ -12,6 +12,7 @@ export type Creature = {
   crown: Crown;
   pattern: Pattern;
   eyes: Eyes;
+  tail: Tail;
   palette: CreaturePalette;
   /** Small per-creature shape variation, 0..1. */
   plumpness: number;
@@ -41,7 +42,7 @@ function rollRarity(roll: number): Rarity {
 
 export type Day = { creature: Creature; place: Place; hideout: Hideout };
 
-const NAME_STARTS = ['Pip', 'Bram', 'Moss', 'Tum', 'Fen', 'Wick', 'Dew', 'Nib', 'Clo', 'Bur', 'Grub', 'Sor', 'Thorn', 'Rok', 'Flint', 'Bog'];
+const NAME_STARTS = ['Pip', 'Bram', 'Moss', 'Tum', 'Fen', 'Wick', 'Dew', 'Nib', 'Clo', 'Bur', 'Grub', 'Sor', 'Thorn', 'Rok', 'Flint', 'Bog', 'Quill', 'Mur', 'Tansy', 'Loam', 'Fern', 'Hob', 'Skib', 'Wren'];
 const fieldName = (start: string, end: string): string => `${start}${end}`.replace(/(.)\1\1/g, '$1$1');
 
 /** True for any name the field guide could give a nookling, like "Bramble". */
@@ -50,7 +51,7 @@ export function isFieldName(name: string): boolean {
   return NAME_STARTS.some((start) => NAME_ENDS.some((end) => fieldName(start, end).toLowerCase() === lower));
 }
 
-const NAME_ENDS = ['wort', 'ling', 'kin', 'bun', 'pod', 'let', 'nub', 'ble', 'nook', 'puff', 'tusk', 'mop', 'snout', 'bark'];
+const NAME_ENDS = ['wort', 'ling', 'kin', 'bun', 'pod', 'let', 'nub', 'ble', 'nook', 'puff', 'tusk', 'mop', 'snout', 'bark', 'whisk', 'tuft', 'drop', 'paw'];
 const TEMPERAMENTS = [
   'bold and nosy',
   'a fearless explorer',
@@ -107,7 +108,7 @@ function cycleOrder<T>(list: readonly T[], salt: string, cycle: number): T[] {
 /**
  * Daily rotation: each run of list.length days uses every item once, in a
  * shuffled order, and never the same item two days in a row (even across
- * runs). With 7 places, every week visits every place.
+ * runs). With 13 places, every 13 days visit every place.
  */
 export function rotation<T>(list: readonly T[], salt: string, day: number): T {
   const length = list.length;
@@ -134,6 +135,8 @@ export function generateDay(seed: string): Day {
     crown: day === undefined ? rolledCrown : rotation(CROWNS, 'crown', day),
     pattern: pick(random, PATTERNS),
     eyes: pick(random, EYES),
+    // Tails roll on their own stream so adding parts never reshuffles the rest.
+    tail: pick(createRandom(hashString(`tail:${seedDate(seed) ?? seed}`)), TAILS),
     palette: CREATURE_PALETTES[0] ?? fallbackPalette(),
     plumpness: random(),
     name: fieldName(pick(random, NAME_STARTS), pick(random, NAME_ENDS)),
@@ -188,10 +191,16 @@ export function colorDistance(a: string, b: string): number {
 }
 
 /**
- * Places the sub may pick for tomorrow: any place not seen in the last three
- * days (today's seed and the two before it), so picks can't loop one place.
+ * Places the sub may pick for tomorrow: four places not seen in the last
+ * three days (today's seed and the two before it), so picks can't loop.
  */
 export function placeChoices(recentSeeds: readonly string[]): Place[] {
   const recent = new Set(recentSeeds.map((seed) => generateDay(seed).place.name));
-  return PLACES.filter((place) => !recent.has(place.name));
+  // Four at most, seeded by today, so the vote stays a quick pick.
+  const fresh = PLACES.filter((place) => !recent.has(place.name));
+  const order = shuffled(createRandom(hashString(`choices:${recentSeeds[0] ?? ''}`)), fresh).slice(0, PLACE_CHOICES);
+  return fresh.filter((place) => order.includes(place));
 }
+
+/** How many places the sub can pick from for tomorrow. */
+export const PLACE_CHOICES = 4;

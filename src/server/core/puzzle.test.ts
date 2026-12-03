@@ -28,6 +28,7 @@ import {
   winningPlace,
   pickedPlace,
   placeChoices,
+  PLACE_CHOICES,
   seedWithPlace,
   twistFor,
   TWISTS,
@@ -239,10 +240,11 @@ void describe('daily rotation', () => {
       assert.notEqual(today.creature.crown, yesterday?.creature.crown);
       assert.notEqual(today.creature.body, yesterday?.creature.body);
     });
+    // Every full cycle (one day per place) visits every place once.
     const epochDay = Math.floor(Date.parse('2026-01-01T00:00:00Z') / 86_400_000);
-    const start = (7 - (epochDay % 7)) % 7;
-    const week = new Set(days.slice(start, start + 7).map((day) => day.place.name));
-    assert.equal(week.size, 7);
+    const start = (PLACES.length - (epochDay % PLACES.length)) % PLACES.length;
+    const cycle = new Set(days.slice(start, start + PLACES.length).map((day) => day.place.name));
+    assert.equal(cycle.size, PLACES.length);
   });
 });
 
@@ -347,7 +349,7 @@ void describe('the sub picks tomorrow\'s place', () => {
     const recent = ['2026-12-09', '2026-12-08', '2026-12-07'];
     const seen = new Set(recent.map((seed) => generateDay(seed).place.name));
     const offered = placeChoices(recent).map((place) => place.name);
-    assert.equal(offered.length, PLACES.length - seen.size);
+    assert.equal(offered.length, Math.min(PLACE_CHOICES, PLACES.length - seen.size));
     assert.ok(offered.every((name) => !seen.has(name)));
   });
 });

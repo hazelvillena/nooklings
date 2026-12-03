@@ -9,7 +9,7 @@ Judges kept asking for more ways the subreddit shapes the game itself, not only 
 
 ## Decision
 
-- Each daily post's pinned comment offers the places not seen today or the two days before (`placeChoices` in `shared/day.ts`), stored as `nk:place-choices:{post}`. With 7 places that is 4 choices.
+- Each daily post's pinned comment offers the places not seen today or the two days before (`placeChoices` in `shared/day.ts`), stored as `nk:place-choices:{post}`. Four of them are offered, seeded by the day, so the vote stays a quick pick.
 - Players vote with `Place: X` replies; upvotes count, at least 1 each (`tallyPlaces`, `winningPlace` in `shared/naming.ts`). Finished players can also pick from the result screen, which posts the reply under their name (`POST /api/place`, once a day, `nk:placed:{post}:{user}`).
 - When the next post is created, the winner goes into that day's seed: `YYYY-MM-DD@mossy-ruins`. The seed still derives everything, so the journal, atlas and Home need no changes. The pick changes the place only; the nookling, answer rotation and twist still come from the date.
 - No votes: the usual rotation decides, unless it would repeat yesterday's place; then the first choice on offer stands in.

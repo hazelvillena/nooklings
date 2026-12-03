@@ -22,7 +22,7 @@ Three tabs, no menus inside them: **Play** (the puzzle and your result), **Tips*
 | Seconds | Each reaction mark, a trust heart popping, the creature edging out |
 | Today | The reward card: a new nookling (or a spotted one), its rarity, and ribbons for a new place or nook |
 | Home | Every befriended nookling moves into your **home**, a meadow around a big old stump, and wanders about. Tap one to say hi. Each place you visit leaves a keepsake there (a pine, a mushroom, reeds...), so the home grows with you |
-| Weeks | Two collections: **Friends** you've befriended, and **Places**: 7 places with 3 nooks each. Find all 3 in a place to earn its postcard, drawn by Hazel |
+| Weeks | Two collections: **Friends** you've befriended, and **Places**: 13 places with 3 nooks each. Find all 3 in a place to earn its postcard, drawn from that place with the friends you made there |
 | Together | The hedge fills with everyone's misses, tips help the next visitor, scores and names gather under one pinned comment, and **Join r/…** brings tomorrow's nookling to your feed |
 
 ## Why it's rewarding
@@ -31,7 +31,7 @@ Three tabs, no menus inside them: **Play** (the puzzle and your result), **Tips*
 | --- | --- |
 | Anticipation | A shadow with shining eyes: who is it today? |
 | Variable reward | Every nookling is new: body, crown, pattern, eyes, colors, name, temperament, size and rarity (common 55%, uncommon 30%, rare 12%, legendary 3%) |
-| A world to discover | 7 places, each with its own water, props and lore, and 5 hiding spots: hedge, tree stump, fallen log, mossy rocks, roots of a big tree |
+| A world to discover | 13 places (meadow, pine ridge, riverbank, mushroom grove, autumn lane, mossy ruins, paddy at dusk, sandy cove, lantern hollow, crystal hollow, berry thicket, birch wood, cactus flats), each with its own water, props and lore, and 5 hiding spots: hedge, tree stump, fallen log, mossy rocks, roots of a big tree |
 | A moment to finish on | The reward card: the creature hops in, rarity tag, stamp thump |
 | No empty-handed days | A miss becomes a greyed *Spotted* journal entry |
 | Progress you can see | It climbs out of the nook as you get closer |
@@ -71,7 +71,7 @@ The inline card shows today's place and the nookling's eyes, the live hook (visi
 
 ## Daily rotation
 
-Daily posts rotate place, body and crown: every run of 7 days visits all 7 places once in a shuffled order, and no place, body or crown repeats two days running, even across runs (`rotation` in `shared/day.ts`, tested over 700 days). Practice posts still roll freely. The sub can override the place for tomorrow (see below).
+Daily posts rotate place, body and crown: every run of 13 days visits all 13 places once in a shuffled order, and no place, body or crown repeats two days running, even across runs (`rotation` in `shared/day.ts`, tested over 700 days). Practice posts still roll freely. The sub can override the place for tomorrow (see below).
 
 ## Weekly twist
 
@@ -96,4 +96,8 @@ The daily post goes up at 00:00 UTC. Every in-game time is shown on the player's
 ## The basket remembers
 
 Each lure tile carries what you've learned from your own offers: ♥ (got a heart somewhere), ? (wanted, in another spot) or z (not wanted, and the tile fades). The deduction stays yours; the bookkeeping doesn't.
+
+## Critter lineup
+
+Each nookling is built from parts: 8 bodies (round, pear, wide, bean, tall, squat, drop, cloud), 17 crowns (from bunny ears and antennae to a mushroom cap, acorn hat, bow, unihorn, fin and moth wings), 10 patterns, 5 eye styles, 5 tails and 8 color families. Legendary nooklings carry sparkles wherever they go. Body and crown rotate daily so neighbours never look alike.
 

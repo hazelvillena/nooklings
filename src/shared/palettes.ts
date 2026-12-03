@@ -6,15 +6,17 @@
  */
 
 /** The parts a nookling is assembled from. */
-export const BODIES = ['round', 'pear', 'wide', 'bean'] as const;
-export const CROWNS = ['petals', 'bunny', 'sprout', 'round-ears', 'antennae', 'tuft', 'horns', 'spikes', 'leaf-crest'] as const;
-export const PATTERNS = ['plain', 'belly', 'spots', 'stripe', 'cheeks'] as const;
-export const EYES = ['dot', 'big', 'sleepy'] as const;
+export const BODIES = ['round', 'pear', 'wide', 'bean', 'tall', 'squat', 'drop', 'cloud'] as const;
+export const CROWNS = ['petals', 'bunny', 'sprout', 'round-ears', 'antennae', 'tuft', 'horns', 'spikes', 'leaf-crest', 'cat-ears', 'cap', 'flower', 'unihorn', 'bow', 'acorn-hat', 'fin', 'moth-wings'] as const;
+export const PATTERNS = ['plain', 'belly', 'spots', 'stripe', 'cheeks', 'mask', 'freckles', 'heart', 'socks', 'patch'] as const;
+export const EYES = ['dot', 'big', 'sleepy', 'tiny', 'sparkle'] as const;
 
 export type Body = (typeof BODIES)[number];
 export type Crown = (typeof CROWNS)[number];
 export type Pattern = (typeof PATTERNS)[number];
 export type Eyes = (typeof EYES)[number];
+export const TAILS = ['none', 'curl', 'fluffy', 'leaf', 'spade'] as const;
+export type Tail = (typeof TAILS)[number];
 
 /** Three tones of one body color, plus an accent for crown and pattern. */
 export type CreaturePalette = { light: string; base: string; shade: string; accent: string };
@@ -45,11 +47,11 @@ export const HIDEOUT_LABELS: Record<Hideout, string> = {
 };
 
 /** Scenery scattered around the hideout to build the place. */
-export const PROPS = ['tree', 'pine', 'stone', 'flowers', 'mushroom', 'reeds', 'fence', 'pillar', 'pole', 'leaves', 'snow', 'tuft'] as const;
+export const PROPS = ['tree', 'pine', 'stone', 'flowers', 'mushroom', 'reeds', 'fence', 'pillar', 'pole', 'leaves', 'snow', 'tuft', 'cactus', 'lantern', 'crystal', 'shell', 'berrybush', 'birch'] as const;
 export type Prop = (typeof PROPS)[number];
 
 /** Water feature along the top of the scene, if any. */
-export type Water = 'none' | 'river' | 'paddies' | 'pond';
+export type Water = 'none' | 'river' | 'paddies' | 'pond' | 'shore';
 
 /**
  * A place is a full scene palette plus what grows there and where a
@@ -202,5 +204,113 @@ export const PLACES: readonly Place[] = [
     hideouts: ['hedge', 'stump', 'rocks'],
     props: ['pole', 'tuft', 'tuft', 'reeds', 'stone', 'flowers'],
     keepsake: 'flowers',
+  },
+  {
+    name: 'Sandy cove',
+    lore: 'Warm sand, cold waves, and shells worth keeping.',
+    ground: '#ecd59a',
+    groundDots: '#d6b977',
+    path: '#f7ead0',
+    hedgeLight: '#9cc26a',
+    hedge: '#5f9a5a',
+    hedgeShade: '#3d6b45',
+    outline: '#2a2218',
+    flower: '#f7a8c8',
+    flowerCenter: '#fff3c4',
+    water: 'shore',
+    waterColor: '#4fb3c9',
+    hideouts: ['rocks', 'log', 'hedge'],
+    props: ['shell', 'shell', 'stone', 'tuft', 'tuft', 'reeds'],
+    keepsake: 'shell',
+  },
+  {
+    name: 'Lantern hollow',
+    lore: 'Someone hangs lanterns here every night. Nobody knows who.',
+    ground: '#3d5a6b',
+    groundDots: '#2e4757',
+    path: '#c9b27a',
+    hedgeLight: '#5f9a76',
+    hedge: '#2f6b55',
+    hedgeShade: '#1d4a3d',
+    outline: '#0f161c',
+    flower: '#ffd27a',
+    flowerCenter: '#fff6d6',
+    water: 'none',
+    waterColor: '#7fd3e0',
+    hideouts: ['roots', 'stump', 'hedge'],
+    props: ['lantern', 'lantern', 'tree', 'mushroom', 'tuft', 'flowers'],
+    keepsake: 'lantern',
+  },
+  {
+    name: 'Crystal hollow',
+    lore: 'The rocks hum if you hold your breath.',
+    ground: '#8f86b8',
+    groundDots: '#756c9e',
+    path: '#d9d3ec',
+    hedgeLight: '#8fc9b8',
+    hedge: '#4f8a86',
+    hedgeShade: '#33605f',
+    outline: '#1a1730',
+    flower: '#bff0ff',
+    flowerCenter: '#ffffff',
+    water: 'none',
+    waterColor: '#7fd3e0',
+    hideouts: ['rocks', 'roots', 'log'],
+    props: ['crystal', 'crystal', 'stone', 'stone', 'pillar', 'tuft'],
+    keepsake: 'crystal',
+  },
+  {
+    name: 'Berry thicket',
+    lore: 'Brambles heavy with fruit. Mind your sleeves.',
+    ground: '#9fcf6a',
+    groundDots: '#7fb04a',
+    path: '#ead9a8',
+    hedgeLight: '#6fb04a',
+    hedge: '#3f8a3a',
+    hedgeShade: '#2a5f2c',
+    outline: '#18200f',
+    flower: '#c4305a',
+    flowerCenter: '#ffd1dc',
+    water: 'none',
+    waterColor: '#7fd3e0',
+    hideouts: ['hedge', 'stump', 'roots'],
+    props: ['berrybush', 'berrybush', 'tree', 'flowers', 'tuft', 'fence'],
+    keepsake: 'berrybush',
+  },
+  {
+    name: 'Birch wood',
+    lore: 'White trunks, gold leaves, and a quiet you can hear.',
+    ground: '#d9d08a',
+    groundDots: '#bfb36a',
+    path: '#f2ecd0',
+    hedgeLight: '#f2c94c',
+    hedge: '#d99a2b',
+    hedgeShade: '#9a6a1f',
+    outline: '#2b2416',
+    flower: '#f3efe2',
+    flowerCenter: '#d99a2b',
+    water: 'none',
+    waterColor: '#7fd3e0',
+    hideouts: ['log', 'stump', 'roots'],
+    props: ['birch', 'birch', 'birch', 'leaves', 'stone', 'tuft'],
+    keepsake: 'birch',
+  },
+  {
+    name: 'Cactus flats',
+    lore: 'Hot days, cold nights, and flowers that open only after rain.',
+    ground: '#e89a5c',
+    groundDots: '#cc7c42',
+    path: '#f5d8a8',
+    hedgeLight: '#8fbf6a',
+    hedge: '#4f8f55',
+    hedgeShade: '#33653d',
+    outline: '#2a1610',
+    flower: '#f25c8a',
+    flowerCenter: '#ffe27a',
+    water: 'none',
+    waterColor: '#7fd3e0',
+    hideouts: ['rocks', 'log', 'stump'],
+    props: ['cactus', 'cactus', 'stone', 'stone', 'flowers', 'tuft'],
+    keepsake: 'cactus',
   },
 ];

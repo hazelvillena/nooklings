@@ -61,6 +61,21 @@ function shadeShape(grid: Grid, color: string, m: Material, cx: number, cy: numb
 /* Ground, water and path                                              */
 /* ------------------------------------------------------------------ */
 
+/** The sea along the top edge: waves, then a ribbon of foam on the sand. */
+function shoreTop(x: number): number {
+  return 14 + Math.round(Math.sin(x / 13) * 2 + Math.sin(x / 5) * 1);
+}
+
+function paintShore(grid: Grid, place: Place, left: number, top: number, cols: number): void {
+  for (let wx = left; wx < left + cols; wx += 1) {
+    const edge = shoreTop(wx);
+    for (let wy = 0; wy < edge; wy += 1) set(grid, wx - left, wy - top, wy < 5 ? '#3a93b0' : place.waterColor);
+    set(grid, wx - left, edge - top, CREAM);
+    set(grid, wx - left, edge + 1 - top, ((wx % 7) + 7) % 7 < 4 ? CREAM : place.groundDots);
+    if (((wx % 11) + 11) % 11 === 0) set(grid, wx - left, 7 - top, CREAM);
+  }
+}
+
 function paintGround(grid: Grid, place: Place, random: () => number): void {
   for (let y = 0; y < WORLD_HEIGHT; y += 1) {
     for (let x = 0; x < WORLD_WIDTH; x += 1) {
@@ -97,6 +112,8 @@ function paintGround(grid: Grid, place: Place, random: () => number): void {
         }
       }
     }
+  } else if (place.water === 'shore') {
+    paintShore(grid, place, 0, 0, WORLD_WIDTH);
   } else if (place.water === 'pond') {
     const pond = emptyGrid(WORLD_WIDTH, WORLD_HEIGHT);
     ellipse(pond, 26, 104, 22, 10, place.waterColor);
@@ -217,6 +234,71 @@ function propGrid(prop: Prop, place: Place, random: () => number): Grid {
         const x = 9 + index * 2;
         const height = 3 + (index % 3) * 2;
         rect(g, x, 32 - height, x, 32, index % 2 ? place.hedge : place.hedgeLight);
+      }
+      break;
+    }
+    case 'cactus': {
+      const height = 16 + Math.round(random() * 8);
+      rect(g, 11, 32 - height, 16, 32, place.hedge);
+      rect(g, 11, 32 - height, 12, 32, place.hedgeLight);
+      rect(g, 4, 18, 7, 24, place.hedge);
+      rect(g, 4, 24, 11, 26, place.hedge);
+      rect(g, 20, 14, 23, 21, place.hedge);
+      rect(g, 16, 21, 23, 23, place.hedge);
+      ellipse(g, 13.5, 32 - height, 2, 1.5, place.flower);
+      for (let y = 34 - height; y < 31; y += 4) set(g, 14, y, place.hedgeShade);
+      break;
+    }
+    case 'lantern': {
+      rect(g, 13, 8, 14, 32, BARK.shade);
+      rect(g, 14, 8, 20, 9, BARK.shade);
+      rect(g, 18, 10, 22, 17, place.flower);
+      rect(g, 19, 11, 21, 16, place.flowerCenter);
+      rect(g, 17, 18, 23, 18, BARK.shade);
+      rect(g, 17, 9, 23, 9, BARK.shade);
+      break;
+    }
+    case 'crystal': {
+      const shards: [number, number, number][] = [[9, 14, 2], [14, 9, 3], [19, 16, 2]];
+      for (const [x, top, half] of shards) {
+        for (let y = top; y <= 31; y += 1) {
+          const w = y < top + half ? y - top : half;
+          rect(g, x - w, y, x + w, y, y < top + 4 ? place.flowerCenter : place.flower);
+          set(g, x - w, y, '#ffffff');
+        }
+      }
+      ellipse(g, 14, 31, 9, 1.5, STONE.shade);
+      break;
+    }
+    case 'shell': {
+      const x = 10 + Math.round(random() * 8);
+      for (let r = 0; r < 4; r += 1) rect(g, x - 4 + r, 26 + r, x + 4 - r, 26 + r, r % 2 ? place.flowerCenter : place.flower);
+      for (let r = 0; r < 3; r += 1) set(g, x - 2 + r * 2, 25, place.flower);
+      ellipse(g, x + 8, 30, 2, 1.2, CREAM);
+      break;
+    }
+    case 'berrybush': {
+      ellipse(g, 14, 24, 11, 8, place.hedge);
+      ellipse(g, 10, 21, 5, 4, place.hedgeLight);
+      ellipse(g, 18, 27, 5, 3, place.hedgeShade);
+      for (let index = 0; index < 6; index += 1) {
+        const bx = 6 + Math.round(random() * 16);
+        const by = 19 + Math.round(random() * 9);
+        set(g, bx, by, place.flower);
+        set(g, bx + 1, by, place.flower);
+        set(g, bx, by - 1, place.flowerCenter);
+      }
+      break;
+    }
+    case 'birch': {
+      // A tall white trunk with dark marks, and a loose, airy crown of leaves.
+      rect(g, 13, 6, 15, 32, CREAM);
+      rect(g, 15, 6, 15, 32, STONE.light);
+      for (const y of [10, 14, 19, 23, 28]) rect(g, 13 + (y % 2), y, 14 + (y % 2), y, '#3a3a3a');
+      rect(g, 15, 12, 19, 12, CREAM);
+      for (const [x, y, rx, ry] of [[8, 9, 5, 4], [20, 7, 5, 4], [14, 3, 6, 3], [21, 14, 3.5, 3]] as const) {
+        ellipse(g, x, y, rx, ry, place.hedge);
+        ellipse(g, x - 1, y - 1, rx * 0.5, ry * 0.5, place.hedgeLight);
       }
       break;
     }
@@ -425,6 +507,13 @@ export function buildBackdrop(seed: string, place: Place, left: number, top: num
       put(wx, riverTop + 16, place.path);
       if (mod(wx + riverTop, 9) === 0) put(wx, riverTop + 5 + mod(wx, 3), CREAM);
     }
+    if (place.water === 'shore') {
+      const edge = shoreTop(wx);
+      for (let wy = 0; wy < edge; wy += 1) put(wx, wy, wy < 5 ? '#3a93b0' : place.waterColor);
+      put(wx, edge, CREAM);
+      put(wx, edge + 1, mod(wx, 7) < 4 ? CREAM : place.groundDots);
+      if (mod(wx, 11) === 0) put(wx, 7, CREAM);
+    }
     if (place.props.includes('pole')) {
       const wireY = 30 + Math.round(Math.sin(wx / 60) * 2);
       put(wx, wireY, STONE.shade);
@@ -489,6 +578,12 @@ const KEEPSAKE_SLOTS: readonly [number, number][] = [
   [2, 44],
   [170, 44],
   [4, 92],
+  [170, 92],
+  [2, 68],
+  [172, 68],
+  [32, 98],
+  [142, 98],
+  [30, -4],
 ];
 
 /**
