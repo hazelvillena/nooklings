@@ -17,9 +17,9 @@ export const motion = {
   /** Delay between items in a sequence (reaction marks, cards). */
   stagger: scale(90),
   /** A lure floating up to the nookling. */
-  lureFlight: scale(300),
+  lureFlight: scale(220),
   /** How long a reaction bubble stays up. */
-  reactionHold: scale(480),
+  reactionHold: scale(300),
   /** The hop out of the hedge when befriended. */
   hop: scale(700),
   /** Idle bob frame length; pixel art moves in steps, not tweens. */

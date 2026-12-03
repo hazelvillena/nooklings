@@ -26,7 +26,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-type FeedState = { seed: string; date: string; hedge: Hedge; players: number; friends: number; befriended: boolean };
+type FeedState = { seed: string; date: string; hedge: Hedge; players: number; friends: number; befriended: boolean; nickname: string };
 
 /** "Thu, Dec 3" from "2026-12-03"; falls back to the raw seed for demo posts. */
 function formatDate(date: string): string {
@@ -51,17 +51,18 @@ async function load(): Promise<FeedState> {
       const friends = isRecord(body.stats) && typeof body.stats.befriended === 'number' ? body.stats.befriended : 0;
       const befriended = isRecord(body.game) && body.game.befriended === true;
       const date = typeof body.date === 'string' ? body.date : body.seed;
-      return { seed: body.seed, date, hedge, players, friends, befriended };
+      const nickname = isRecord(body.nickname) && typeof body.nickname.name === 'string' ? body.nickname.name : '';
+      return { seed: body.seed, date, hedge, players, friends, befriended, nickname };
     }
   } catch {
     // Fall back to today's date so the card is never blank.
   }
   const today = getUtcDate();
-  return { seed: today, date: today, hedge: emptyHedge(), players: 0, friends: 0, befriended: false };
+  return { seed: today, date: today, hedge: emptyHedge(), players: 0, friends: 0, befriended: false, nickname: '' };
 }
 
 async function start(): Promise<void> {
-  const { seed, date, hedge, players, friends, befriended } = await load();
+  const { seed, date, hedge, players, friends, befriended, nickname } = await load();
   const day = generateDay(seed);
   const { creature, place, hideout } = day;
   applyTheme(place, creature);
@@ -73,9 +74,11 @@ async function start(): Promise<void> {
   if (line) {
     const percent = players ? Math.round((friends / players) * 100) : 0;
     const stats = players ? ` ${players} visitors, ${percent}% made friends.` : ' Be the first visitor today.';
+    // The sub's name race shows in the feed, so the comments feel alive before you tap.
+    const naming = nickname ? ` The sub is calling it ${nickname}.` : '';
     line.textContent = befriended
-      ? `${creature.name} is your friend. New one tomorrow!`
-      : `Something is hiding in ${HIDEOUT_LABELS[hideout]}.${stats}`;
+      ? `${creature.name} is your friend.${naming} Next one at 7 PM ET.`
+      : `Something is hiding in ${HIDEOUT_LABELS[hideout]}.${stats}${naming}`;
   }
   if (startButton && befriended) startButton.textContent = 'Visit home';
 }

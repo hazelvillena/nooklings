@@ -18,6 +18,10 @@ export const HOME_CAPACITY = 12;
 /** Where friends can stand (top-left of a 32x32 sprite, in art pixels). */
 const YARD = { left: 4, right: WORLD_WIDTH - CREATURE_SIZE - 4, top: 62, bottom: WORLD_HEIGHT - CREATURE_SIZE };
 const STEP_MS = 120;
+/** Starting cells (column, row) of a 4 x 3 yard, in a scattered order. */
+const HOME_CELLS: readonly [number, number][] = [
+  [1, 1], [2, 2], [0, 2], [3, 1], [2, 0], [1, 2], [3, 2], [0, 1], [2, 1], [0, 0], [3, 0], [1, 0],
+];
 const CHEER_MS = 1400;
 
 type Walker = {
@@ -72,9 +76,13 @@ export class HomeScene {
     this.visited = visited;
     this.ground = undefined;
     this.walkers = friends.slice(0, HOME_CAPACITY).map((friend, index) => {
+      // Start spread out: each friend gets its own cell of a 4 x 3 yard, jittered.
       const spot = createRandom(hashString(`home:${friend.seed}`));
-      const x = Math.round(YARD.left + spot() * (YARD.right - YARD.left));
-      const y = Math.round(YARD.top + spot() * (YARD.bottom - YARD.top));
+      const cell = HOME_CELLS[index % HOME_CELLS.length] ?? [0, 0];
+      const cellWidth = (YARD.right - YARD.left) / 4;
+      const cellHeight = (YARD.bottom - YARD.top) / 3;
+      const x = Math.round(YARD.left + (cell[0] + 0.2 + spot() * 0.6) * cellWidth);
+      const y = Math.round(YARD.top + (cell[1] + 0.2 + spot() * 0.6) * cellHeight);
       return {
         friend,
         x: friend.isNew ? Math.round(WORLD_WIDTH / 2 - CREATURE_SIZE / 2) : x,
@@ -151,6 +159,25 @@ export class HomeScene {
     if (!this.running) this.draw(performance.now());
   }
 
+  /** Of a few random spots, the one farthest from everyone else, so friends don't pile up. */
+  private roomyTarget(walker: Walker): [number, number] {
+    let best: [number, number] = [walker.x, walker.y];
+    let bestRoom = -1;
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const x = Math.round(YARD.left + this.random() * (YARD.right - YARD.left));
+      const y = Math.round(YARD.top + this.random() * (YARD.bottom - YARD.top));
+      const room = Math.min(
+        Infinity,
+        ...this.walkers.filter((other) => other !== walker).map((other) => Math.hypot(other.targetX - x, (other.targetY - y) * 1.6))
+      );
+      if (room > bestRoom) {
+        bestRoom = room;
+        best = [x, y];
+      }
+    }
+    return best;
+  }
+
   /** Move each friend one art pixel toward its target, then rest a while. */
   private step(now: number): void {
     for (const walker of this.walkers) {
@@ -159,8 +186,7 @@ export class HomeScene {
       const dy = Math.sign(walker.targetY - walker.y);
       if (dx === 0 && dy === 0) {
         walker.restUntil = now + 1500 + this.random() * 3500;
-        walker.targetX = Math.round(YARD.left + this.random() * (YARD.right - YARD.left));
-        walker.targetY = Math.round(YARD.top + this.random() * (YARD.bottom - YARD.top));
+        [walker.targetX, walker.targetY] = this.roomyTarget(walker);
         continue;
       }
       walker.x += dx;

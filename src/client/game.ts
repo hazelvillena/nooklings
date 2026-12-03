@@ -102,6 +102,7 @@ const els = {
   nameChips: $<HTMLDivElement>('#name-chips'),
   nameForm: $<HTMLFormElement>('#name-form'),
   nameInput: $<HTMLInputElement>('#name-input'),
+  nameError: $<HTMLParagraphElement>('#name-error'),
   countNooklings: $<HTMLSpanElement>('#count-nooklings'),
   countPlaces: $<HTMLSpanElement>('#count-places'),
   atlas: $<HTMLDivElement>('#atlas'),
@@ -146,7 +147,8 @@ async function api(path: string, init?: RequestInit): Promise<unknown> {
     body = { error: `The woods are quiet right now (${response.status}). Try again in a moment.` };
   }
   if (!response.ok) {
-    const message = isRecord(body) && typeof body.error === 'string' ? body.error : 'Something went wrong.';
+    const raw = isRecord(body) && typeof body.error === 'string' ? body.error.trim() : '';
+    const message = raw ? (/[.!?…]$/.test(raw) ? raw : `${raw}.`) : 'Something went wrong.';
     throw new Error(message);
   }
   return body;
@@ -260,15 +262,23 @@ function setStatus(text: string): void {
   replay(els.status, 'is-new');
 }
 
-function trustLevel(rows: OfferResult[] = game.rows): number {
-  return rows.reduce((best, row) => Math.max(best, row.reactions.filter((r) => r === 'loves').length), 0);
+/** Warmth of one offer: a heart per right spot, half a heart per wrong spot. */
+function warmth(reactions: readonly Reaction[]): number {
+  return reactions.reduce((sum, reaction) => sum + (reaction === 'loves' ? 1 : reaction === 'curious' ? 0.5 : 0), 0);
 }
 
-/** Trust: 3 hearts that fill as the best offer gets more right. Offers: 5 pips. */
+function trustLevel(rows: OfferResult[] = game.rows): number {
+  return rows.reduce((best, row) => Math.max(best, warmth(row.reactions)), 0);
+}
+
+/**
+ * Trust: 3 hearts that fill as the best offer gets warmer (a wrong-spot lure
+ * is half a heart), so progress always shows. Offers: 5 pips.
+ */
 function renderHud(trust = trustLevel()): void {
   els.trust.replaceChildren(
     ...Array.from({ length: SLOTS }, (_, index) =>
-      h('span', { className: `pip pip-heart${index < trust ? ' is-on' : ''}`, text: '♥' })
+      h('span', { className: `pip pip-heart${index + 1 <= trust ? ' is-on' : index + 0.5 <= trust ? ' is-half' : ''}`, text: '♥' })
     )
   );
   els.trust.setAttribute('aria-label', `Trust ${trust} of ${SLOTS}`);
@@ -387,11 +397,15 @@ function renderResult(): void {
     els.resultCopy.textContent = `It slipped back inside, but it's saved as spotted under Home. ${percent}% of visitors befriended it today.`;
   }
 
-  const max = Math.max(1, ...stats.distribution);
+  // One row per offer count, then X for visitors it never trusted.
+  const missed = Math.max(0, stats.players - stats.befriended);
+  const rows = [...stats.distribution, missed];
+  const mine = game.befriended ? game.rows.length - 1 : rows.length - 1;
+  const max = Math.max(1, ...rows);
   els.bars.replaceChildren(
-    ...stats.distribution.map((count, index) =>
-      h('div', { className: `meter${game.befriended && index === game.rows.length - 1 ? ' is-mine' : ''}` }, [
-        h('span', { text: String(index + 1) }),
+    ...rows.map((count, index) =>
+      h('div', { className: `meter${index === mine ? ' is-mine' : ''}` }, [
+        h('span', { text: index === rows.length - 1 ? 'X' : String(index + 1) }),
         h('div', { className: 'meter-track' }, [
           h('div', {
             className: 'meter-fill',
@@ -462,8 +476,18 @@ function renderNaming(): void {
 
 async function suggestName(raw: string): Promise<void> {
   const name = raw.trim();
-  if (!/^[A-Za-z]{2,14}$/.test(name)) {
-    setStatus('Names are one word, letters only, 2 to 14 long.');
+  const problem = !name
+    ? 'Type a name first.'
+    : /\s/.test(name)
+      ? 'Just one word, please.'
+      : !/^[A-Za-z]+$/.test(name)
+        ? 'Letters only, please.'
+        : name.length < 2 || name.length > 14
+          ? 'Between 2 and 14 letters.'
+          : '';
+  els.nameError.hidden = !problem;
+  els.nameError.textContent = problem;
+  if (problem) {
     els.nameInput.focus();
     return;
   }
@@ -478,9 +502,10 @@ async function suggestName(raw: string): Promise<void> {
     puzzle.topNames.sort((a, b) => b.votes - a.votes);
     renderNaming();
     haptic([10, 30, 10]);
-    setStatus(`You suggested ${chosen}. Upvotes in the comments decide.`);
+    setStatus(`You backed ${chosen}. Upvotes in the comments decide.`);
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : 'Could not suggest a name right now.');
+    els.nameError.hidden = false;
+    els.nameError.textContent = error instanceof Error ? error.message : 'Could not suggest a name right now.';
   } finally {
     els.naming.removeAttribute('aria-busy');
   }
@@ -620,20 +645,17 @@ async function offer(): Promise<void> {
     picks = [];
     renderBasket();
     let liveTrust = trustLevel();
-    let lovesThisOffer = 0;
     await scene.playOffer(result.offer, result.reactions, (index) => {
       const mark = row.querySelectorAll<HTMLElement>('.mark')[index];
       if (mark) {
         mark.classList.remove('is-pending');
         replay(mark, 'is-flipping');
       }
-      if (result.reactions[index] === 'loves') {
-        lovesThisOffer += 1;
-        if (lovesThisOffer > liveTrust) {
-          liveTrust = lovesThisOffer;
-          renderHud(liveTrust);
-          els.trust.querySelectorAll('.pip')[liveTrust - 1]?.classList.add('is-new');
-        }
+      const soFar = warmth(result.reactions.slice(0, index + 1));
+      if (soFar > liveTrust) {
+        liveTrust = soFar;
+        renderHud(liveTrust);
+        els.trust.querySelectorAll('.pip')[Math.ceil(liveTrust) - 1]?.classList.add('is-new');
       }
     });
 
@@ -669,7 +691,8 @@ async function offer(): Promise<void> {
       if (game.rows.length === 2) void loadNotes(true);
     }
   } catch (error) {
-    setStatus(error instanceof Error ? error.message : 'Could not offer that.');
+    const message = error instanceof Error ? error.message : 'Could not offer that.';
+    setStatus(picks.length === SLOTS ? `${message} Your lures are still picked; tap Offer to try again.` : message);
   } finally {
     busy = false;
     renderAll();
@@ -732,7 +755,7 @@ function closeReveal(): void {
   if (game.befriended) {
     // "Take it home" does what it says: the new friend walks into your home.
     newFriendSeed = puzzle.seed;
-    setStatus(`${todayName()} moved in! Your result and tips are under Play.`);
+    setStatus(`${todayName()} moved in! Your result is below.`);
     showTab('journal');
     window.scrollTo({ top: 0, behavior: 'smooth' });
     return;
@@ -909,7 +932,9 @@ async function loadJournal(): Promise<void> {
       els.journal.append(h('div', { className: 'card card-empty', text: '?' }));
     }
   } catch (error) {
-    els.journalIntro.textContent = `${error instanceof Error ? error.message : 'Could not open your home.'} Your friends are safe; tap Home again to retry.`;
+    renderHome([]);
+    els.homeCaption.textContent = 'Your friends are safe. Tap Home again to call them back.';
+    els.journalIntro.textContent = `${error instanceof Error ? error.message : 'Could not open your home.'} Tap Home again to retry.`;
   }
 }
 
@@ -1042,6 +1067,10 @@ function bindControls(): void {
     else if (!$('#panel-journal').hidden) homeScene?.start();
   });
   els.offerButton.addEventListener('click', () => void offer());
+  // Impatient? A tap anywhere while the nookling reacts shows the rest at once.
+  document.addEventListener('pointerdown', () => {
+    if (busy) scene.skip();
+  });
   els.shareButton.addEventListener('click', () => void share());
   els.joinButton.addEventListener('click', () => void join());
   els.nameButton.addEventListener('click', () => {

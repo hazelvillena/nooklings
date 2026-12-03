@@ -552,6 +552,13 @@ button.window-close:hover {
   text-shadow: 1px 1px 0 var(--color-ink);
 }
 
+.pip-heart.is-half {
+  color: transparent;
+  background: linear-gradient(90deg, var(--color-loves) 50%, var(--color-paper-line) 50%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
 .pip-dot {
   width: 10px;
   height: 10px;

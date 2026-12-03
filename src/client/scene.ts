@@ -17,6 +17,8 @@ const MAX_DROPPED_LURES = 14;
 const MIN_COLS = 112;
 /** How long the nookling's hop, wiggle or duck lasts after each reaction. */
 const JOLT_MS = 420;
+/** Half-width around the hole that dropped lures keep clear of, in art pixels. */
+const NOOK_CLEAR = 28;
 
 type Bubble = { reaction: Reaction; until: number };
 type Flying = { lure: Lure; start: number; duration: number };
@@ -64,6 +66,7 @@ export class Scene {
   private backdrop: { key: string; grid: Grid; left: number; top: number } | undefined;
   private hedge: Hedge;
   private reveal = 0;
+  private skipping = false;
   /** A short body reaction to the last lure: hop, wiggle or duck. */
   private jolt: { reaction: Reaction; start: number } | undefined;
   private targetReveal = 0;
@@ -150,21 +153,33 @@ export class Scene {
 
   /** Animate one offer: each lure floats up, then the nookling reacts. */
   async playOffer(offer: Lure[], reactions: Reaction[], onReaction?: (index: number) => void): Promise<void> {
+    this.skipping = false;
     for (let index = 0; index < offer.length; index += 1) {
       const lure = offer[index];
       const reaction = reactions[index];
       if (!lure || !reaction) continue;
-      this.flying = { lure, start: performance.now(), duration: motion.lureFlight };
-      await wait(motion.lureFlight);
+      if (!this.skipping) this.flying = { lure, start: performance.now(), duration: motion.lureFlight };
+      await this.pause(motion.lureFlight);
       this.flying = undefined;
       this.expression = reaction;
       this.bubble = { reaction, until: performance.now() + Math.max(motion.reactionHold, 350) };
       if (!motion.reduced) this.jolt = { reaction, start: performance.now() };
       haptic(reaction === 'loves' ? [10, 30, 10] : 6);
       onReaction?.(index);
-      await wait(motion.reactionHold);
+      await this.pause(motion.reactionHold);
     }
     this.expression = 'idle';
+  }
+
+  /** A tap during an offer plays the rest of it at once. */
+  skip(): void {
+    this.skipping = true;
+    this.flying = undefined;
+  }
+
+  private async pause(ms: number): Promise<void> {
+    const end = performance.now() + ms;
+    while (!this.skipping && performance.now() < end) await wait(Math.min(40, end - performance.now()));
   }
 
   /* Static layers ----------------------------------------------------- */
@@ -211,8 +226,11 @@ export class Scene {
         const random = createRandom(hashString(`${this.seed}:${lure}:${index}`));
         const angle = random() * Math.PI * 2;
         const distance = 34 + random() * 26;
-        const x = Math.round(HOLE.x + Math.cos(angle) * distance * 1.5 - 6);
+        let x = Math.round(HOLE.x + Math.cos(angle) * distance * 1.5 - 6);
         const y = Math.round(HOLE.y + 8 + Math.sin(angle) * distance * 0.6);
+        // Never over the nook or the nookling's head: slide out to the side.
+        const overNook = x + 12 > HOLE.x - NOOK_CLEAR && x < HOLE.x + NOOK_CLEAR && y + 12 > HOLE.y - 36 && y < HOLE_BOTTOM + 6;
+        if (overNook) x = x + 6 < HOLE.x ? HOLE.x - NOOK_CLEAR - 12 : HOLE.x + NOOK_CLEAR;
         drawGrid(ctx, lureGrid(lure), Math.max(2, Math.min(WORLD_WIDTH - 14, x)), Math.max(14, Math.min(WORLD_HEIGHT - 12, y)), {
           scale: this.scale,
         });

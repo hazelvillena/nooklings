@@ -75,6 +75,19 @@ body {
   .feed-bar {
     padding: var(--space-5) var(--space-6);
   }
+
+  .feed-bar h1 {
+    font-size: var(--text-2xl);
+  }
+
+  .feed-bar #line {
+    font-size: var(--text-md);
+  }
+
+  .feed-bar .button {
+    font-size: var(--text-lg);
+    padding: var(--space-4) var(--space-7);
+  }
 }
 
 .feed-bar .button {

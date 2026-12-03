@@ -207,7 +207,12 @@ api.post('/name', async (c) => {
 
   const rootId = await getRootCommentId(postId);
   if (!rootId || !isCommentId(rootId)) return c.json({ error: 'The pinned comment is missing.' }, 404);
-  await reddit.submitComment({ id: rootId, text: `Name: ${name}`, runAs: 'USER' });
+  // Backing an existing name says so, so the thread reads as votes, not copies.
+  const seed = await getPostSeed(postId);
+  const { top } = await namesFor(postId, seed);
+  const backing = top.some((entry) => entry.name === name);
+  const text = backing ? `Name: ${name}\n\n+1, backing this one from the game.` : `Name: ${name}`;
+  await reddit.submitComment({ id: rootId, text, runAs: 'USER' });
   await redis.set(keys.named(postId, userId), name);
   await refreshNames(postId);
   return c.json({ ok: true, name });

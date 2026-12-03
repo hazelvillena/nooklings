@@ -581,3 +581,35 @@
   color: var(--color-ink);
   font-variant-numeric: tabular-nums;
 }
+
+.result .name-error {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.result .name-error::before {
+  content: '! ';
+  color: var(--color-loves);
+}
+
+/* Short phones: the caption on the world stays small so the nook shows. */
+@media (max-height: 640px) {
+  .scene-window .status {
+    margin: var(--space-3);
+    padding: var(--space-1) var(--space-3);
+    font-size: var(--text-xs);
+  }
+
+  .scene-window .hud {
+    margin: var(--space-3);
+  }
+}
+
+#place-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
