@@ -990,6 +990,19 @@ button.postcard {
   cursor: pointer;
 }
 
+/* Reward card: share now, or take it home. */
+.reveal-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  margin: var(--space-6) var(--space-6) var(--space-6);
+}
+
+.reveal-actions .button {
+  width: 100%;
+  padding-inline: var(--space-3);
+}
+
 /* Home detail window: same card as the reward, for a journal card or a place. */
 .detail-lore {
   margin: var(--space-3) var(--space-6) 0;

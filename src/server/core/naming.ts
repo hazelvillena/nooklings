@@ -1,7 +1,7 @@
 import { context, reddit, redis } from '@devvit/web/server';
 import { parseTip, rankNames, tallyPlaces, type FriendReply, type NameCount, type Nickname } from '../../shared/nooklings';
 import { getPostSeed, getRootCommentId } from './post';
-import { getPlaceChoices } from './store';
+import { getPlaceChoices, keys } from './store';
 
 /**
  * Community names. Suggestions are replies to the pinned comment; Reddit's
@@ -42,9 +42,12 @@ async function countSuggestions(postId: string): Promise<Running> {
   const replies = comments.filter((comment) => comment.parentId === rootId && !comment.removed);
   // Names an earlier nookling already has can't win, so they don't lead either.
   const used = new Set(Object.values(await finalNames()).map((nickname) => nickname.name.toLowerCase()));
-  const ranked = rankNames(replies.map((comment) => ({ body: comment.body ?? '', author: comment.authorName, score: comment.score }))).filter(
-    (entry) => !used.has(entry.name.toLowerCase())
-  );
+  // Players who back a name from the game count like an upvote on it.
+  const backs = await redis.hGetAll(keys.nameBacks(postId));
+  const ranked = rankNames(replies.map((comment) => ({ body: comment.body ?? '', author: comment.authorName, score: comment.score })))
+    .filter((entry) => !used.has(entry.name.toLowerCase()))
+    .map((entry) => ({ ...entry, votes: entry.votes + Number(backs[entry.name] ?? 0) }))
+    .sort((a, b) => b.votes - a.votes || a.order - b.order);
   // Shared results read "Befriended X in 3/5": the newest few name real players.
   const friends: FriendReply[] = [];
   for (const comment of [...replies].reverse()) {

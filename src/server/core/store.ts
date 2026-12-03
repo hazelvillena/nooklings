@@ -34,6 +34,8 @@ export const keys = {
   /** Places the sub may pick for the day after this post (JSON list of names). */
   placeChoices: (postId: string) => `nk:place-choices:${postId}`,
   placed: (postId: string, userId: string) => `nk:placed:${postId}:${userId}`,
+  /** In-game backings per name, added to the name's upvotes (no duplicate comments). */
+  nameBacks: (postId: string) => `nk:name-backs:${postId}`,
   journal: (userId: string) => `nk:journal:${userId}`,
   streak: (userId: string) => `nk:streak:${userId}`,
   joined: (subreddit: string, userId: string) => `nk:joined:${subreddit}:${userId}`,

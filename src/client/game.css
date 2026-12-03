@@ -835,9 +835,9 @@
   #result-copy { order: 2; }
   .answer-line { order: 3; }
   .share-box { order: 4; }
-  .naming { order: 5; }
-  .sub-goal { order: 6; }
-  .everyone { order: 7; }
+  .sub-goal { order: 5; }
+  .everyone { order: 6; }
+  .naming { order: 7; }
   .note-form { order: 8; }
   .actions-compact { order: 9; }
   .result .tomorrow { order: 10; }

@@ -101,3 +101,11 @@ Each lure tile carries what you've learned from your own offers: ♥ (got a hear
 
 Each nookling is built from parts: 8 bodies (round, pear, wide, bean, tall, squat, drop, cloud), 17 crowns (from bunny ears and antennae to a mushroom cap, acorn hat, bow, unihorn, fin and moth wings), 10 patterns, 5 eye styles, 5 tails and 8 color families. Legendary nooklings carry sparkles wherever they go. Body and crown rotate daily so neighbours never look alike.
 
+## Names, repeats and special days
+
+- Daily field names walk through one fixed shuffled list of every name, so none repeats for over a year.
+- An offer you already made is blocked ("Tried that"); the server refuses it too, so a slip never costs a try.
+- Backing a name from the game counts as a vote on it instead of posting another comment.
+- Special dates (New Year, Valentine's, April 1, Halloween, Dec 24, 25 and 31) bring a special visitor: always legendary, named on the feed card and in the game.
+- The reward card can share to the comments right away, next to "Take it home".
+

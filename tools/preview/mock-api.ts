@@ -128,6 +128,7 @@ export function createMockApi(initialSeed = getUtcDate()) {
         const offer = typeof input === 'object' && input !== null ? Reflect.get(input, 'offer') : undefined;
         if (!isValidOffer(offer)) return fail(400, 'Offer three different lures.');
         if (game.finished) return fail(409, 'You already finished today.');
+        if (game.rows.some((row) => row.offer.every((lure, index) => lure === offer[index]))) return fail(409, 'You already tried exactly that. Change one lure or its spot.');
         const result = evaluateOffer(offer, answer(), twistFor(seed));
         game = {
           rows: [...game.rows, result],

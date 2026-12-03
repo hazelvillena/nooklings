@@ -51,6 +51,36 @@ export function isFieldName(name: string): boolean {
   return NAME_STARTS.some((start) => NAME_ENDS.some((end) => fieldName(start, end).toLowerCase() === lower));
 }
 
+/**
+ * Every field name in one fixed shuffled order. Daily posts walk through it a
+ * day at a time, so no name comes back until all of them have been used.
+ */
+let nameOrder: string[] | undefined;
+function dailyName(day: number): string {
+  nameOrder ??= shuffled(createRandom(hashString('field-names')), [...new Set(NAME_STARTS.flatMap((start) => NAME_ENDS.map((end) => fieldName(start, end))))]);
+  return nameOrder[((day % nameOrder.length) + nameOrder.length) % nameOrder.length] ?? 'Mossling';
+}
+
+/**
+ * Special dates bring a special visitor: always legendary, and named on the
+ * feed card and in the game, so holidays feel like an occasion.
+ */
+export const SPECIAL_DAYS: Readonly<Record<string, string>> = {
+  '01-01': 'New Year visitor',
+  '02-14': 'Valentine visitor',
+  '04-01': 'Trickster visitor',
+  '10-31': 'Halloween visitor',
+  '12-24': 'Winter Eve visitor',
+  '12-25': 'Winter visitor',
+  '12-31': 'Last visitor of the year',
+};
+
+/** The special visitor for a daily seed, if today is one of those dates. */
+export function specialDay(seed: string): string | undefined {
+  const date = seedDate(seed);
+  return date ? SPECIAL_DAYS[date.slice(5)] : undefined;
+}
+
 const NAME_ENDS = ['wort', 'ling', 'kin', 'bun', 'pod', 'let', 'nub', 'ble', 'nook', 'puff', 'tusk', 'mop', 'snout', 'bark', 'whisk', 'tuft', 'drop', 'paw'];
 const TEMPERAMENTS = [
   'bold and nosy',
@@ -139,9 +169,10 @@ export function generateDay(seed: string): Day {
     tail: pick(createRandom(hashString(`tail:${seedDate(seed) ?? seed}`)), TAILS),
     palette: CREATURE_PALETTES[0] ?? fallbackPalette(),
     plumpness: random(),
-    name: fieldName(pick(random, NAME_STARTS), pick(random, NAME_ENDS)),
+    // Daily posts walk through every field name before any repeats.
+    name: ((rolled) => (day === undefined ? rolled : dailyName(day)))(fieldName(pick(random, NAME_STARTS), pick(random, NAME_ENDS))),
     temperament: pick(random, TEMPERAMENTS),
-    rarity: rollRarity(random()),
+    rarity: ((rolled) => (specialDay(seed) ? 'legendary' : rolled))(rollRarity(random())),
     size: 8 + Math.round(random() * 14),
   };
   const rolledPlace = pick(random, PLACES);

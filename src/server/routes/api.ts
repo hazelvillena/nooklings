@@ -125,6 +125,9 @@ api.post('/offer', async (c) => {
 
   const [seed, date, game] = await Promise.all([getPostSeed(postId), getPostDate(postId), getGame(postId, userId)]);
   if (game.finished) return c.json({ error: 'You already finished today.' }, 409);
+  if (game.rows.some((row) => row.offer.every((lure, index) => lure === offer[index]))) {
+    return c.json({ error: 'You already tried exactly that. Change one lure or its spot.' }, 409);
+  }
 
   const result = evaluateOffer(offer, getAnswer(seed), twistFor(seed));
   const tries = game.rows.length + 1;
@@ -269,9 +272,11 @@ api.post('/name', async (c) => {
   // Backing an existing name says so, so the thread reads as votes, not copies.
   const seed = await getPostSeed(postId);
   const { top } = await namesFor(postId, seed);
+  // Backing a name already in the running counts as a vote, not another
+  // comment, so the pinned thread doesn't fill with copies.
   const backing = top.some((entry) => entry.name === name);
-  const text = backing ? `Name: ${name}\n\n+1, backing this one from the game.` : `Name: ${name}`;
-  await reddit.submitComment({ id: rootId, text, runAs: 'USER' });
+  if (backing) await redis.hIncrBy(keys.nameBacks(postId), name, 1);
+  else await reddit.submitComment({ id: rootId, text: `Name: ${name}`, runAs: 'USER' });
   await redis.set(keys.named(postId, userId), name);
   await refreshNames(postId);
   return c.json({ ok: true, name });

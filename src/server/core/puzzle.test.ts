@@ -240,6 +240,10 @@ void describe('daily rotation', () => {
       assert.notEqual(today.creature.crown, yesterday?.creature.crown);
       assert.notEqual(today.creature.body, yesterday?.creature.body);
     });
+    // Field names never repeat within 400 days, so shares and cards don't collide.
+    const names = days.slice(0, 400).map((day) => day.creature.name);
+    assert.equal(new Set(names).size, names.length);
+    assert.equal(generateDay('2026-12-25').creature.rarity, 'legendary');
     // Every full cycle (one day per place) visits every place once.
     const epochDay = Math.floor(Date.parse('2026-01-01T00:00:00Z') / 86_400_000);
     const start = (PLACES.length - (epochDay % PLACES.length)) % PLACES.length;

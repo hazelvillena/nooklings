@@ -15,6 +15,7 @@ import {
   arrivalLabel,
   pickedPlace,
   seedDate,
+  specialDay,
   shareGrid,
   NOOK_NAMES,
   NOTE_SLOTS,
@@ -297,8 +298,11 @@ function renderTwist(): void {
   const badge = $<HTMLSpanElement>('#twist-badge');
   const note = $<HTMLParagraphElement>('#intro-twist');
   $<HTMLSpanElement>('#intro-tries').textContent = String(maxTries());
+  const special = specialDay(puzzle.seed);
   if (twist === 'none') {
-    badge.hidden = true;
+    badge.hidden = !special;
+    badge.textContent = special ?? '';
+    badge.title = special ? 'A special visitor: always legendary.' : '';
     note.hidden = true;
     return;
   }
@@ -413,10 +417,12 @@ function renderBasket(): void {
     })
   );
 
-  const ready = picks.length === SLOTS && !busy && !game.finished;
+  const repeat = alreadyTried(picks);
+  const ready = picks.length === SLOTS && !busy && !game.finished && !repeat;
   if (ready && els.offerButton.disabled) replay(els.offerButton, 'is-ready');
   els.offerButton.disabled = !ready;
-  els.offerButton.textContent = busy ? '...' : ready ? 'Offer!' : `Pick ${SLOTS - picks.length}`;
+  els.offerButton.textContent = busy ? '...' : repeat ? 'Tried that' : ready ? 'Offer!' : `Pick ${SLOTS - picks.length}`;
+  els.offerButton.title = repeat ? 'You already offered exactly this. Change one lure or its spot.' : '';
 }
 
 function historyRow(row: OfferResult, rowIndex: number, pending = false): HTMLLIElement {
@@ -559,7 +565,7 @@ function renderNaming(): void {
     els.namingCopy.replaceChildren(
       `Your pick: `,
       h('strong', { text: mine }),
-      `. It's your reply under the pinned comment now; upvotes there decide at ${arrivalLabel()}.`
+      `. Votes in the comments and backs from the game decide at ${arrivalLabel()}.`
     );
   } else {
     els.namingCopy.replaceChildren(
@@ -569,8 +575,10 @@ function renderNaming(): void {
         : ` is only its field name. Be the first to suggest one. The top-voted name at ${arrivalLabel()} sticks.`
     );
   }
+  // Your own suggestion always shows, even before it climbs into the top three.
+  const chips = mine && !puzzle.topNames.some((entry) => entry.name === mine) ? [...puzzle.topNames, { name: mine, votes: 1 }] : puzzle.topNames;
   els.nameChips.replaceChildren(
-    ...(open ? puzzle.topNames : []).map((entry, index) =>
+    ...(open ? chips : []).map((entry, index) =>
       h(
         'button',
         {
@@ -665,7 +673,7 @@ async function suggestName(raw: string): Promise<void> {
     puzzle.myName = chosen;
     const existing = puzzle.topNames.find((entry) => entry.name.toLowerCase() === chosen.toLowerCase());
     if (existing) existing.votes += 1;
-    else puzzle.topNames = [...puzzle.topNames, { name: chosen, votes: 1 }].slice(0, 3);
+    else puzzle.topNames = [...puzzle.topNames, { name: chosen, votes: 1 }];
     puzzle.topNames.sort((a, b) => b.votes - a.votes);
     renderNaming();
     haptic([10, 30, 10]);
@@ -805,8 +813,13 @@ function toggleLure(lure: Lure): void {
   renderBasket();
 }
 
+/** True when this exact offer was already made today: it would only waste a try. */
+function alreadyTried(lures: readonly Lure[]): boolean {
+  return lures.length === SLOTS && game.rows.some((row) => row.offer.every((lure, index) => lure === lures[index]));
+}
+
 async function offer(): Promise<void> {
-  if (picks.length !== SLOTS || busy) return;
+  if (picks.length !== SLOTS || busy || alreadyTried(picks)) return;
   busy = true;
   const offered = picks;
   renderBasket();
@@ -949,8 +962,16 @@ function showReveal(befriended: boolean): void {
     els.revealFacts.append(h('dt', { text: 'Wanted' }), h('dd', { className: 'answer-line' }, lureRow(puzzle.answer)));
   }
   els.revealClose.textContent = befriended ? 'Take it home' : 'Keep the sighting';
+  renderRevealShare();
   els.reveal.showModal();
   haptic(befriended ? [20, 40, 20, 40, 60] : 15);
+}
+
+/** The reward card can share straight away, so the moment of the win reaches the thread. */
+function renderRevealShare(): void {
+  const button = $<HTMLButtonElement>('#reveal-share');
+  button.disabled = puzzle.shared;
+  button.textContent = puzzle.shared ? 'Shared ✓' : 'Share to comments';
 }
 
 function closeReveal(): void {
@@ -1475,6 +1496,7 @@ function bindControls(): void {
   $('#intro-start').addEventListener('click', closeIntro);
   els.intro.addEventListener('cancel', closeIntro);
   els.revealClose.addEventListener('click', closeReveal);
+  $('#reveal-share').addEventListener('click', () => void share().then(renderRevealShare));
   els.reveal.addEventListener('cancel', closeReveal);
   for (const tab of TABS) $(`#tab-${tab}`).addEventListener('click', () => showTab(tab));
   setupNoteForm();
@@ -1504,6 +1526,7 @@ async function start(): Promise<void> {
     if (game.befriended) setStatus(`${todayName()} is your friend. A new one arrives at ${arrivalLabel()}.`);
     else if (game.finished) setStatus(`${todayName()} is hiding again. A new one arrives at ${arrivalLabel()}.`);
     else if (game.rows.length) setStatus(`${todayName()} is still watching you. ${maxTries() - game.rows.length} offers left.`);
+    else if (specialDay(puzzle.seed)) setStatus(`A ${specialDay(puzzle.seed)?.toLowerCase()} is hiding today, and it's legendary. ${twist !== 'none' ? `${TWISTS[twist].name}: ${TWISTS[twist].rule}` : 'Go gently.'}`);
     else if (twist !== 'none') setStatus(`${TWISTS[twist].name}! ${TWISTS[twist].rule}`);
     else
       setStatus(
