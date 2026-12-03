@@ -61,13 +61,17 @@
           <div class="share-box">
             <button class="button button-primary button-big share-main" id="share-button" type="button">Share to comments</button>
             <p class="share-preview" id="share-preview" aria-label="What your comment will show"></p>
+            <button class="link-button share-link" id="share-link" type="button" hidden>See your reply in the comments</button>
           </div>
           <div class="sub-goal" id="sub-goal">
             <p class="sub-goal-copy" id="sub-goal-copy"></p>
             <div class="meter-track sub-goal-track"><div class="meter-fill" id="sub-goal-fill"></div></div>
           </div>
           <p class="friends-today" id="friends-today" hidden></p>
-          <div class="meters" id="bars" aria-label="How many offers everyone needed today"></div>
+          <details class="everyone" id="everyone">
+            <summary>How everyone did today</summary>
+            <div class="meters" id="bars" aria-label="How many offers everyone needed today"></div>
+          </details>
           </div>
           <div class="result-side">
           <form class="note-form" id="note-form" hidden>
@@ -76,7 +80,11 @@
             <select class="select" id="note-lure" hidden></select>
             <select class="select" id="note-slot" hidden></select>
             <p class="note-preview" id="note-preview"></p>
-            <button class="button button-primary" type="submit">Leave it</button>
+            <p class="note-hint">Only what you saw today: every lure here got that reaction from you.</p>
+            <div class="note-actions">
+              <button class="button button-primary" id="note-submit" type="submit">Post tip</button>
+              <button class="link-button" id="note-cancel" type="button">Cancel</button>
+            </div>
           </form>
           <section class="naming" id="naming" aria-labelledby="naming-title">
             <h3 class="naming-title" id="naming-title">Name it</h3>
@@ -100,7 +108,7 @@
             <button class="button" id="join-button" type="button" hidden>Join for tomorrow's</button>
             <button class="button" id="home-button" type="button">Visit your home</button>
           </div>
-          <p class="tomorrow" id="tomorrow">A new nookling arrives at 7 PM ET.</p>
+          <p class="tomorrow" id="tomorrow">A new nookling arrives every evening.</p>
           </div>
         </div>
       </section>
@@ -117,7 +125,7 @@
         </div>
         <p class="caption" id="home-caption" aria-live="polite"></p>
 
-        <h2 class="section-title">Friends <span class="count" id="count-nooklings"></span></h2>
+        <h2 class="section-title">Journal <span class="count" id="count-nooklings"></span></h2>
         <p class="hint" id="journal-intro"></p>
         <div class="journal" id="journal"></div>
 

@@ -11,6 +11,7 @@ import {
   getUtcDate,
   hashString,
   isValidNote,
+  noteIsBacked,
   isValidOffer,
   LURES,
   triesFor,
@@ -151,6 +152,7 @@ export function createMockApi(initialSeed = getUtcDate()) {
       }
       if (path === '/api/notes' && method === 'POST') {
         if (!isValidNote(input)) return fail(400, 'That note is not valid.');
+        if (!noteIsBacked(input, game.rows)) return fail(400, 'Tips have to match what you saw today.');
         const text = renderNote(input);
         const same = notes.find((note) => note.text === text);
         noteLeft = true;
@@ -179,7 +181,7 @@ export function createMockApi(initialSeed = getUtcDate()) {
       if (path === '/api/share-score') {
         const already = shared;
         shared = true;
-        return ok({ ok: true, alreadyShared: already });
+        return ok({ ok: true, alreadyShared: already, url: 'https://www.reddit.com/r/nooklings/' });
       }
       if (path === '/api/place' && method === 'POST') {
         const raw = typeof input === 'object' && input !== null ? Reflect.get(input, 'place') : undefined;

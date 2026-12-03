@@ -153,6 +153,17 @@ export function generateDay(seed: string): Day {
   return { creature, place, hideout };
 }
 
+/** When the next nookling arrives: the next 00:00 UTC. */
+export function nextArrival(now = new Date()): Date {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
+}
+
+/** That time on the player's own clock, e.g. "7 PM" (8 PM in summer in New York). */
+export function arrivalLabel(now = new Date()): string {
+  const at = nextArrival(now);
+  return at.toLocaleTimeString([], at.getMinutes() ? { hour: 'numeric', minute: '2-digit' } : { hour: 'numeric' });
+}
+
 /** UTC calendar date, YYYY-MM-DD. One puzzle per UTC day. */
 export function getUtcDate(date = new Date()): string {
   return date.toISOString().slice(0, 10);

@@ -12,16 +12,19 @@ import {
   triesFor,
   twistFor,
   TWISTS,
+  arrivalLabel,
   pickedPlace,
   seedDate,
   shareGrid,
   NOTE_SLOTS,
+  noteIsBacked,
   NOTE_TEMPLATES,
   RARITY_LABELS,
   renderNote,
   SLOTS,
   templateNeedsLure,
   templateNeedsSlot,
+  type Creature,
   type Day,
   type DayStats,
   type Hedge,
@@ -423,6 +426,8 @@ function lureRow(lures: readonly Lure[]): HTMLElement[] {
 function renderShare(): void {
   els.shareButton.disabled = puzzle.shared;
   els.shareButton.textContent = puzzle.shared ? 'Shared!' : 'Share to comments';
+  const link = $<HTMLButtonElement>('#share-link');
+  link.hidden = !puzzle.shared || !puzzle.sharedUrl;
   const grid = shareGrid(game.rows).split('\n');
   els.sharePreview.replaceChildren(
     h('span', { className: 'share-label', text: puzzle.shared ? 'Your reply:' : 'No spoilers:' }),
@@ -457,6 +462,12 @@ function renderResult(): void {
   const rows = [...stats.distribution, missed];
   const mine = game.befriended ? game.rows.length - 1 : rows.length - 1;
   const max = Math.max(1, ...rows);
+  // Open on desktop, where there's room; one tap away on phones.
+  const everyone = $<HTMLDetailsElement>('#everyone');
+  if (!everyone.dataset.set) {
+    everyone.open = window.matchMedia('(min-width: 860px)').matches;
+    everyone.dataset.set = '1';
+  }
   els.bars.replaceChildren(
     ...rows.map((count, index) =>
       h('div', { className: `meter${index === mine ? ' is-mine' : ''}` }, [
@@ -530,14 +541,14 @@ function renderNaming(): void {
     els.namingCopy.replaceChildren(
       `You backed `,
       h('strong', { text: mine }),
-      `. It's your reply under the pinned comment now; upvotes there decide at 7 PM ET.`
+      `. It's your reply under the pinned comment now; upvotes there decide at ${arrivalLabel()}.`
     );
   } else {
     els.namingCopy.replaceChildren(
       h('strong', { text: species }),
       puzzle.topNames.length
-        ? ` is only its field name. Tap a favorite to back it, or suggest your own. The top name at 7 PM ET sticks.`
-        : ` is only its field name. Be the first to suggest one. The top-voted name at 7 PM ET sticks.`
+        ? ` is only its field name. Tap a favorite to back it, or suggest your own. The top name at ${arrivalLabel()} sticks.`
+        : ` is only its field name. Be the first to suggest one. The top-voted name at ${arrivalLabel()} sticks.`
     );
   }
   els.nameChips.replaceChildren(
@@ -571,8 +582,8 @@ function renderPlaceVote(): void {
   const mine = vote.mine;
   els.placeCopy.replaceChildren(
     ...(mine
-      ? ['You picked ', h('strong', { text: mine }), '. The most upvoted place at 7 PM ET is where the next one hides.']
-      : ['Where should the next nookling hide? Your pick goes in the comments, and upvotes decide at 7 PM ET.'])
+      ? ['You picked ', h('strong', { text: mine }), `. The most upvoted place at ${arrivalLabel()} is where the next one hides.`]
+      : [`Where should the next nookling hide? Your pick goes in the comments, and upvotes decide at ${arrivalLabel()}.`])
   );
   els.placeChips.replaceChildren(
     ...vote.choices.map((entry) =>
@@ -649,7 +660,7 @@ async function suggestName(raw: string): Promise<void> {
   }
 }
 
-/** Time until the next nookling (daily post at 00:00 UTC, 7 PM ET), e.g. "3h 12m". */
+/** Time until the next nookling (daily post at 00:00 UTC), e.g. "3h 12m". */
 function untilNext(now = new Date()): string {
   const next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
   const minutes = Math.max(1, Math.ceil((next - now.getTime()) / 60_000));
@@ -667,7 +678,7 @@ function renderNextStep(): void {
     els.tomorrow.replaceChildren(
       'Next nookling in ',
       h('strong', { className: 'countdown', text: untilNext() }),
-      canJoin ? ' (7 PM ET). Join so it shows up in your feed.' : ' (7 PM ET). See you then!'
+      canJoin ? ` (${arrivalLabel()}). Join so it shows up in your feed.` : ` (${arrivalLabel()}). See you then!`
     );
   };
   paint();
@@ -829,9 +840,24 @@ async function offer(): Promise<void> {
       showReveal(false);
     } else {
       const left = maxTries() - game.rows.length;
-      const loved = result.reactions.filter((r) => r === 'loves').length;
+      const hearts = (row: OfferResult) => row.reactions.filter((r) => r === 'loves').length;
+      const loved = hearts(result);
+      // Compare with the best offer so far, so the line never says "closer" after a worse one.
+      const before = Math.max(0, ...game.rows.slice(0, -1).map(hearts));
       const mood =
-        loved === 2 ? 'So close! It is almost out.' : loved === 1 ? 'It edges a little closer.' : result.reactions.includes('curious') ? 'It sniffs the air, curious.' : 'It watches you warily.';
+        loved === 2 && before < 2
+          ? 'So close! It is almost out.'
+          : loved > before
+            ? 'It edges a little closer.'
+            : loved && loved === before
+              ? 'It stays put, as close as before.'
+              : loved < before
+                ? 'It shrinks back a little. An earlier offer was warmer.'
+                : result.reactions.includes('curious')
+                  ? 'It sniffs the air, curious.'
+                  : result.reactions.includes('hush')
+                    ? 'Not a single heart. Try moving things around.'
+                    : 'It watches you warily.';
       setStatus(`${mood} ${left} ${left === 1 ? 'offer' : 'offers'} left.`);
       if (game.rows.length === 1) coachFirstOffer(result);
       if (game.rows.length === 2) void loadNotes(true);
@@ -972,8 +998,26 @@ function noteItem(note: PublicNote, index: number): HTMLLIElement {
       className: 'sticky',
       style: { '--tilt': `${index % 2 ? 0.7 : -0.6}deg`, 'animation-delay': `${index * motion.stagger}ms` },
     },
-    [h('span', { className: 'sticky-text', text: note.text }), like]
+    [hiddenTip(note.text), like]
   );
+}
+
+/** Mid-game, a tip stays blurred until tapped, like a spoiler tag. */
+function hiddenTip(text: string): HTMLElement {
+  if (game.finished) return h('span', { className: 'sticky-text', text });
+  const tip = h('button', {
+    className: 'sticky-text is-hidden',
+    attrs: { type: 'button', 'aria-label': 'Hidden tip. Tap to read it.' },
+    on: {
+      click: () => {
+        tip.classList.remove('is-hidden');
+        tip.removeAttribute('aria-label');
+        tip.setAttribute('disabled', '');
+        sound.tap();
+      },
+    },
+  }, [h('span', { className: 'tip-words', text }), h('span', { className: 'tip-cover', text: 'Tap to read' })]);
+  return tip;
 }
 
 async function fetchJournal(): Promise<JournalEntry[]> {
@@ -1024,6 +1068,17 @@ function renderHome(entries: readonly JournalEntry[]): void {
   }
 }
 
+/** Tapping a journal card says where you met it, and greets it in Home if it lives there. */
+function aboutCard(entry: JournalEntry, creature: Creature, place: string): void {
+  const name = entry.nickname ?? creature.name;
+  els.homeCaption.textContent = entry.befriended
+    ? `${name}, ${RARITY_LABELS[creature.rarity].toLowerCase()} and ${creature.temperament}. Befriended ${shortDate(entry.date)} in ${place.toLowerCase()}, in ${entry.tries} ${entry.tries === 1 ? 'offer' : 'offers'}.`
+    : `${name}, ${RARITY_LABELS[creature.rarity].toLowerCase()}. Spotted ${shortDate(entry.date)} in ${place.toLowerCase()}; it stayed in the hedge that day.`;
+  haptic(8);
+  sound.tap();
+  els.home.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
 /** "2026-12-03" -> "Dec 3". */
 function shortDate(date: string): string {
   const [, month = 1, day = 1] = date.split('-').map(Number);
@@ -1038,11 +1093,11 @@ async function loadJournal(): Promise<void> {
     const entries = await fetchJournal();
     const friends = entries.filter((entry) => entry.befriended).length;
     const atlas = atlasSummary(entries);
-    els.countPlaces.textContent = `${atlas.visited}/${atlas.total}`;
-    els.countNooklings.textContent = String(friends);
+    els.countPlaces.textContent = `${atlas.visited}/${atlas.total} visited`;
+    els.countNooklings.textContent = entries.length ? `${friends} friends · ${entries.length - friends} spotted` : '';
     renderHome(entries);
     els.atlasIntro.textContent = atlas.visited
-      ? `${atlas.visited} of ${atlas.total} visited, ${atlas.explored} fully explored. Find all 3 nooks in a place to earn its postcard.`
+      ? `${atlas.explored} of ${atlas.total} fully explored. Find all 3 nooks in a place (the dots on its card) to earn its painted postcard.${atlas.visited < atlas.total ? ' Dashed cards are places you haven’t been to yet.' : ''}`
       : 'Each place you visit gets a postcard here.';
     void renderAtlas(els.atlas, entries);
     els.journalIntro.textContent = entries.length
@@ -1052,16 +1107,18 @@ async function loadJournal(): Promise<void> {
       const { creature, place } = generateDay(entry.seed);
       els.journal.append(
         h(
-          'div',
+          'button',
           {
             className: `card${entry.befriended ? '' : ' card-spotted'}${entry.gold ? ' card-gold' : ''} card-${creature.rarity}`,
             style: { '--card-ground': place.ground, 'animation-delay': `${Math.min(index, 8) * motion.stagger}ms` },
+            attrs: { type: 'button', 'data-rarity': creature.rarity },
+            on: { click: () => aboutCard(entry, creature, place.name) },
           },
           [
             gridCanvas(creatureGrid(creature, 'idle'), 2, entry.nickname ?? creature.name),
             h('span', { className: 'card-name', text: entry.nickname ?? creature.name }),
             h('span', { className: 'card-meta' }, [
-              h('span', { text: RARITY_LABELS[creature.rarity] }),
+              h('span', { className: 'card-rarity', text: RARITY_LABELS[creature.rarity] }),
               h('span', { className: 'card-date', text: shortDate(entry.date) }),
             ]),
             h('span', {
@@ -1073,10 +1130,13 @@ async function loadJournal(): Promise<void> {
         )
       );
     });
-    const empties = (7 - (entries.length % 7)) % 7 || (entries.length === 0 ? 7 : 0);
-    for (let index = 0; index < empties; index += 1) {
-      els.journal.append(h('div', { className: 'card card-empty', text: '?' }));
-    }
+    // One open slot says when the next card can arrive.
+    els.journal.append(
+      h('div', { className: 'card card-empty' }, [
+        h('span', { className: 'card-name', text: '?' }),
+        h('span', { className: 'card-meta', text: `Next nookling at ${arrivalLabel()}` }),
+      ])
+    );
   } catch (error) {
     renderHome([]);
     els.homeCaption.textContent = 'Your friends are safe. Tap Home again to call them back.';
@@ -1103,21 +1163,16 @@ function setupNoteForm(): void {
     option.textContent = slot;
     els.noteSlot.append(option);
   });
-  const update = () => {
-    const draft = readNoteDraft();
-    els.noteLure.hidden = !templateNeedsLure(draft.template);
-    els.noteSlot.hidden = !templateNeedsSlot(draft.template);
-    els.notePreview.textContent = `"${renderNote(readNoteDraft())}"`;
-  };
-  [els.noteTemplate, els.noteLure, els.noteSlot].forEach((select) => select.addEventListener('change', update));
-  update();
+  [els.noteTemplate, els.noteLure, els.noteSlot].forEach((select) => select.addEventListener('change', updateNoteForm));
+  updateNoteForm();
+  $<HTMLButtonElement>('#note-cancel').addEventListener('click', () => toggleNoteForm(false));
 
   els.noteForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     try {
       const reply = await api('/notes', { method: 'POST', body: JSON.stringify(readNoteDraft()) });
       puzzle.noteLeft = true;
-      els.noteForm.hidden = true;
+      toggleNoteForm(false);
       setStatus(
         isRecord(reply) && reply.merged === true
           ? 'Someone already left that tip, so you gave it a ♥. It rises for the next visitor.'
@@ -1129,6 +1184,48 @@ function setupNoteForm(): void {
     }
   });
 }
+/**
+ * Tips only offer what this player saw: a lure shows up for a template only
+ * if one of their own offers backs it (see noteIsBacked).
+ */
+function updateNoteForm(): void {
+  const rows = game.rows;
+  const firstEnabled = (select: HTMLSelectElement) => [...select.options].find((option) => !option.disabled);
+  const fix = (select: HTMLSelectElement) => {
+    if (select.selectedOptions[0]?.disabled) select.value = firstEnabled(select)?.value ?? select.value;
+  };
+  for (const option of els.noteTemplate.options) {
+    const template = Number(option.value);
+    option.disabled =
+      templateNeedsLure(template) &&
+      !LURES.some((lure) => NOTE_SLOTS.some((_, slot) => noteIsBacked({ template, lure, slot }, rows)));
+  }
+  fix(els.noteTemplate);
+  const template = Number(els.noteTemplate.value) || 0;
+  for (const option of els.noteLure.options) {
+    const lure = LURES.find((item) => item === option.value);
+    option.disabled = !lure || !NOTE_SLOTS.some((_, slot) => noteIsBacked({ template, lure, slot }, rows));
+  }
+  fix(els.noteLure);
+  const lure = LURES.find((item) => item === els.noteLure.value);
+  for (const option of els.noteSlot.options) option.disabled = !noteIsBacked({ template, ...(lure ? { lure } : {}), slot: Number(option.value) }, rows);
+  fix(els.noteSlot);
+  const draft = readNoteDraft();
+  els.noteLure.hidden = !templateNeedsLure(draft.template);
+  els.noteSlot.hidden = !templateNeedsSlot(draft.template);
+  els.notePreview.textContent = `"${renderNote(draft)}"`;
+  $<HTMLButtonElement>('#note-submit').disabled = !noteIsBacked(draft, rows);
+}
+
+function toggleNoteForm(open: boolean): void {
+  els.noteForm.hidden = !open;
+  els.noteButton.hidden = open;
+  if (open) {
+    updateNoteForm();
+    els.noteTemplate.focus();
+  }
+}
+
 function readNoteDraft(): NoteDraft {
   const template = Number(els.noteTemplate.value) || 0;
   const draft: NoteDraft = { template };
@@ -1145,6 +1242,7 @@ async function share(): Promise<void> {
     const reply = await api('/share-score', { method: 'POST' });
     els.shareButton.textContent = 'Shared!';
     puzzle.shared = true;
+    if (isRecord(reply) && typeof reply.url === 'string') puzzle.sharedUrl = reply.url;
     renderShare();
     setStatus(
       isRecord(reply) && reply.alreadyShared === true
@@ -1238,6 +1336,9 @@ function bindControls(): void {
   });
   els.shareButton.addEventListener('click', () => void share());
   els.joinButton.addEventListener('click', () => void join());
+  $('#share-link').addEventListener('click', () => {
+    if (puzzle.sharedUrl) navigateTo(puzzle.sharedUrl);
+  });
   els.nameButton.addEventListener('click', () => {
     if (puzzle.namingUrl) navigateTo(puzzle.namingUrl);
   });
@@ -1249,9 +1350,7 @@ function bindControls(): void {
     showTab('journal');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
-  els.noteButton.addEventListener('click', () => {
-    els.noteForm.hidden = !els.noteForm.hidden;
-  });
+  els.noteButton.addEventListener('click', () => toggleNoteForm(true));
   $('#help-button').addEventListener('click', () => {
     journeys.helpOpened();
     showIntro();
@@ -1284,8 +1383,8 @@ async function start(): Promise<void> {
 
     const visitors = puzzle.stats.players;
     const twist = twistFor(puzzle.seed);
-    if (game.befriended) setStatus(`${todayName()} is your friend. A new one arrives at 7 PM ET.`);
-    else if (game.finished) setStatus(`${todayName()} is hiding again. A new one arrives at 7 PM ET.`);
+    if (game.befriended) setStatus(`${todayName()} is your friend. A new one arrives at ${arrivalLabel()}.`);
+    else if (game.finished) setStatus(`${todayName()} is hiding again. A new one arrives at ${arrivalLabel()}.`);
     else if (game.rows.length) setStatus(`${todayName()} is still watching you. ${maxTries() - game.rows.length} offers left.`);
     else if (twist !== 'none') setStatus(`${TWISTS[twist].name}! ${TWISTS[twist].rule}`);
     else

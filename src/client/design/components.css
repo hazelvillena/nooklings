@@ -347,6 +347,46 @@ button.window-close:hover {
   flex: 1;
 }
 
+/* A tip mid-game is a spoiler: blurred until tapped. */
+button.sticky-text {
+  position: relative;
+  display: grid;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+button.sticky-text:disabled {
+  cursor: text;
+}
+
+button.sticky-text > * {
+  grid-area: 1 / 1;
+}
+
+.sticky-text.is-hidden .tip-words {
+  filter: blur(5px);
+  user-select: none;
+}
+
+.tip-cover {
+  align-self: center;
+  justify-self: start;
+  padding: 0 var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  background: var(--color-paper);
+  border: var(--border);
+}
+
+.sticky-text:not(.is-hidden) .tip-cover {
+  display: none;
+}
+
 .chip-toggle {
   font: inherit;
   font-size: var(--text-sm);
@@ -878,12 +918,30 @@ button.window-close:hover {
   border-color: var(--color-ink-soft);
 }
 
+button.card {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* Rarity reads at a glance: a colored tag, a ring for rare, a gold frame for legendary. */
+.card-rarity {
+  padding: 0 var(--space-2);
+  color: var(--color-highlight);
+  background: var(--rarity-color, var(--color-rarity-common));
+}
+
+.card-common .card-rarity {
+  color: inherit;
+  background: none;
+}
+
 .card-rare {
-  box-shadow: inset 0 0 0 2px var(--color-rarity-rare);
+  box-shadow: inset 0 0 0 3px var(--color-rarity-rare);
 }
 
 .card-legendary {
-  box-shadow: inset 0 0 0 2px var(--color-rarity-legendary);
+  box-shadow: inset 0 0 0 3px var(--color-rarity-legendary);
 }
 
 .card-legendary:not(.card-spotted) {

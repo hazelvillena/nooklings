@@ -132,7 +132,7 @@ export async function createDailyPost(date = getUtcDate(), options: CreateOption
       `When the next nookling arrives, the top name becomes its name in everyone's Home.\n\n` +
       `**Sub goal:** make ${goal} friends with it today, together, and its card turns gold for everyone who visited.` +
       (choices.length
-        ? `\n\n**Pick tomorrow's place.** Reply \`Place: ${choices[0]}\` (or ${choices.slice(1).join(', ')}). The pick with the most upvotes at 7 PM ET is where tomorrow's nookling hides.`
+        ? `\n\n**Pick tomorrow's place.** Reply \`Place: ${choices[0]}\` (or ${choices.slice(1).join(', ')}). The pick with the most upvotes when the next nookling arrives (00:00 UTC) is where it hides.`
         : '') +
       (picked ? `\n\n*The sub picked today's place: ${picked.name}.*` : '') +
       yesterday,

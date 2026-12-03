@@ -236,6 +236,38 @@
   margin: var(--space-5) 0 var(--space-5);
 }
 
+/* The day's chart folds away on phones, where the result is long. */
+.everyone {
+  margin: var(--space-4) 0;
+}
+
+.everyone > summary {
+  min-height: var(--tap-target);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+
+.everyone > summary::-webkit-details-marker {
+  display: none;
+}
+
+.everyone > summary::before {
+  content: '▸';
+}
+
+.everyone[open] > summary::before {
+  content: '▾';
+}
+
+.everyone .meters {
+  margin-top: var(--space-2);
+}
+
 .meters::before {
   content: 'Offers each visitor needed today';
   font-size: var(--text-xs);
@@ -261,6 +293,18 @@
 
 .note-preview {
   margin: 0;
+}
+
+.result .note-hint {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--color-ink-soft);
+}
+
+.note-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
 }
 
 .next-step {
@@ -663,6 +707,25 @@
   min-width: 0;
 }
 
+/* Small phones: a tighter wordmark so the place name fits in full. */
+@media (max-width: 430px) {
+  .scene-window .window-titlebar {
+    gap: var(--space-2);
+    padding-inline: var(--space-3);
+  }
+
+  .scene-window .window-title {
+    padding: 0 var(--space-2);
+    font-size: var(--text-md);
+    letter-spacing: 1px;
+  }
+
+  .scene-window .window-meta {
+    padding: 0 var(--space-2);
+    font-size: var(--text-xs);
+  }
+}
+
 /* The sub's shared goal: one gold bar everyone fills together. */
 .sub-goal {
   margin: var(--space-4) 0 0;
@@ -746,7 +809,7 @@
   .share-box { order: 4; }
   .naming { order: 5; }
   .sub-goal { order: 6; }
-  .meters { order: 7; }
+  .everyone { order: 7; }
   .note-form { order: 8; }
   .actions-compact { order: 9; }
   .result .tomorrow { order: 10; }

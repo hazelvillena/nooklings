@@ -84,3 +84,12 @@ Soft synth sounds for taps, reactions and befriending, with one mute button. Tip
 ## The sub picks tomorrow's place
 
 The pinned comment and the result screen offer the places not seen in the last three days. `Place: X` replies with the most upvotes at 7 PM ET decide where the next nookling hides; the feed card, post title and opening line credit the sub. See ADR 0018.
+
+## Honest tips
+
+A tip can only claim what its writer saw: "The berry goes first" needs a heart for the berry in the first spot in their own offers, "Don't bother with the acorn" needs a z for it, and so on (`noteIsBacked` in `shared/rules.ts`, checked on the server too). The form only offers lures that qualify. Mid-game, tips in the Tips tab stay blurred until tapped, like a spoiler tag.
+
+## Arrival time
+
+The daily post goes up at 00:00 UTC. Every in-game time is shown on the player's own clock (7 PM in New York in winter, 8 PM in summer), never a fixed "7 PM ET".
+

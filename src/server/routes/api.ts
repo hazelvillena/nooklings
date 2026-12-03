@@ -6,6 +6,7 @@ import {
   generateDay,
   isValidNote,
   isValidOffer,
+  noteIsBacked,
   triesFor,
   twistFor,
   renderNote,
@@ -55,6 +56,12 @@ function requireIds(): { postId: string; userId: string } | undefined {
   return { postId, userId };
 }
 
+/** Link straight to one comment in this post. */
+function commentUrl(postId: string, commentId: string, subreddit: string): string {
+  if (!subreddit) return '';
+  return `https://www.reddit.com/r/${subreddit}/comments/${postId.replace(/^t3_/, '')}/comment/${commentId.replace(/^t1_/, '')}/`;
+}
+
 function isCommentId(id: string): id is `t1_${string}` {
   return id.startsWith('t1_');
 }
@@ -101,6 +108,7 @@ api.get('/puzzle', async (c) => {
     friendsToday: names.friends,
     placeVote: names.places.length ? { choices: names.places, mine: myPlace ?? null } : null,
     shared: Boolean(shared),
+    sharedUrl: shared && shared.startsWith('t1_') ? commentUrl(postId, shared, subreddit) : '',
     ...(game.finished && !game.befriended ? { answer: getAnswer(seed) } : {}),
   };
   return c.json(response);
@@ -169,6 +177,7 @@ api.post('/notes', async (c) => {
 
   const draft: unknown = await c.req.json();
   if (!isValidNote(draft)) return c.json({ error: 'That note is not valid.' }, 400);
+  if (!noteIsBacked(draft, game.rows)) return c.json({ error: 'Tips have to match what you saw today.' }, 400);
   const text = renderNote(draft);
   const { id, merged } = await addNote(ids.postId, ids.userId, text);
   // A new tip also goes in the thread as the player's own reply, behind a
@@ -300,7 +309,8 @@ api.post('/share-score', async (c) => {
 
   const game = await getGame(postId, userId);
   if (!game.finished) return c.json({ error: 'Finish today first.' }, 400);
-  if (await redis.get(keys.shared(postId, userId))) return c.json({ ok: true, alreadyShared: true });
+  const sharedBefore = await redis.get(keys.shared(postId, userId));
+  if (sharedBefore) return c.json({ ok: true, alreadyShared: true, url: sharedBefore.startsWith('t1_') ? commentUrl(postId, sharedBefore, context.subredditName ?? '') : '' });
 
   const rootId = await getRootCommentId(postId);
   if (!rootId || !isCommentId(rootId)) return c.json({ error: 'The pinned comment is missing.' }, 404);
@@ -317,5 +327,5 @@ api.post('/share-score', async (c) => {
     runAs: 'USER',
   });
   await redis.set(keys.shared(postId, userId), comment.id);
-  return c.json({ ok: true, alreadyShared: false });
+  return c.json({ ok: true, alreadyShared: false, url: commentUrl(postId, comment.id, context.subredditName ?? '') });
 });

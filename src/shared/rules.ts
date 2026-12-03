@@ -40,7 +40,7 @@ export type Twist = 'none' | 'stumper' | 'whisper';
 
 export const TWISTS: Record<Exclude<Twist, 'none'>, { name: string; rule: string; tries: number }> = {
   stumper: { name: 'Sunday Stumper', rule: 'One offer fewer than usual. Make each one count.', tries: 4 },
-  whisper: { name: 'Wednesday Whisper', rule: 'It only shows hearts; anything else is a quiet ·. You get one extra offer for it.', tries: 6 },
+  whisper: { name: 'Wednesday Whisper', rule: 'It only shows hearts; anything else is a quiet ·. You get one extra offer. Tip: keep the hearts where they are and move one lure at a time.', tries: 6 },
 };
 
 /** Daily posts (YYYY-MM-DD seeds) get the weekday's twist; practice posts never do. */
@@ -112,6 +112,28 @@ export function templateNeedsLure(template: number): boolean {
 
 export function templateNeedsSlot(template: number): boolean {
   return (NOTE_TEMPLATES[template] ?? '').includes('{slot}');
+}
+
+/**
+ * A tip must match what its writer actually saw today, so nobody can post a
+ * made-up hint or copy the answer they were shown after a miss. Whisper days'
+ * quiet dots back nothing but a heart.
+ */
+export function noteIsBacked(draft: NoteDraft, rows: readonly OfferResult[]): boolean {
+  const saw = (test: (lure: Lure, slot: number, reaction: Reaction | undefined) => boolean) =>
+    rows.some((row) => row.offer.some((lure, slot) => lure === draft.lure && test(lure, slot, row.reactions[slot])));
+  switch (draft.template) {
+    case 0:
+      return saw((_, __, reaction) => reaction === 'loves' || reaction === 'curious');
+    case 1:
+      return saw((_, __, reaction) => reaction === 'ignores');
+    case 2:
+      return saw((_, slot, reaction) => slot === draft.slot && reaction === 'loves');
+    case 3:
+      return saw((_, __, reaction) => reaction === 'curious');
+    default:
+      return true;
+  }
 }
 
 export function isValidNote(value: unknown): value is NoteDraft {

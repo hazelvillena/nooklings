@@ -67,6 +67,8 @@ export type PuzzleResponse = {
   myName: string | null;
   /** True once the player shared today's result under the pinned comment. */
   shared: boolean;
+  /** Link to that reply, once shared. */
+  sharedUrl?: string;
   /** The answer, only once the player has finished without befriending it. */
   answer?: Lure[];
   /** The sub's shared goal for today; progress is stats.befriended. */

@@ -1,5 +1,5 @@
 import { requestExpandedMode, showToast } from '@devvit/web/client';
-import { emptyHedge, generateDay, getUtcDate, HIDEOUT_LABELS, LURES, pickedPlace, TWISTS, twistFor, type Hedge } from '../shared/nooklings';
+import { emptyHedge, generateDay, getUtcDate, HIDEOUT_LABELS, LURES, arrivalLabel, pickedPlace, TWISTS, twistFor, type Hedge } from '../shared/nooklings';
 import { Scene } from './scene';
 import { applyTheme } from './design/theme';
 
@@ -29,7 +29,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-type FeedState = { seed: string; date: string; hedge: Hedge; players: number; friends: number; befriended: boolean; nickname: string; goal: number; goalMet: boolean };
+type FeedState = { seed: string; date: string; hedge: Hedge; players: number; friends: number; befriended: boolean; finished: boolean; streak: number; nickname: string; goal: number; goalMet: boolean };
 
 /** "Thu, Dec 3" from "2026-12-03"; falls back to the raw seed for demo posts. */
 function formatDate(date: string): string {
@@ -53,21 +53,23 @@ async function load(): Promise<FeedState> {
       const players = isRecord(body.stats) && typeof body.stats.players === 'number' ? body.stats.players : 0;
       const friends = isRecord(body.stats) && typeof body.stats.befriended === 'number' ? body.stats.befriended : 0;
       const befriended = isRecord(body.game) && body.game.befriended === true;
+      const finished = isRecord(body.game) && body.game.finished === true;
+      const streak = typeof body.streak === 'number' ? body.streak : 0;
       const date = typeof body.date === 'string' ? body.date : body.seed;
       const nickname = isRecord(body.nickname) && typeof body.nickname.name === 'string' ? body.nickname.name : '';
       const goal = isRecord(body.goal) && typeof body.goal.target === 'number' ? body.goal.target : 0;
       const goalMet = isRecord(body.goal) && body.goal.met === true;
-      return { seed: body.seed, date, hedge, players, friends, befriended, nickname, goal, goalMet };
+      return { seed: body.seed, date, hedge, players, friends, befriended, finished, streak, nickname, goal, goalMet };
     }
   } catch {
     // Fall back to today's date so the card is never blank.
   }
   const today = getUtcDate();
-  return { seed: today, date: today, hedge: emptyHedge(), players: 0, friends: 0, befriended: false, nickname: '', goal: 0, goalMet: false };
+  return { seed: today, date: today, hedge: emptyHedge(), players: 0, friends: 0, befriended: false, finished: false, streak: 0, nickname: '', goal: 0, goalMet: false };
 }
 
 async function start(): Promise<void> {
-  const { seed, date, hedge, players, friends, befriended, nickname, goal, goalMet } = await load();
+  const { seed, date, hedge, players, friends, befriended, finished, streak, nickname, goal, goalMet } = await load();
   const day = generateDay(seed);
   const { creature, place, hideout } = day;
   applyTheme(place, creature);
@@ -82,10 +84,17 @@ async function start(): Promise<void> {
     // only shows once you've met today's nookling.
     const stats = players ? ` ${players} visitors so far.` : ' Be the first visitor today.';
     const naming = nickname ? ` The sub is calling it ${nickname}.` : '';
+    const run = streak > 1 ? ` ${streak}-day streak.` : '';
     const long = befriended
-      ? `${creature.name} is your friend.${naming} Next one at 7 PM ET.`
-      : `Something is hiding in ${HIDEOUT_LABELS[hideout]}.${stats}`;
-    const short = befriended ? `${creature.name} is your friend` : players ? `${players} visitors so far` : 'Be the first visitor';
+      ? `${creature.name} is your friend.${run}${naming} Next one at ${arrivalLabel()}.`
+      : finished
+        ? `${creature.name} stayed in the hedge today.${naming} Next one at ${arrivalLabel()}.`
+        : `Something is hiding in ${HIDEOUT_LABELS[hideout]}.${stats}${run ? ` Keep your${run.replace('.', '')} going!` : ''}`;
+    const short = befriended
+      ? `${creature.name} is your friend${streak > 1 ? ` · ${streak}-day streak` : ''}`
+      : finished
+        ? `Next one at ${arrivalLabel()}`
+        : players ? `${players} visitors so far` : 'Be the first visitor';
     line.replaceChildren(
       Object.assign(document.createElement('span'), { className: 'line-long', textContent: long }),
       Object.assign(document.createElement('span'), { className: 'line-short', textContent: short })
@@ -97,7 +106,7 @@ async function start(): Promise<void> {
     goalText.textContent = goalMet ? `Sub goal reached: ${friends} friends!` : `Sub goal: ${friends}/${goal} friends`;
     goalLine.classList.toggle('is-met', goalMet);
   }
-  if (startButton && befriended) startButton.textContent = 'Visit home';
+  if (startButton && finished) startButton.textContent = befriended ? 'Visit home' : 'See your day';
 }
 
 void start();

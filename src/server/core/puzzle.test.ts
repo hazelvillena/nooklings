@@ -22,6 +22,7 @@ import {
   shareGrid,
   SLOTS,
   triesFor,
+  noteIsBacked,
   parsePlaceVote,
   tallyPlaces,
   winningPlace,
@@ -348,5 +349,21 @@ void describe('the sub picks tomorrow\'s place', () => {
     const offered = placeChoices(recent).map((place) => place.name);
     assert.equal(offered.length, PLACES.length - seen.size);
     assert.ok(offered.every((name) => !seen.has(name)));
+  });
+});
+
+void describe('honest tips', () => {
+  void it('only allows tips backed by what the writer saw', () => {
+    const rows = [evaluateOffer(['berry', 'acorn', 'bell'], ['berry', 'bell', 'honey'])];
+    // berry: loves in slot 0; acorn: ignores; bell: curious.
+    assert.equal(noteIsBacked({ template: 2, lure: 'berry', slot: 0 }, rows), true);
+    assert.equal(noteIsBacked({ template: 2, lure: 'berry', slot: 1 }, rows), false);
+    assert.equal(noteIsBacked({ template: 1, lure: 'acorn' }, rows), true);
+    assert.equal(noteIsBacked({ template: 1, lure: 'berry' }, rows), false);
+    assert.equal(noteIsBacked({ template: 3, lure: 'bell' }, rows), true);
+    assert.equal(noteIsBacked({ template: 0, lure: 'honey' }, rows), false);
+    assert.equal(noteIsBacked({ template: 4 }, rows), true);
+    const hushed = [evaluateOffer(['acorn', 'berry', 'bell'], ['berry', 'bell', 'honey'], 'whisper')];
+    assert.equal(noteIsBacked({ template: 1, lure: 'acorn' }, hushed), false);
   });
 });
