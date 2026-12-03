@@ -57,3 +57,24 @@ A stricter second read, out of 5, before real players: **Delightful UX 3.5, Poli
 | --- | --- | --- | --- |
 | 6 | wins 100%: 77% on offer 3, never needs offer 5 | wins 100%: 60% on 3, 20% on 4 | wins 85% |
 | 7 | wins 100%: 58% on 3, 36% on 4 | wins 100%: 44% on 3, 35% on 4, 9% on 5 | wins 82% |
+
+## Outside judging rounds (Dec 3)
+
+Each round used a fresh reviewer who hadn't seen our notes or earlier scores, played the preview on a phone and a desktop viewport, and scored the four criteria strictly (5 = among the best entries).
+
+| Round | UX | Polish | Reddit-y | Daily | Total | Fixed after it |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 3.5 | 3.5 | 4 | 3 | 14 | Answer after a miss, fair hedge, result leads with the outcome, retry on errors |
+| 2 | 3.5 | 3.5 | 3.5 | 4 | 14.5 | Name it in the game, nookling hops/wiggles/ducks per lure, countdown, Home and Places fixes |
+| 3 | 4 | 4 | 3.5 | 4.5 | 16 | Offers play twice as fast with tap to skip, nothing covers the nook, feed card shows the name race |
+| 4 | 4 | 4.5 | 3.5 | 4.5 | 16.5 | Sub goal with gold cards (ADR 0016), Share first, unique names, sorted places |
+| 5 | 4 | 4 | 4 | 4 | 16 | One clear HUD (Trust removed), weekly place rotation with no repeats, two-column desktop result |
+| 6 | 4 | 4.5 | 4 | 4.5 | 17 | Caption never covers the nookling, touch hover, failed-load screen, practice label |
+
+What every reviewer still named, and what it would take:
+
+- **The puzzle is the same every day** (UX, Daily): a weekly twist, e.g. a 4-lure Sunday or a "picky" nookling that hides one mark. Changes the rules, so it's Hazel's call.
+- **The solve is single-player; tips use in-game hearts** (Reddit-y): post tips as spoiler-tagged comments ranked by upvotes.
+- **Two postcards are in a different art style** (Polish): Riverbank and Paddy at dusk need redrawing to match.
+- **No sound** (UX): soft sounds for a heart and a befriend, with a mute.
+- **Unverified on a real device:** everything above was judged on the preview with a mock backend.
