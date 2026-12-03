@@ -23,3 +23,4 @@ One file per decision, numbered, never rewritten; supersede with a new ADR inste
 | [0017](0017-weekly-twist-sound-and-tips-as-comments.md) | A weekly twist, soft sounds, and tips that live in the comments | Accepted |
 | [0018](0018-the-sub-picks-tomorrows-place.md) | The sub picks tomorrow's place in the comments | Accepted |
 | [0019](0019-field-notes-and-one-reply-per-player.md) | Field notes, one reply per player, and a "Help the sub" card | Accepted |
+| [0020](0020-four-spot-friday-field-guide-live-tally.md) | Four-spot Friday, the sub's field guide, and a live tally | Accepted |

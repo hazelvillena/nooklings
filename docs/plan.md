@@ -42,4 +42,4 @@ Full list with the description draft: [submission.md](submission.md). Reddit log
 | --- | --- |
 | Can't playtest Reddit from the cloud | Local preview (`npm run preview`) with fake data; Reddit playtest Thursday |
 | Puzzle too hard or easy | 120 possible answers, 5 offers; tune after playtests |
-| Notes spoil the answer | Notes unlock after 2 offers; fixed phrases only |
+| Notes spoil the answer | Notes unlock after 3 offers; fixed phrases only |

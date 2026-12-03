@@ -3,7 +3,7 @@ import {
   hashString,
   pick,
   PLACES,
-  seedDate,
+  isSnowDay,
   type Hideout,
   type Place,
   type Prop,
@@ -61,12 +61,6 @@ function shadeShape(grid: Grid, color: string, m: Material, cx: number, cy: numb
 /* ------------------------------------------------------------------ */
 /* Ground, water and path                                              */
 /* ------------------------------------------------------------------ */
-
-/** Winter holidays: snow has fallen, whatever the place. */
-const SNOW_DAYS = new Set(['12-24', '12-25', '12-31', '01-01']);
-function isSnowDay(seed: string): boolean {
-  return SNOW_DAYS.has(seedDate(seed)?.slice(5) ?? '');
-}
 
 /** Fresh snow: soft drifts and flakes over the finished scene, wx/wy in world units. */
 function paintSnow(grid: Grid, seed: string, place: Place, left: number, top: number, cols: number, rows: number): void {
@@ -404,16 +398,17 @@ function hideoutGrid(hideout: Hideout, place: Place, random: () => number): { bo
       return { body: g, rimMaterial: BARK };
     }
     case 'log': {
-      rect(g, 26, 46, 172, 84, BARK.base);
-      ellipse(g, 26, 65, 7, 19, BARK.base);
-      ellipse(g, 172, 65, 9, 19, '#e0b07a');
-      ellipse(g, 172, 65, 6, 13, BARK.light);
-      ellipse(g, 172, 65, 3, 7, '#e0b07a');
-      shadeShape(g, BARK.base, BARK, 100, 65, 80, 19);
-      for (let x = 32; x < 166; x += 9) rect(g, x, 50 + (x % 3), x + 4, 50 + (x % 3), BARK.shade);
-      for (let x = 30; x < 166; x += 11) rect(g, x, 79 - (x % 2), x + 5, 79 - (x % 2), BARK.shade);
-      ellipse(g, 60, 45, 10, 3, place.hedgeLight);
-      ellipse(g, 140, 46, 7, 2.5, place.hedge);
+      // Short enough to sit whole in a phone's frame, end caps included.
+      rect(g, 48, 46, 150, 84, BARK.base);
+      ellipse(g, 48, 65, 7, 19, BARK.base);
+      ellipse(g, 150, 65, 9, 19, '#e0b07a');
+      ellipse(g, 150, 65, 6, 13, BARK.light);
+      ellipse(g, 150, 65, 3, 7, '#e0b07a');
+      shadeShape(g, BARK.base, BARK, 99, 65, 58, 19);
+      for (let x = 54; x < 144; x += 9) rect(g, x, 50 + (x % 3), x + 4, 50 + (x % 3), BARK.shade);
+      for (let x = 52; x < 144; x += 11) rect(g, x, 79 - (x % 2), x + 5, 79 - (x % 2), BARK.shade);
+      ellipse(g, 66, 45, 9, 3, place.hedgeLight);
+      ellipse(g, 132, 46, 6, 2.5, place.hedge);
       return { body: g, rimMaterial: BARK };
     }
     case 'rocks': {
@@ -423,8 +418,8 @@ function hideoutGrid(hideout: Hideout, place: Place, random: () => number): { bo
         [HOLE.x - 16, 46, 17, 13],
         [HOLE.x + 18, 44, 18, 14],
         [HOLE.x, 36, 14, 10],
-        [HOLE.x - 50, 84, 12, 8],
-        [HOLE.x + 52, 86, 12, 8],
+        [HOLE.x - 44, 88, 10, 7],
+        [HOLE.x + 46, 89, 10, 7],
       ];
       for (const [x = 0, y = 0, rx = 0, ry = 0] of boulders) {
         const one = emptyGrid(WORLD_WIDTH, WORLD_HEIGHT);

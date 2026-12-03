@@ -168,3 +168,40 @@ export async function namingUrl(postId: string): Promise<string> {
 export async function countPlaceVotes(postId: string): Promise<NameCount[]> {
   return (await countSuggestions(postId)).places ?? [];
 }
+
+export const TALLY_MARK = '\n\n---\n\n**Live tally**';
+const tallyLock = (postId: string) => `nk:tally-lock:${postId}`;
+const TALLY_EVERY_MS = 60 * 1000;
+
+/** "Pebble 12 · Moss 8 · Fig 3", or a dash when nobody has voted yet. */
+function tallyLine(counts: readonly NameCount[]): string {
+  const shown = counts.filter((entry) => entry.votes > 0).slice(0, 4);
+  return shown.length ? shown.map((entry) => `${entry.name} ${entry.votes}`).join(' · ') : 'no votes yet';
+}
+
+/**
+ * Keep a running tally at the foot of the pinned comment, so names and place
+ * picks made in the game show on Reddit too, not only in Redis. At most once
+ * a minute; best effort, it never blocks a vote.
+ */
+export async function updateTally(postId: string): Promise<void> {
+  try {
+    if (await redis.get(tallyLock(postId))) return;
+    await redis.set(tallyLock(postId), '1', { expiration: new Date(Date.now() + TALLY_EVERY_MS) });
+    const rootId = await getRootCommentId(postId);
+    if (!rootId || !isCommentId(rootId)) return;
+    await refreshNames(postId);
+    const running = await countSuggestions(postId);
+    const root = await reddit.getCommentById(rootId);
+    const base = (root.body ?? '').split(TALLY_MARK)[0] ?? '';
+    const places = running.places ?? [];
+    const time = new Date().toISOString().slice(11, 16);
+    const tally =
+      `${TALLY_MARK} (${time} UTC)\n\n` +
+      `Names: ${tallyLine(running.ranked?.map(({ name, votes }) => ({ name, votes })) ?? running.top)}` +
+      (places.length ? `\n\nTomorrow's place: ${tallyLine([...places].sort((a, b) => b.votes - a.votes))}` : '');
+    await root.edit({ text: `${base}${tally}` });
+  } catch (error) {
+    console.warn('Could not update the live tally:', error);
+  }
+}

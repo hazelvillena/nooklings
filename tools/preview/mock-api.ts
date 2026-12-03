@@ -23,12 +23,31 @@ import {
   cluesFor,
   seedDate,
   shuffled,
+  slotsFor,
+  type GuideEntry,
   type JournalEntry,
   type PlayerGame,
   type PublicNote,
 } from '../../src/shared/nooklings';
 
 export type MockReply = { status: number; body: unknown };
+
+/** Names the preview sub "chose", one per calendar day, never two alike in a row of 12. */
+const GUIDE_NAMES = ['Pebble', 'Nutmeg', 'Clover', 'Biscuit', 'Juniper', 'Mochi', 'Fig', 'Marble', 'Sprout', 'Toffee', 'Puddle', 'Wisp'];
+const GUIDE_USERS = ['mosslight', 'quiet_fern', 'kettle_kip', 'burrowbean', 'lanternmoth'];
+function sampleName(date: string): { name: string; by: string; votes: number } {
+  const day = Math.floor(Date.parse(`${date}T00:00:00Z`) / 86_400_000);
+  return { name: GUIDE_NAMES[day % GUIDE_NAMES.length] ?? 'Pebble', by: GUIDE_USERS[day % GUIDE_USERS.length] ?? 'mosslight', votes: 6 + (day % 11) };
+}
+
+/** The sub's field guide for the preview: the last 10 days, named. */
+function sampleGuide(today: string): GuideEntry[] {
+  const start = Date.parse(`${today}T00:00:00Z`);
+  return Array.from({ length: 10 }, (_, index) => {
+    const seed = new Date(start - (index + 1) * 86_400_000).toISOString().slice(0, 10);
+    return { seed, ...sampleName(seed), ...((index + 1) % 3 === 1 ? { gold: true } : {}) };
+  });
+}
 
 /**
  * A believable history for the preview: the last 8 days, plus older days
@@ -49,14 +68,14 @@ function sampleJournal(today: string): JournalEntry[] {
     if (!recent && !completesRiverbank) continue;
     if (place.name === 'Riverbank') riverbankNooks.add(hideout);
     species.add(creature.name);
-    const nicknames = ['Puddlewick', 'Pudding', 'Toffee', 'Wisp'];
-    const nickname = days <= nicknames.length ? nicknames[days - 1] : undefined;
+    const nickname = days <= 10 ? sampleName(date).name : undefined;
+    const nicknameBy = sampleName(date).by;
     entries.push({
       seed: date,
       date,
       tries: 2 + (days % 4),
       befriended: days % 5 !== 2,
-      ...(nickname ? { nickname, nicknameBy: 'quiet_fern' } : {}),
+      ...(nickname ? { nickname, nicknameBy } : {}),
       ...(days % 3 === 1 ? { gold: true } : {}),
     });
     if (!recent && riverbankNooks.size === place.hideouts.length) break;
@@ -81,7 +100,7 @@ export function createMockApi(initialSeed = getUtcDate()) {
   let journal = sampleJournal(initialSeed);
   let myName: string | null = null;
   /** A plausible naming race for the day, different per seed. */
-  const IDEAS = ['Pebble', 'Toffee', 'Biscuit', 'Sprout', 'Juniper', 'Puddle', 'Clover', 'Mochi', 'Fig', 'Nutmeg', 'Marble', 'Wisp'];
+  const IDEAS = ['Bramble', 'Pip', 'Sorrel', 'Tansy', 'Quince', 'Dumpling', 'Kipper', 'Lumen', 'Bun', 'Thimble', 'Saffron', 'Mallow'];
   const raceFor = (day: string) => {
     const picks = shuffled(createRandom(hashString(`preview-names:${day}`)), IDEAS).slice(0, 3);
     return picks.map((name, index) => ({ name, votes: [14, 9, 4][index] ?? 1 }));
@@ -102,14 +121,15 @@ export function createMockApi(initialSeed = getUtcDate()) {
     const date = seedDate(day);
     if (!date) return undefined;
     const before = getUtcDate(new Date(Date.parse(`${date}T00:00:00Z`) - 86_400_000));
-    return { species: generateDay(before).creature.name, name: raceFor(before)[0]?.name ?? 'Pebble', by: 'mosslight' };
+    const named = sampleName(before);
+    return { species: generateDay(before).creature.name, name: named.name, by: named.by };
   };
 
   /** Preview-only answer; the real one is salted on the server. */
   const dayStats = () => ({ ...stats, distribution: stats.distribution.slice(0, triesFor(seed)) });
   const GOAL = 60;
   const goal = () => ({ target: GOAL, met: stats.befriended >= GOAL });
-  const answer = () => shuffled(createRandom(hashString(`preview-answer:${seed}`)), LURES).slice(0, 3);
+  const answer = () => shuffled(createRandom(hashString(`preview-answer:${seed}`)), LURES).slice(0, slotsFor(seed));
   const ok = (body: unknown): MockReply => ({ status: 200, body });
   const fail = (status: number, error: string): MockReply => ({ status, body: { error } });
 
@@ -135,7 +155,7 @@ export function createMockApi(initialSeed = getUtcDate()) {
       if (path === '/api/puzzle') return ok({ date: seedDate(seed) ?? seed, seed, placeVote, yesterday: yesterdayFor(seed), clue: clueText(cluesFor(answer())[Math.abs(hashString(seed)) % Math.max(1, cluesFor(answer()).length)] ?? { type: 'fond', kind: 'sweet' }), game, stats: dayStats(), hedge, streak, noteLeft, subreddit: 'nooklings', joined, nickname: topNames[0] ? { ...topNames[0], by: 'quiet_fern', final: false } : null, namingUrl: 'https://www.reddit.com/r/nooklings/', topNames, myName, shared, goal: goal(), friendsToday: [{ user: 'quiet_fern', tries: 2 }, { user: 'mosslight', tries: 3 }, { user: 'kettle_kip', tries: 4 }], ...(game.finished && !game.befriended ? { answer: answer() } : {}) });
       if (path === '/api/offer' && method === 'POST') {
         const offer = typeof input === 'object' && input !== null ? Reflect.get(input, 'offer') : undefined;
-        if (!isValidOffer(offer)) return fail(400, 'Offer three different lures.');
+        if (!isValidOffer(offer, slotsFor(seed))) return fail(400, `Offer ${slotsFor(seed)} different lures.`);
         if (game.finished) return fail(409, 'You already finished today.');
         if (game.rows.some((row) => row.offer.every((lure, index) => lure === offer[index]))) return fail(409, 'You already tried exactly that. Change one lure or its spot.');
         const result = evaluateOffer(offer, answer(), twistFor(seed));
@@ -158,12 +178,12 @@ export function createMockApi(initialSeed = getUtcDate()) {
         return ok({ result, game, stats: dayStats(), hedge, streak, goal: goal(), ...(game.finished && !game.befriended ? { answer: answer() } : {}) });
       }
       if (path === '/api/notes' && method === 'GET') {
-        return ok({ locked: !game.finished && game.rows.length < 2, notes: [...notes].sort((a, b) => b.likes - a.likes) });
+        return ok({ locked: !game.finished && game.rows.length < 3, notes: [...notes].sort((a, b) => b.likes - a.likes) });
       }
       if (path === '/api/notes' && method === 'POST') {
-        if (!isValidNote(input)) return fail(400, 'That note is not valid.');
+        if (!isValidNote(input, slotsFor(seed))) return fail(400, 'That note is not valid.');
         if (!noteIsBacked(input, game.rows)) return fail(400, 'Tips have to match what you saw today.');
-        const text = renderNote(input);
+        const text = renderNote(input, slotsFor(seed));
         const same = notes.find((note) => note.text === text);
         noteLeft = true;
         const inReply = !shared;
@@ -184,7 +204,7 @@ export function createMockApi(initialSeed = getUtcDate()) {
         }
         return ok({ likes: note.likes });
       }
-      if (path === '/api/journal') return ok({ entries: journal });
+      if (path === '/api/journal') return ok({ entries: journal, guide: sampleGuide(seedDate(seed) ?? getUtcDate()) });
       if (path === '/api/subscribe' && method === 'POST') {
         joined = true;
         return ok({ ok: true });

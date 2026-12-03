@@ -155,7 +155,8 @@
 .dish {
   flex: 1;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: var(--space-3);
 }
 
@@ -704,7 +705,21 @@
   }
 
   #play-area .dish-row {
+    grid-column: 1;
+    grid-row: 2;
     margin-top: 0;
+  }
+
+  /* The field note is one slim line across the top, not a tall empty box. */
+  #play-area .field-note {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    margin-bottom: var(--space-3);
+  }
+
+  #play-area .basket {
+    grid-column: 2;
+    grid-row: 2;
   }
 
   /* Spots as tall as the lure tiles, so the toolbar reads as one row. */
@@ -724,6 +739,7 @@
 
   #play-area .legend-line {
     grid-column: 1 / -1;
+    grid-row: 3;
   }
 
   .panel {
@@ -933,3 +949,128 @@
   background: var(--color-ink);
 }
 
+
+/* Short phones: tighten the how-to-play card and keep "Let's go" in reach. */
+#intro[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+#intro > * {
+  flex-shrink: 0;
+}
+
+#intro > .steps {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: var(--space-2);
+}
+
+@media (max-height: 640px) {
+  #intro .steps {
+    gap: var(--space-3);
+    padding-top: var(--space-4);
+  }
+
+  #intro .steps li {
+    grid-template-columns: 80px 1fr;
+    gap: var(--space-3);
+    font-size: var(--text-sm);
+  }
+
+  #intro .modal-cta {
+    margin-block: var(--space-3) var(--space-4);
+  }
+}
+
+/* Phones: the caption docks under the world as a strip, so it never covers
+   the nook or the path. Wide screens keep it floating on the scene. */
+@media (max-width: 600px) {
+  .scene-window {
+    grid-template-rows: auto 1fr auto;
+  }
+
+  .scene-window .status,
+  .shell:has(#result:not([hidden])) .scene-window .status {
+    grid-area: 3 / 1;
+    align-self: stretch;
+    justify-self: stretch;
+    max-width: none;
+    margin: 0;
+    border: 0;
+    border-top: var(--border);
+    box-shadow: none;
+  }
+}
+
+/* The sub's field guide: one slim row per named nookling. */
+.guide {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.guide-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-ink);
+  font: inherit;
+  text-align: left;
+  background: var(--color-paper);
+  border: 1px dashed var(--color-paper-line);
+}
+
+button.guide-row {
+  border-style: solid;
+  border-color: var(--color-ink);
+  cursor: pointer;
+}
+
+button.guide-row:hover,
+button.guide-row:focus-visible {
+  background: var(--color-highlight);
+}
+
+.guide-row.is-gold {
+  background: var(--color-sticky);
+}
+
+.guide-row canvas {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  image-rendering: pixelated;
+}
+
+.guide-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.guide-name {
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+}
+
+.guide-meta {
+  font-size: var(--text-xs);
+  color: var(--color-ink-soft);
+}
+
+.guide-mine {
+  flex: none;
+  padding: 0 var(--space-2);
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  border: var(--border);
+  background: var(--color-highlight);
+}

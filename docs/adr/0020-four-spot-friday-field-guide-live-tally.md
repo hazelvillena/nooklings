@@ -1,0 +1,24 @@
+# 0020. Four-spot Friday, the sub's field guide, and a live tally
+
+- Status: Accepted
+- Date: 2026-12-03
+
+## Context
+
+Judge 11 scored 16.5 of 20 and named the gaps: the core loop is the same every day but two; names the sub picks only show in each player's own journal; picks made in the game count in Redis but are invisible on Reddit; the feed card shows an empty hole; on phones the caption covers the scene and wide hideouts are cropped; holidays are snow on a summer meadow; tips unlock early enough to give a slot away.
+
+## Decision
+
+- **Four-spot Friday.** Fridays the nookling wants 4 different lures in 4 spots, with the usual 5 offers (`twistFor` returns `four`; `slotsFor(seed)` gives 3 or 4). Offers, tips ("second", "third") and the dish follow the day's spot count. A careful solver still wins every game in 5 (unit test); people have more to keep track of.
+- **The sub's field guide.** `/api/journal` also returns `guide`: every nookling the sub has named (`nk:names`), newest first, who named it, and gold days. Home lists it under the journal; ones you met open their card.
+- **Live tally.** After a name or place vote from the game, the pinned comment's foot is rewritten with the running name and place counts, at most once a minute (`updateTally`, lock `nk:tally-lock:{post}`). The sub-goal line is kept above it.
+- **Eyes in the dark.** Before anyone has offered, the silhouette in the hole has two glowing eyes (the pixels that change when it blinks; sleepy eyes light their lids). The silhouette sits a little higher so the eyes clear every rim.
+- **Phones.** The caption docks under the world as a strip. The log and rocks hideouts were trimmed and the crop widened to 120 art pixels, so every hideout sits whole in a phone frame.
+- **Holidays.** On Dec 24, 25, 31 and Jan 1 the place itself is snowed in (pale ground, holly, icy water). Every holiday visitor wears a striped scarf in the day's colors.
+- **Tips** unlock after 3 offers instead of 2.
+
+## Consequences
+
+- One more weekday plays differently; three of seven days now change a rule.
+- The pinned comment changes during the day; its first part never does.
+- The tally can lag a vote by up to a minute.

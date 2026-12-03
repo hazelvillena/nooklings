@@ -14,11 +14,15 @@ import { haptic, motion, wait } from './design/motion';
  */
 const MAX_DROPPED_LURES = 9;
 /** Narrowest slice of the world a cropped (phone) scene may show, in art pixels. */
-const MIN_COLS = 112;
+const MIN_COLS = 120;
 /** How long the nookling's hop, wiggle or duck lasts after each reaction. */
 const JOLT_MS = 420;
 /** Half-width around the hole that dropped lures keep clear of, in art pixels. */
 const NOOK_CLEAR = 28;
+/** Warm glow for eyes watching from a dark hole. */
+const EYE_GLINT = '#ffe27a';
+/** The row a nookling's eyes sit on, in its 32x32 sprite (see drawFace). */
+const EYE_ROW = 18;
 
 type Bubble = { reaction: Reaction; until: number };
 type Flying = { lure: Lure; start: number; duration: number };
@@ -262,6 +266,16 @@ export class Scene {
     let grid = this.silhouetteCache.get(key);
     if (!grid) {
       grid = silhouette(this.creatureFor(key), this.day.place.hedgeShade);
+      if (key === 'idle') {
+        // Two eyes shine out of the dark: the pixels that change when it blinks.
+        const open = this.creatureFor('idle');
+        const shut = this.creatureFor('blink');
+        const blinks = (x: number, y: number) => open[y]?.[x] !== shut[y]?.[x] && Boolean(open[y]?.[x]);
+        // Sleepy eyes never change when it blinks: light their closed lids instead.
+        const sleepy = !open.some((row, y) => row.some((_, x) => blinks(x, y)));
+        const lid = (x: number, y: number) => sleepy && y === EYE_ROW && x >= 10 && x <= 22 && open[y]?.[x] === INK;
+        grid = grid.map((row, y) => row.map((color, x) => (blinks(x, y) || lid(x, y) ? EYE_GLINT : color)));
+      }
       this.silhouetteCache.set(key, grid);
     }
     return grid;
@@ -298,7 +312,7 @@ export class Scene {
       drawGrid(ctx, sprite, left, y, { scale: s });
       headTop = y;
     } else {
-      const visible = 22 + this.reveal * 3.3;
+      const visible = 26 + this.reveal * 2;
       const [joltX, joltY] = this.joltOffset(time);
       const top = Math.round(HOLE_BOTTOM - visible) + bob + joltY;
       const shown = this.reveal < 0.5 ? this.silhouetteFor(expression) : sprite;

@@ -11,6 +11,7 @@ import {
   triesFor,
   twistFor,
   renderNote,
+  slotsFor,
   parseNameSuggestion,
   tipComment,
   shareGrid,
@@ -19,7 +20,7 @@ import {
 } from '../../shared/nooklings';
 import { getAnswer, getClue } from '../core/puzzle';
 import { getPostDate, getPostSeed, getRootCommentId, isDemoPost, previousDailySeed } from '../core/post';
-import { finalNames, namesFor, namingUrl, refreshNames } from '../core/naming';
+import { finalNames, namesFor, namingUrl, refreshNames, TALLY_MARK, updateTally } from '../core/naming';
 import {
   addNote,
   addToJournal,
@@ -50,7 +51,7 @@ import {
 export const api = new Hono();
 
 /** Notes unlock after this many offers, so they help the stuck, not the fresh. */
-const NOTES_UNLOCK_AFTER = 2;
+const NOTES_UNLOCK_AFTER = 3;
 
 function requireIds(): { postId: string; userId: string } | undefined {
   const { postId, userId } = context;
@@ -133,9 +134,8 @@ api.post('/offer', async (c) => {
 
   const body: unknown = await c.req.json();
   const offer: unknown = typeof body === 'object' && body !== null ? Reflect.get(body, 'offer') : undefined;
-  if (!isValidOffer(offer)) return c.json({ error: 'Offer three different lures.' }, 400);
-
   const [seed, date, game] = await Promise.all([getPostSeed(postId), getPostDate(postId), getGame(postId, userId)]);
+  if (!isValidOffer(offer, slotsFor(seed))) return c.json({ error: `Offer ${slotsFor(seed)} different lures.` }, 400);
   if (game.finished) return c.json({ error: 'You already finished today.' }, 409);
   if (game.rows.some((row) => row.offer.every((lure, index) => lure === offer[index]))) {
     return c.json({ error: 'You already tried exactly that. Change one lure or its spot.' }, 409);
@@ -191,9 +191,10 @@ api.post('/notes', async (c) => {
   if (await hasLeftNote(ids.postId, ids.userId)) return c.json({ error: 'You already left a note today.' }, 409);
 
   const draft: unknown = await c.req.json();
-  if (!isValidNote(draft)) return c.json({ error: 'That note is not valid.' }, 400);
+  const seed = await getPostSeed(ids.postId);
+  if (!isValidNote(draft, slotsFor(seed))) return c.json({ error: 'That note is not valid.' }, 400);
   if (!noteIsBacked(draft, game.rows)) return c.json({ error: 'Tips have to match what you saw today.' }, 400);
-  const text = renderNote(draft);
+  const text = renderNote(draft, slotsFor(seed));
   const { id, merged } = await addNote(ids.postId, ids.userId, text);
   // One reply per player: a tip left before sharing rides along in the share
   // reply (behind a spoiler tag) instead of posting a comment of its own.
@@ -219,6 +220,9 @@ api.post('/subscribe', async (c) => {
   return c.json({ ok: true });
 });
 
+/** Field guide pages sent with the journal; older names stay in Redis. */
+const GUIDE_LIMIT = 60;
+
 api.get('/journal', async (c) => {
   const userId = context.userId;
   if (!userId) return c.json({ error: 'Sign in to see your journal.' }, 401);
@@ -232,6 +236,11 @@ api.get('/journal', async (c) => {
         ...(gold[entry.seed] ? { gold: true } : {}),
       };
     }),
+    // The sub's field guide: every nookling the community has named, newest first.
+    guide: Object.entries(names)
+      .map(([seed, nickname]) => ({ seed, name: nickname.name, by: nickname.by, votes: nickname.votes, ...(gold[seed] ? { gold: true } : {}) }))
+      .sort((a, b) => b.seed.localeCompare(a.seed))
+      .slice(0, GUIDE_LIMIT),
   });
 });
 
@@ -241,7 +250,10 @@ async function announceGoal(postId: string): Promise<void> {
     const rootId = await getRootCommentId(postId);
     if (!rootId || !isCommentId(rootId)) return;
     const root = await reddit.getCommentById(rootId);
-    await root.edit({ text: `${root.body}\n\n---\n\n**Sub goal reached!** Today's card turns gold in everyone's Home. Thank you all.` });
+    // The goal line goes above the live tally, which is rewritten as votes come in.
+    const goal = `\n\n---\n\n**Sub goal reached!** Today's card turns gold in everyone's Home. Thank you all.`;
+    const body = root.body ?? '';
+    await root.edit({ text: body.includes(TALLY_MARK) ? body.replace(TALLY_MARK, `${goal}${TALLY_MARK}`) : `${body}${goal}` });
   } catch (error) {
     console.warn('Could not announce the sub goal:', error);
   }
@@ -281,6 +293,7 @@ api.post('/name', async (c) => {
   else await reddit.submitComment({ id: rootId, text: `Name: ${name}`, runAs: 'USER' });
   await redis.set(keys.named(postId, userId), name);
   await refreshNames(postId);
+  await updateTally(postId);
   return c.json({ ok: true, name });
 });
 
@@ -306,6 +319,7 @@ api.post('/place', async (c) => {
   await redis.hIncrBy(keys.placeBacks(postId), place, 1);
   await redis.set(keys.placed(postId, userId), place);
   await refreshNames(postId);
+  await updateTally(postId);
   return c.json({ ok: true, place });
 });
 

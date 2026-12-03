@@ -427,7 +427,7 @@ async function stressNetwork(browser) {
         body: JSON.stringify({ error: 'Server hiccup' }),
       })
     );
-    await p.goto(`${base}/game.html?seed=2026-12-11`);
+    await p.goto(`${base}/game.html?seed=2026-12-12`);
     await sleep(p, 1500);
     await p.evaluate(() => document.querySelector('#intro-start')?.click());
     await sleep(p, 300);

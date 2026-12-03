@@ -50,7 +50,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function isOfferResult(value: unknown): value is OfferResult {
   return (
     isRecord(value) &&
-    isValidOffer(value.offer) &&
+    (isValidOffer(value.offer) || isValidOffer(value.offer, 4)) &&
     Array.isArray(value.reactions) &&
     value.reactions.every(isReaction) &&
     typeof value.befriended === 'boolean'

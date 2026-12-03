@@ -317,6 +317,7 @@ export function creatureGrid(creature: Creature, expression: Expression = 'idle'
   ellipse(grid, cx + 4, footY, 2, 1.2, feet);
 
   drawFace(grid, creature, expression, cx, cy - 1);
+  if (creature.scarf) drawScarf(grid, creature.scarf, cx, cy, shape.rx, shape.ry);
   const drawn = outline(grid);
   // Legendary nooklings carry a few sparkles with them, wherever they go.
   if (creature.rarity === 'legendary') {
@@ -325,6 +326,20 @@ export function creatureGrid(creature: Creature, expression: Expression = 'idle'
     }
   }
   return drawn;
+}
+
+/** A holiday scarf: a striped band under the face and one end hanging down. */
+function drawScarf(grid: Grid, [stripe, trim]: readonly [string, string], cx: number, cy: number, rx: number, ry: number): void {
+  for (const dy of [3, 4]) {
+    const y = cy + dy;
+    const half = Math.floor(rx * Math.sqrt(Math.max(0, 1 - (dy / ry) ** 2)));
+    for (let x = cx - half; x <= cx + half; x += 1) {
+      if (get(grid, x, y) !== null) set(grid, x, y, Math.floor((x - cx + 32) / 2) % 2 ? trim : stripe);
+    }
+  }
+  for (let dy = 5; dy <= 8; dy += 1) {
+    for (const dx of [3, 4]) set(grid, cx + dx, cy + dy, dy === 8 ? trim : stripe);
+  }
 }
 
 function drawFace(grid: Grid, creature: Creature, expression: Expression, cx: number, cy: number): void {

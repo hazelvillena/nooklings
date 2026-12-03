@@ -19,7 +19,7 @@ Built on Devvit Web for Reddit's Game of the Day Hackathon 2026.
 ## Why it's fun together
 
 - **The growing hedge:** lures from everyone's missed offers pile up in the scene, bare at midnight, full by evening.
-- **Field notes:** one note per finisher, from fixed phrases. Unlocks for others after 2 offers; likes rank them.
+- **Field notes:** one note per finisher, from fixed phrases. Unlocks for others after 3 offers; likes rank them.
 - **One pinned comment:** results are posted as your reply, and the thread names each day's species.
 - **Home and streaks:** a new friend moves in every day you win.
 

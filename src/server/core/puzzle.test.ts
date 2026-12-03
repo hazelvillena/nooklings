@@ -20,7 +20,6 @@ import {
   PLACES,
   renderNote,
   shareGrid,
-  SLOTS,
   triesFor,
   noteIsBacked,
   cluesFor,
@@ -34,6 +33,8 @@ import {
   seedWithPlace,
   twistFor,
   TWISTS,
+  slotsFor,
+  isSnowDay,
   MAX_TRIES,
   type Lure,
 } from '../../shared/nooklings';
@@ -62,13 +63,13 @@ void describe('isValidOffer', () => {
 });
 
 void describe('getAnswer', () => {
-  void it('is stable for a seed and always three different lures', () => {
+  void it('is stable for a seed and always the day\'s number of different lures', () => {
     for (let day = 1; day <= 60; day += 1) {
       const seed = `2026-12-${String(day).padStart(2, '0')}`;
       const answer = getAnswer(seed);
       assert.deepEqual(answer, getAnswer(seed));
-      assert.equal(answer.length, SLOTS);
-      assert.equal(new Set(answer).size, SLOTS);
+      assert.equal(answer.length, slotsFor(seed));
+      assert.equal(new Set(answer).size, slotsFor(seed));
       assert.ok(answer.every((lure) => LURES.includes(lure)));
     }
   });
@@ -389,3 +390,61 @@ void describe('field notes', () => {
   });
 });
 
+
+void describe('Four-spot Friday', () => {
+  void it('asks for 4 different lures on Fridays only', () => {
+    assert.equal(twistFor('2026-12-11'), 'four');
+    assert.equal(slotsFor('2026-12-11'), 4);
+    assert.equal(slotsFor('2026-12-10'), 3);
+    const answer = getAnswer('2026-12-11');
+    assert.equal(answer.length, 4);
+    assert.equal(new Set(answer).size, 4);
+    assert.ok(isValidOffer(['berry', 'acorn', 'bell', 'lamp'], 4));
+    assert.ok(!isValidOffer(['berry', 'acorn', 'bell'], 4));
+    assert.ok(!isValidOffer(['berry', 'acorn', 'bell', 'lamp']));
+  });
+
+  void it('names 4 spots in tips', () => {
+    assert.ok(isValidNote({ template: 2, lure: 'bell', slot: 3 }, 4));
+    assert.ok(!isValidNote({ template: 2, lure: 'bell', slot: 3 }));
+    assert.equal(renderNote({ template: 2, lure: 'bell', slot: 1 }, 4), 'The bell goes second.');
+  });
+
+  void it('stays winnable in 5 offers for a careful player', () => {
+    const all: Lure[][] = [];
+    for (const a of LURES) for (const b of LURES) for (const c of LURES) for (const d of LURES) {
+      if (new Set([a, b, c, d]).size === 4) all.push([a, b, c, d]);
+    }
+    const key = (offer: Lure[], answer: Lure[]) => evaluateOffer(offer, answer).reactions.join();
+    let wins = 0;
+    for (const answer of all) {
+      let left = all;
+      for (let turn = 0; turn < TWISTS.four.tries; turn++) {
+        let best = left[0]!;
+        if (turn > 0) {
+          let bestWorst = Infinity;
+          for (const guess of left) {
+            const groups = new Map<string, number>();
+            for (const maybe of left) groups.set(key(guess, maybe), (groups.get(key(guess, maybe)) ?? 0) + 1);
+            const worst = Math.max(...groups.values());
+            if (worst < bestWorst) [best, bestWorst] = [guess, worst];
+          }
+        }
+        if (best.join() === answer.join()) { wins++; break; }
+        const seen = key(best, answer);
+        left = left.filter((maybe) => key(best, maybe) === seen);
+      }
+    }
+    assert.ok(wins / all.length >= 0.95);
+  });
+});
+
+void describe('holiday visitors', () => {
+  void it('wear a scarf, and winter holidays bring snow', () => {
+    assert.ok(generateDay('2026-12-25').creature.scarf);
+    assert.equal(generateDay('2026-12-10').creature.scarf, undefined);
+    assert.ok(isSnowDay('2026-12-25'));
+    assert.ok(!isSnowDay('2026-10-31'));
+    assert.notEqual(generateDay('2026-12-25').place.ground, PLACES.find((place) => place.name === generateDay('2026-12-25').place.name)?.ground);
+  });
+});

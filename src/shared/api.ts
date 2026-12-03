@@ -30,6 +30,9 @@ export type JournalEntry = {
   gold?: boolean;
 };
 
+/** One page of the sub's field guide: a nookling the community named. */
+export type GuideEntry = { seed: string; name: string; by: string; votes: number; gold?: boolean };
+
 /** A player who shared a win today, read from their reply under the pinned comment. */
 export type FriendReply = { user: string; tries: number };
 
@@ -92,6 +95,6 @@ export function emptyHedge(): Hedge {
 
 /** Spoiler-free result line for sharing: one symbol per reaction. */
 export function shareGrid(rows: OfferResult[]): string {
-  const symbols: Record<Reaction, string> = { loves: '❤️', curious: '💛', ignores: '🤍', hush: '▫️' };
+  const symbols: Record<Reaction, string> = { loves: '❤️', curious: '💛', ignores: '🤍', hush: '⬜' };
   return rows.map((row) => row.reactions.map((reaction) => symbols[reaction]).join('')).join('\n');
 }

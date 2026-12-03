@@ -58,7 +58,7 @@ async function load(): Promise<FeedState> {
       // The newest player who shared a win, for a social nudge before you play.
       const first: unknown = Array.isArray(body.friendsToday) ? body.friendsToday[0] : undefined;
       const y = body.yesterday;
-      const yesterday = isRecord(y) && typeof y.name === 'string' && typeof y.by === 'string' && typeof y.species === 'string' ? `Yesterday's ${y.species} is now ${y.name}, named by u/${y.by}.` : '';
+      const yesterday = isRecord(y) && typeof y.name === 'string' && typeof y.by === 'string' && typeof y.species === 'string' ? `Yesterday's ${y.species} is now ${y.name} (named by u/${y.by}).` : '';
       const latest = isRecord(first) && typeof first.user === 'string' && typeof first.tries === 'number' ? `u/${first.user} made friends in ${first.tries} ${first.tries === 1 ? "offer" : "offers"}.` : '';
       const date = typeof body.date === 'string' ? body.date : body.seed;
       const nickname = isRecord(body.nickname) && typeof body.nickname.name === 'string' ? body.nickname.name : '';
@@ -85,18 +85,17 @@ async function start(): Promise<void> {
     else if (finished) scene.setReveal(3, true);
   }
   const twist = twistFor(seed);
-  if (dateLine) dateLine.textContent = `${formatDate(date)} · ${place.name}${pickedPlace(seed) ? " (the sub's pick)" : ''}${specialDay(seed) ? ` · ${specialDay(seed)}` : ''}${twist === 'none' ? '' : ` · ${TWISTS[twist].name}`}`;
+  const run = streak > 1 ? ` Keep your ${streak}-day streak going!` : '';
+  if (dateLine) dateLine.textContent = `${formatDate(date)} · ${place.name}${pickedPlace(seed) ? " (the sub's pick)" : ''}${twist === 'none' ? '' : ` · ${TWISTS[twist].name}`}`;
   if (line) {
-    // One hook line, then the sub's shared goal as a small bar. The name race
-    // only shows once you've met today's nookling.
-    const stats = players ? ` ${players} visitors so far.` : ' Be the first visitor today.';
-    const naming = nickname ? ` The sub is calling it ${nickname}.` : '';
-    const run = streak > 1 ? ` ${streak}-day streak.` : '';
+    // One short hook (two lines on a phone), then the sub's goal as a bar.
+    const naming = nickname ? ` The sub calls it ${nickname}.` : '';
+    const social = yesterday || latest;
     const long = befriended
-      ? `${creature.name} is your friend.${run}${naming} Next one at ${arrivalLabel()}.`
+      ? `${creature.name} is your friend.${naming} Next one at ${arrivalLabel()}.`
       : finished
-        ? `${creature.name} stayed in the hedge today.${naming} Next one at ${arrivalLabel()}.`
-        : `${specialDay(seed) ? `A legendary ${specialDay(seed)?.toLowerCase()} is hiding in ${HIDEOUT_LABELS[hideout]}!` : `Something is hiding in ${HIDEOUT_LABELS[hideout]}.`}${stats}${yesterday || latest ? ` ${yesterday || latest}` : ''}${run ? ` Keep your${run.replace('.', '')} going!` : ''}`;
+        ? `${creature.name} stayed hidden today.${naming} Next one at ${arrivalLabel()}.`
+        : `${specialDay(seed) ? `A legendary ${specialDay(seed)?.toLowerCase()} is in ${HIDEOUT_LABELS[hideout]}!` : `Eyes are watching from ${HIDEOUT_LABELS[hideout]}.`}${social ? ` ${social}` : run || (players ? '' : ' Be the first visitor today.')}`;
     const short = befriended
       ? `${creature.name} is your friend${streak > 1 ? ` · ${streak}-day streak` : ''}`
       : finished

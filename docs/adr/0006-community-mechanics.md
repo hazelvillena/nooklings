@@ -10,7 +10,7 @@
 ## Decision
 
 - Lures a nookling ignores fall into the hedge for everyone (`nk:hedge:{post}`), drawn in the scene and the feed card.
-- After finishing, a player may leave one note built from fixed phrases; notes unlock for others after 2 offers and are ranked by likes.
+- After finishing, a player may leave one note built from fixed phrases; notes unlock for others after 3 offers and are ranked by likes.
 - Shared results are the player's own reply under a distinguished, pinned comment on the game post, which also invites name suggestions.
 
 ## Consequences

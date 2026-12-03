@@ -18,12 +18,12 @@ import {
   specialDay,
   shareGrid,
   NOOK_NAMES,
-  NOTE_SLOTS,
+  noteSlots,
   noteIsBacked,
   NOTE_TEMPLATES,
   RARITY_LABELS,
   renderNote,
-  SLOTS,
+  slotsFor,
   templateNeedsLure,
   templateNeedsSlot,
   type Creature,
@@ -32,6 +32,7 @@ import {
   type Day,
   type DayStats,
   type Hedge,
+  type GuideEntry,
   type JournalEntry,
   type Lure,
   type NoteDraft,
@@ -127,6 +128,9 @@ const els = {
   friendsToday: $<HTMLParagraphElement>('#friends-today'),
   countNooklings: $<HTMLSpanElement>('#count-nooklings'),
   countPlaces: $<HTMLSpanElement>('#count-places'),
+  countGuide: $<HTMLSpanElement>('#count-guide'),
+  guide: $<HTMLOListElement>('#guide'),
+  guideIntro: $<HTMLParagraphElement>('#guide-intro'),
   atlas: $<HTMLDivElement>('#atlas'),
   atlasIntro: $<HTMLParagraphElement>('#atlas-intro'),
 };
@@ -176,10 +180,15 @@ async function api(path: string, init?: RequestInit): Promise<unknown> {
   return body;
 }
 
+/** An offer of 3 lures, or 4 on Four-spot Friday. */
+function isAnyOffer(value: unknown): value is Lure[] {
+  return isValidOffer(value) || isValidOffer(value, 4);
+}
+
 function isOfferResult(value: unknown): value is OfferResult {
   return (
     isRecord(value) &&
-    isValidOffer(value.offer) &&
+    isAnyOffer(value.offer) &&
     Array.isArray(value.reactions) &&
     value.reactions.every(isReaction) &&
     typeof value.befriended === 'boolean' &&
@@ -229,7 +238,7 @@ function isPuzzle(value: unknown): value is PuzzleResponse {
     value.topNames.every(isNameCount) &&
     (value.myName === null || typeof value.myName === 'string') &&
     typeof value.shared === 'boolean' &&
-    (value.answer === undefined || isValidOffer(value.answer)) &&
+    (value.answer === undefined || isAnyOffer(value.answer)) &&
     isSubGoal(value.goal) &&
     Array.isArray(value.friendsToday) &&
     value.friendsToday.every((item) => isRecord(item) && typeof item.user === 'string' && typeof item.tries === 'number') &&
@@ -312,6 +321,7 @@ function renderTwist(): void {
   badge.title = rule;
   note.hidden = false;
   note.replaceChildren(h('strong', { text: `Today is ${name}. ` }), rule);
+  if (twist === 'four') $<HTMLSpanElement>('#intro-order').textContent = 'It wants a secret 4 lures today, each in its own spot: 1st to 4th.';
   if (twist === 'whisper') {
     els.legend.replaceChildren(
       h('span', { className: 'legend-item' }, [h('span', { className: 'mark mark-loves', text: '♥' }), ' right spot']),
@@ -329,6 +339,11 @@ function renderFieldNote(): void {
 }
 
 /** Offers allowed today (4 on Sunday Stumper, 6 on Wednesday Whisper, else 5). */
+/** Spots in today's dish: 4 on Four-spot Friday, otherwise 3. */
+function slots(): number {
+  return slotsFor(puzzle.seed);
+}
+
 function maxTries(): number {
   return triesFor(puzzle.seed);
 }
@@ -343,8 +358,9 @@ function warmth(reactions: readonly Reaction[]): number {
   return reactions.reduce((sum, reaction) => sum + (reaction === 'loves' ? 1 : reaction === 'curious' ? 0.5 : 0), 0);
 }
 
+/** 0 to 3, however many spots today has, so it peeks out at the same pace. */
 function trustLevel(rows: OfferResult[] = game.rows): number {
-  return rows.reduce((best, row) => Math.max(best, warmth(row.reactions)), 0);
+  return (rows.reduce((best, row) => Math.max(best, warmth(row.reactions)), 0) * 3) / slots();
 }
 
 /**
@@ -412,7 +428,7 @@ function renderBasket(): void {
   );
 
   els.dish.replaceChildren(
-    ...Array.from({ length: SLOTS }, (_, index) => {
+    ...Array.from({ length: slots() }, (_, index) => {
       const lure = picks[index];
       const slot = h('button', {
         className: `slot${lure ? ' is-filled' : ''}${!lure && index === picks.length ? ' is-next' : ''}`,
@@ -426,10 +442,10 @@ function renderBasket(): void {
   );
 
   const repeat = alreadyTried(picks);
-  const ready = picks.length === SLOTS && !busy && !game.finished && !repeat;
+  const ready = picks.length === slots() && !busy && !game.finished && !repeat;
   if (ready && els.offerButton.disabled) replay(els.offerButton, 'is-ready');
   els.offerButton.disabled = !ready;
-  els.offerButton.textContent = busy ? '...' : repeat ? 'Tried that' : ready ? 'Offer!' : `Pick ${SLOTS - picks.length}`;
+  els.offerButton.textContent = busy ? '...' : repeat ? 'Tried that' : ready ? 'Offer!' : `Pick ${slots() - picks.length}`;
   els.offerButton.title = repeat ? 'You already offered exactly this. Change one lure or its spot.' : '';
 }
 
@@ -820,7 +836,7 @@ function closeIntro(): void {
 function toggleLure(lure: Lure): void {
   if (game.finished || busy) return;
   const removing = picks.includes(lure);
-  if (!removing && picks.length >= SLOTS) return;
+  if (!removing && picks.length >= slots()) return;
   picks = removing ? picks.filter((item) => item !== lure) : [...picks, lure];
   els.status.querySelector('.coach-line')?.remove();
   haptic(6);
@@ -830,11 +846,11 @@ function toggleLure(lure: Lure): void {
 
 /** True when this exact offer was already made today: it would only waste a try. */
 function alreadyTried(lures: readonly Lure[]): boolean {
-  return lures.length === SLOTS && game.rows.some((row) => row.offer.every((lure, index) => lure === lures[index]));
+  return lures.length === slots() && game.rows.some((row) => row.offer.every((lure, index) => lure === lures[index]));
 }
 
 async function offer(): Promise<void> {
-  if (picks.length !== SLOTS || busy || alreadyTried(picks)) return;
+  if (picks.length !== slots() || busy || alreadyTried(picks)) return;
   busy = true;
   const offered = picks;
   renderBasket();
@@ -861,7 +877,7 @@ async function offer(): Promise<void> {
       const reaction = result.reactions[index];
       if (reaction) sound[reaction]();
       // The nookling leans out as soon as this offer beats the best so far.
-      const soFar = warmth(result.reactions.slice(0, index + 1));
+      const soFar = (warmth(result.reactions.slice(0, index + 1)) * 3) / slots();
       if (soFar > liveWarmth) {
         liveWarmth = soFar;
         scene.setReveal(liveWarmth);
@@ -878,7 +894,7 @@ async function offer(): Promise<void> {
     if (isSubGoal(reply.goal)) puzzle.goal = reply.goal;
     puzzle.hedge = reply.hedge;
     if (typeof reply.streak === 'number') puzzle.streak = reply.streak;
-    if (isValidOffer(reply.answer)) puzzle.answer = reply.answer;
+    if (isAnyOffer(reply.answer)) puzzle.answer = reply.answer;
     scene.setHedge(reply.hedge);
     scene.setReveal(trustLevel());
     journeys.offerCommitted(game.rows.length);
@@ -919,11 +935,11 @@ async function offer(): Promise<void> {
                     : 'It watches you warily.';
       setStatus(`${mood} ${left} ${left === 1 ? 'offer' : 'offers'} left.`);
       if (game.rows.length === 1) coachFirstOffer(result);
-      if (game.rows.length === 2) void loadNotes(true);
+      if (game.rows.length === 3) void loadNotes(true);
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Could not offer that.';
-    setStatus(picks.length === SLOTS ? `${message} Your lures are still picked; tap Offer to try again.` : message);
+    setStatus(picks.length === slots() ? `${message} Your lures are still picked; tap Offer to try again.` : message);
   } finally {
     busy = false;
     renderAll();
@@ -977,7 +993,7 @@ function showReveal(befriended: boolean): void {
   if (!befriended && puzzle.answer) {
     els.revealFacts.append(h('dt', { text: 'Wanted' }), h('dd', { className: 'answer-line' }, lureRow(puzzle.answer)));
   }
-  els.revealClose.textContent = befriended ? 'Take it home' : 'Keep the sighting';
+  els.revealClose.textContent = befriended ? 'Take it home' : 'Add to journal';
   renderRevealShare();
   els.reveal.showModal();
   haptic(befriended ? [20, 40, 20, 40, 60] : 15);
@@ -992,17 +1008,12 @@ function renderRevealShare(): void {
 
 function closeReveal(): void {
   els.reveal.close();
-  if (game.befriended) {
-    // "Take it home" does what it says: the new friend walks into your home.
-    newFriendSeed = puzzle.seed;
-    setStatus(`${todayName()} moved in! Your result is below.`);
-    showTab('journal');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    return;
-  }
-  els.journalBadge.textContent = '+1';
-  els.journalBadge.hidden = false;
-  replay(els.journalBadge, 'is-new');
+  // Both buttons do what they say and land in Home: a friend walks in, a sighting
+  // gets its journal page. Play keeps the result for when you come back.
+  newFriendSeed = puzzle.seed;
+  setStatus(game.befriended ? `${todayName()} moved in! Your result is below.` : `${todayName()} went in your journal. Your result is below.`);
+  showTab('journal');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 /* ------------------------------------------------------------------ */
@@ -1029,7 +1040,7 @@ async function loadNotes(badgeOnly = false): Promise<void> {
     }
     els.notesBadge.hidden = true;
     if (reply.locked === true) {
-      els.notesIntro.textContent = 'Tips unlock after your 2nd offer. Have a go first!';
+      els.notesIntro.textContent = 'Tips unlock after your 3rd offer. Have a go first!';
       return;
     }
     els.notesIntro.textContent = notes.length
@@ -1113,9 +1124,56 @@ function hiddenTip(text: string): HTMLElement {
   return tip;
 }
 
+/** The sub's field guide, sent along with your journal. */
+let subGuide: GuideEntry[] = [];
+
+function isGuideEntry(value: unknown): value is GuideEntry {
+  return isRecord(value) && typeof value.seed === 'string' && typeof value.name === 'string' && typeof value.by === 'string' && typeof value.votes === 'number';
+}
+
 async function fetchJournal(): Promise<JournalEntry[]> {
   const reply = await api('/journal');
+  subGuide = isRecord(reply) && Array.isArray(reply.guide) ? reply.guide.filter(isGuideEntry) : [];
   return isRecord(reply) && Array.isArray(reply.entries) ? reply.entries.filter(isJournalEntry) : [];
+}
+
+/**
+ * Every nookling the sub has named, newest first, with who named it. Ones
+ * you met open their journal card; gold marks days the sub hit its goal.
+ */
+function renderGuide(entries: readonly JournalEntry[]): void {
+  els.countGuide.textContent = subGuide.length ? `${subGuide.length} named` : '';
+  els.guideIntro.textContent = subGuide.length
+    ? 'Every nookling the sub has named so far. Yours are marked; tap one to see its card.'
+    : 'Empty for now. When the next nookling arrives, today’s top name from the comments becomes its first page.';
+  const SHOWN = 5;
+  els.guide.replaceChildren(
+    ...subGuide.map((page, index) => {
+      const { creature, place } = generateDay(page.seed);
+      const mine = entries.find((entry) => entry.seed === page.seed);
+      const body = [
+        gridCanvas(creatureGrid(creature, mine?.befriended ? 'loves' : 'idle'), 2, page.name),
+        h('span', { className: 'guide-text' }, [
+          h('span', { className: 'guide-name', text: `${page.name}${page.gold ? ' ★' : ''}` }),
+          h('span', { className: 'guide-meta', text: `${shortDate(seedDate(page.seed) ?? page.seed)} · ${place.name} · named by u/${page.by}` }),
+        ]),
+        ...(mine ? [h('span', { className: 'guide-mine', text: mine.befriended ? 'Friend' : 'Spotted' })] : []),
+      ];
+      return h('li', { attrs: index >= SHOWN ? { hidden: '' } : {} }, [
+        mine
+          ? h('button', { className: `guide-row${page.gold ? ' is-gold' : ''}`, attrs: { type: 'button' }, on: { click: () => aboutCard(mine, creature, place.name) } }, body)
+          : h('div', { className: `guide-row${page.gold ? ' is-gold' : ''}` }, body),
+      ]);
+    })
+  );
+  if (subGuide.length > SHOWN) {
+    const more = h('button', { className: 'button guide-more', text: `Show all ${subGuide.length}`, attrs: { type: 'button' } });
+    more.addEventListener('click', () => {
+      for (const item of els.guide.querySelectorAll('li[hidden]')) item.removeAttribute('hidden');
+      more.parentElement?.remove();
+    });
+    els.guide.append(h('li', {}, [more]));
+  }
 }
 
 let homeScene: HomeScene | undefined;
@@ -1152,13 +1210,15 @@ function renderHome(entries: readonly JournalEntry[]): void {
   homeScene.set(friends, visited);
   homeScene.start();
   const arrived = friends.find((friend) => friend.isNew);
-  newFriendSeed = undefined;
+  const sighted = !arrived && newFriendSeed ? entries.find((entry) => entry.seed === newFriendSeed && !entry.befriended) : undefined;
   if (arrived) els.homeCaption.textContent = `${arrived.name} moved in! Tap a friend to say hi.`;
+  else if (sighted) els.homeCaption.textContent = 'Its page is in your journal below. A new nookling arrives tomorrow.';
   else if (friends.length === 0) els.homeCaption.textContent = 'No one lives here yet. Befriend today’s nookling and it moves in.';
   else {
     const extra = friends.length > HOME_CAPACITY ? ` (${HOME_CAPACITY} are out in the yard today.)` : '';
     els.homeCaption.textContent = `${friends.length} ${friends.length === 1 ? 'friend lives' : 'friends live'} here. Tap one to say hi.${extra}`;
   }
+  newFriendSeed = undefined;
 }
 
 /** A closer look at one journal card: big art, rarity and the day you met. */
@@ -1278,6 +1338,7 @@ async function loadJournal(): Promise<void> {
         )
       );
     });
+    renderGuide(entries);
     // One open slot says when the next card can arrive.
     els.journal.append(
       h('div', { className: 'card card-empty' }, [
@@ -1305,7 +1366,7 @@ function setupNoteForm(): void {
     option.textContent = LURE_LABELS[lure];
     els.noteLure.append(option);
   }
-  NOTE_SLOTS.forEach((slot, index) => {
+  noteSlots(slots()).forEach((slot, index) => {
     const option = document.createElement('option');
     option.value = String(index);
     option.textContent = slot;
@@ -1348,13 +1409,13 @@ function updateNoteForm(): void {
     const template = Number(option.value);
     option.disabled =
       templateNeedsLure(template) &&
-      !LURES.some((lure) => NOTE_SLOTS.some((_, slot) => noteIsBacked({ template, lure, slot }, rows)));
+      !LURES.some((lure) => noteSlots(slots()).some((_, slot) => noteIsBacked({ template, lure, slot }, rows)));
   }
   fix(els.noteTemplate);
   const template = Number(els.noteTemplate.value) || 0;
   for (const option of els.noteLure.options) {
     const lure = LURES.find((item) => item === option.value);
-    option.disabled = !lure || !NOTE_SLOTS.some((_, slot) => noteIsBacked({ template, lure, slot }, rows));
+    option.disabled = !lure || !noteSlots(slots()).some((_, slot) => noteIsBacked({ template, lure, slot }, rows));
   }
   fix(els.noteLure);
   const lure = LURES.find((item) => item === els.noteLure.value);
@@ -1363,7 +1424,7 @@ function updateNoteForm(): void {
   const draft = readNoteDraft();
   els.noteLure.hidden = !templateNeedsLure(draft.template);
   els.noteSlot.hidden = !templateNeedsSlot(draft.template);
-  els.notePreview.textContent = `"${renderNote(draft)}"`;
+  els.notePreview.textContent = `"${renderNote(draft, slots())}"`;
   $<HTMLParagraphElement>('.note-hint').hidden = !templateNeedsLure(draft.template);
   $<HTMLButtonElement>('#note-submit').disabled = !noteIsBacked(draft, rows);
 }
@@ -1445,7 +1506,7 @@ function onKey(event: KeyboardEvent): void {
       event.preventDefault();
       toggleLure(last);
     }
-  } else if (event.key === 'Enter' && picks.length === SLOTS && !(event.target instanceof HTMLButtonElement)) {
+  } else if (event.key === 'Enter' && picks.length === slots() && !(event.target instanceof HTMLButtonElement)) {
     event.preventDefault();
     void offer();
   }
@@ -1556,7 +1617,7 @@ async function start(): Promise<void> {
     else if (twist !== 'none') setStatus(`${TWISTS[twist].name}! ${TWISTS[twist].rule}`);
     else
       setStatus(
-        `${puzzle.yesterday ? `Yesterday's ${puzzle.yesterday.species} is now ${puzzle.yesterday.name}, named by u/${puzzle.yesterday.by}. ` : ''}${pickedPlace(puzzle.seed) ? `The sub sent you to the ${place.name.toLowerCase()}. ` : ''}Something is hiding in ${HIDEOUT_LABELS[hideout]}. ${visitors ? `${visitors} visitors so far; their missed lures lie around.` : 'You are the first visitor today!'}`
+        `${pickedPlace(puzzle.seed) ? `The sub sent you to the ${place.name.toLowerCase()}. ` : ''}Something is hiding in ${HIDEOUT_LABELS[hideout]}. ${puzzle.yesterday ? `Yesterday's ${puzzle.yesterday.species} is now ${puzzle.yesterday.name} (u/${puzzle.yesterday.by}).` : visitors ? `${visitors} visitors so far.` : 'You are the first visitor today!'}`
       );
 
     // Twist days reopen the how-to once, so the changed rule is never a surprise.

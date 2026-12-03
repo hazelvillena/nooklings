@@ -21,6 +21,8 @@ export type Creature = {
   rarity: Rarity;
   /** Field-guide size in centimetres, for the journal card. */
   size: number;
+  /** Holiday visitors wear a striped scarf in the day's two colors. */
+  scarf?: readonly [string, string];
 };
 
 /** How rare today's nookling is. Rarer ones sparkle and get a gold card. */
@@ -74,6 +76,28 @@ export const SPECIAL_DAYS: Readonly<Record<string, string>> = {
   '12-25': 'Winter visitor',
   '12-31': 'Last visitor of the year',
 };
+
+/** Each holiday visitor's scarf: stripe color, then trim color. */
+const HOLIDAY_SCARVES: Readonly<Record<string, readonly [string, string]>> = {
+  '01-01': ['#f2c94c', '#2d3a6b'],
+  '02-14': ['#f27aa0', '#fff4f6'],
+  '04-01': ['#7fc04a', '#9a6ad6'],
+  '10-31': ['#f08a24', '#2a2230'],
+  '12-24': ['#d23b3b', '#fff4f6'],
+  '12-25': ['#d23b3b', '#3f8a4a'],
+  '12-31': ['#f2c94c', '#2a2230'],
+};
+
+/** Winter holidays: snow has fallen, whatever the place. */
+const SNOW_DAYS = new Set(['12-24', '12-25', '12-31', '01-01']);
+export function isSnowDay(seed: string): boolean {
+  return SNOW_DAYS.has(seedDate(seed)?.slice(5) ?? '');
+}
+
+/** The same place under fresh snow: pale ground, holly flowers, icy water. */
+function snowedIn(place: Place): Place {
+  return { ...place, ground: '#e6eef0', groundDots: '#cbd9df', path: '#f7fafb', flower: '#d23b3b', flowerCenter: '#2e6b3c', waterColor: '#bcdcea' };
+}
 
 /** The special visitor for a daily seed, if today is one of those dates. */
 export function specialDay(seed: string): string | undefined {
@@ -176,7 +200,10 @@ export function generateDay(seed: string): Day {
     size: 8 + Math.round(random() * 14),
   };
   const rolledPlace = pick(random, PLACES);
-  const place = pickedPlace(seed) ?? (day === undefined ? rolledPlace : rotation(PLACES, 'place', day));
+  const usual = pickedPlace(seed) ?? (day === undefined ? rolledPlace : rotation(PLACES, 'place', day));
+  const place = isSnowDay(seed) ? snowedIn(usual) : usual;
+  const scarf = HOLIDAY_SCARVES[seedDate(seed)?.slice(5) ?? ''];
+  if (scarf) creature.scarf = scarf;
   // Pick a body color that stands out from the hedge, so the nookling never
   // blends in. Palettes are tried in a seeded order; the most distant wins.
   const candidates = shuffled(random, CREATURE_PALETTES);
