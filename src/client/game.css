@@ -523,7 +523,7 @@
 }
 
 .name-chip strong {
-  font-family: var(--font-display);
+  font-weight: 700;
 }
 
 .name-chip:not(:disabled):hover {
@@ -1073,4 +1073,48 @@ button.guide-row:focus-visible {
   font-size: var(--text-xs);
   border: var(--border);
   background: var(--color-highlight);
+}
+
+/* Journal card text reads in full ink on any ground; light ink on dark ones. */
+.card .card-meta,
+.card .card-date {
+  color: inherit;
+  opacity: 1;
+}
+
+.card.card-dark {
+  color: var(--color-highlight);
+}
+
+/* The reward card's two buttons stay in reach on short screens. */
+#reveal .reveal-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin: var(--space-6) 0 0;
+  padding: var(--space-4) var(--space-6) var(--space-6);
+  background: var(--color-paper);
+}
+
+/* Short phones: a shorter world, so the basket and Offer start on screen. */
+@media (max-height: 640px) {
+  .shell {
+    --frame-min: calc(100cqw * 0.4);
+  }
+
+  #reveal .reveal-art {
+    padding-block: var(--space-2) 0;
+  }
+}
+
+/* Narrow phones: the twist is named in the caption, so the HUD keeps to
+   offers left on one line. */
+@media (max-width: 360px) {
+  .scene-window .hud .twist-badge {
+    display: none;
+  }
+}
+
+.scene-window .hud-label {
+  white-space: nowrap;
 }

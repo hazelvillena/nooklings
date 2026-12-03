@@ -105,6 +105,7 @@ Hierarchy, top to bottom: the world (largest, the thing you look at), then the t
 - Light from the top left: `light` on the upper-left edge, `shade` on the lower-right.
 - Nooklings are 32x32, lures 12x10, the scene 200x128, props 28x32.
 - A nookling's body color must stand out from its hedge (enforced in `generateDay`, tested).
+- Pixel font only at 14 px and up (titles, buttons, tabs, names). Smaller labels use the body face: the pixel B, C and 5 read as G, O and S.
 - No AI-generated art. Postcards are painted from each place's own scene (`buildPostcard` in `world.ts`). Never use art with third-party logos or screenshots of other games.
 - A hidden nookling is its silhouette in the hedge's shade with two glowing eyes (`#ffe27a`). Holiday visitors wear a 2-color striped scarf (`drawScarf` in `pixels.ts`).
 

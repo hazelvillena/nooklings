@@ -1,5 +1,5 @@
 import { requestExpandedMode, showToast } from '@devvit/web/client';
-import { emptyHedge, generateDay, getUtcDate, HIDEOUT_LABELS, LURES, arrivalLabel, pickedPlace, specialDay, TWISTS, twistFor, type Hedge } from '../shared/nooklings';
+import { emptyHedge, generateDay, getUtcDate, HIDEOUT_LABELS, LURES, arrivalLabel, pickedPlace, specialDay, specialPhrase, slotsFor, TWISTS, twistFor, type Hedge } from '../shared/nooklings';
 import { Scene } from './scene';
 import { applyTheme } from './design/theme';
 
@@ -85,6 +85,8 @@ async function start(): Promise<void> {
     else if (finished) scene.setReveal(3, true);
   }
   const twist = twistFor(seed);
+  const tagline = document.querySelector<HTMLParagraphElement>('.feed-bar .muted');
+  if (tagline) tagline.textContent = `A daily creature puzzle. Offer ${slotsFor(seed)} lures, win its trust.`;
   const run = streak > 1 ? ` Keep your ${streak}-day streak going!` : '';
   if (dateLine) dateLine.textContent = `${formatDate(date)} · ${place.name}${pickedPlace(seed) ? " (the sub's pick)" : ''}${twist === 'none' ? '' : ` · ${TWISTS[twist].name}`}`;
   if (line) {
@@ -95,7 +97,7 @@ async function start(): Promise<void> {
       ? `${creature.name} is your friend.${naming} Next one at ${arrivalLabel()}.`
       : finished
         ? `${creature.name} stayed hidden today.${naming} Next one at ${arrivalLabel()}.`
-        : `${specialDay(seed) ? `A legendary ${specialDay(seed)?.toLowerCase()} is in ${HIDEOUT_LABELS[hideout]}!` : `Eyes are watching from ${HIDEOUT_LABELS[hideout]}.`}${social ? ` ${social}` : run || (players ? '' : ' Be the first visitor today.')}`;
+        : `${specialDay(seed) ? `A legendary ${specialPhrase(seed) ?? ''} is in ${HIDEOUT_LABELS[hideout]}!` : `Eyes are watching from ${HIDEOUT_LABELS[hideout]}.`}${social ? ` ${social}` : run || (players ? '' : ' Be the first visitor today.')}`;
     const short = befriended
       ? `${creature.name} is your friend${streak > 1 ? ` · ${streak}-day streak` : ''}`
       : finished

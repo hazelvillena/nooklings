@@ -40,10 +40,11 @@ export type Reaction = 'loves' | 'curious' | 'ignores' | 'hush';
  */
 export type Twist = 'none' | 'stumper' | 'whisper' | 'four';
 
-export const TWISTS: Record<Exclude<Twist, 'none'>, { name: string; rule: string; tries: number }> = {
-  stumper: { name: 'Sunday Stumper', rule: 'One offer fewer than usual. Make each one count.', tries: 4 },
-  whisper: { name: 'Wednesday Whisper', rule: 'It only shows hearts; anything else is a quiet ·. You get one extra offer. Tip: keep the hearts where they are and move one lure at a time.', tries: 6 },
-  four: { name: 'Four-spot Friday', rule: 'It wants 4 lures today, in 4 spots, so only 3 lures are wrong. Same 5 offers.', tries: 5 },
+/** `rule` is the full explanation (intro, pinned comment); `short` fits the status line. */
+export const TWISTS: Record<Exclude<Twist, 'none'>, { name: string; rule: string; short: string; tries: number }> = {
+  stumper: { name: 'Sunday Stumper', rule: 'One offer fewer than usual. Make each one count.', short: 'One offer fewer today.', tries: 4 },
+  whisper: { name: 'Wednesday Whisper', rule: 'It only shows hearts; anything else is a quiet ·. You get one extra offer. Tip: keep the hearts where they are and move one lure at a time.', short: 'Only hearts show today, and you get one extra offer.', tries: 6 },
+  four: { name: 'Four-spot Friday', rule: 'It wants 4 lures today, in 4 spots, so only 3 lures are wrong. Same 5 offers.', short: 'It wants 4 lures today, in 4 spots.', tries: 5 },
 };
 
 /** Daily posts (YYYY-MM-DD seeds) get the weekday's twist; practice posts never do. */

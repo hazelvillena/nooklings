@@ -99,6 +99,12 @@ function snowedIn(place: Place): Place {
   return { ...place, ground: '#e6eef0', groundDots: '#cbd9df', path: '#f7fafb', flower: '#d23b3b', flowerCenter: '#2e6b3c', waterColor: '#bcdcea' };
 }
 
+/** "a Halloween visitor", "a winter eve visitor": the special visitor mid-sentence. */
+export function specialPhrase(seed: string): string | undefined {
+  const name = specialDay(seed);
+  return name?.replace(/^(Winter|Last)\b/, (word) => word.toLowerCase());
+}
+
 /** The special visitor for a daily seed, if today is one of those dates. */
 export function specialDay(seed: string): string | undefined {
   const date = seedDate(seed);
@@ -115,7 +121,7 @@ const TEMPERAMENTS = [
   'sleepy',
   'a little vain',
   'easily startled',
-  'fond of shiny things',
+  'fond of puddles',
   'picky',
   'friendly once fed',
 ];

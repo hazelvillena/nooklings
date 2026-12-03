@@ -1379,7 +1379,6 @@ h1,
 h2,
 h3,
 .window-title,
-.window-meta,
 .tab,
 .button,
 .icon-button,
@@ -1388,21 +1387,20 @@ h3,
 .rarity,
 .stamp,
 .badge,
-.count,
 .mark,
 .tile-order,
 .slot,
 .postcard-name,
-.key,
-.eyebrow,
 .section-title,
 .ribbon {
   font-family: var(--font-display);
   -webkit-font-smoothing: none;
 }
 
-/* Counts use the body face: the pixel font's 5 reads as an S. */
+/* Counts and small labels use the body face: under about 14 px the pixel
+   font's 5 reads as an S, B as G and C as O. */
 .try,
+.count,
 .meter > span {
   font-family: var(--font-body);
   font-weight: 700;

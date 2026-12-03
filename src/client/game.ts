@@ -16,6 +16,7 @@ import {
   pickedPlace,
   seedDate,
   specialDay,
+  specialPhrase,
   shareGrid,
   NOOK_NAMES,
   noteSlots,
@@ -531,7 +532,7 @@ function renderResult(): void {
     )
   );
   els.noteButton.disabled = puzzle.noteLeft;
-  if (puzzle.noteLeft) els.noteButton.textContent = 'Tip left ✓';
+  if (puzzle.noteLeft) els.noteButton.textContent = myTip ? `Your tip: “${myTip}” ✓` : 'Tip left ✓';
   renderNaming();
   renderSubGoal();
   renderFriendsToday();
@@ -1124,6 +1125,9 @@ function hiddenTip(text: string): HTMLElement {
   return tip;
 }
 
+/** The tip you left this visit, shown back to you on the result. */
+let myTip = '';
+
 /** The sub's field guide, sent along with your journal. */
 let subGuide: GuideEntry[] = [];
 
@@ -1287,6 +1291,12 @@ function openDetail(detail: Detail): void {
   dialog.showModal();
 }
 
+/** Dark grounds (dusk paddies, deep woods) need light text on their cards. */
+function isDarkColor(hex: string): boolean {
+  const [r = 0, g = 0, b = 0] = [1, 3, 5].map((index) => parseInt(hex.slice(index, index + 2), 16) || 0);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 120;
+}
+
 /** "2026-12-03" -> "Dec 3". */
 function shortDate(date: string): string {
   const [, month = 1, day = 1] = date.split('-').map(Number);
@@ -1317,7 +1327,7 @@ async function loadJournal(): Promise<void> {
         h(
           'button',
           {
-            className: `card${entry.befriended ? '' : ' card-spotted'}${entry.gold ? ' card-gold' : ''} card-${creature.rarity}`,
+            className: `card${entry.befriended ? '' : ' card-spotted'}${entry.gold ? ' card-gold' : ''}${entry.befriended && isDarkColor(place.ground) ? ' card-dark' : ''} card-${creature.rarity}`,
             style: { '--card-ground': place.ground, 'animation-delay': `${Math.min(index, 8) * motion.stagger}ms` },
             attrs: { type: 'button', 'data-rarity': creature.rarity },
             on: { click: () => aboutCard(entry, creature, place.name) },
@@ -1379,8 +1389,10 @@ function setupNoteForm(): void {
   els.noteForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     try {
-      const reply = await api('/notes', { method: 'POST', body: JSON.stringify(readNoteDraft()) });
+      const draft = readNoteDraft();
+      const reply = await api('/notes', { method: 'POST', body: JSON.stringify(draft) });
       puzzle.noteLeft = true;
+      myTip = renderNote(draft, slots());
       toggleNoteForm(false);
       setStatus(
         isRecord(reply) && reply.merged === true
@@ -1613,11 +1625,11 @@ async function start(): Promise<void> {
     if (game.befriended) setStatus(`${todayName()} is your friend. A new one arrives at ${arrivalLabel()}.`);
     else if (game.finished) setStatus(`${todayName()} is hiding again. A new one arrives at ${arrivalLabel()}.`);
     else if (game.rows.length) setStatus(`${todayName()} is still watching you. ${maxTries() - game.rows.length} offers left.`);
-    else if (specialDay(puzzle.seed)) setStatus(`A ${specialDay(puzzle.seed)?.toLowerCase()} is hiding today, and it's legendary. ${twist !== 'none' ? `${TWISTS[twist].name}: ${TWISTS[twist].rule}` : 'Go gently.'}`);
-    else if (twist !== 'none') setStatus(`${TWISTS[twist].name}! ${TWISTS[twist].rule}`);
+    else if (specialDay(puzzle.seed)) setStatus(`A ${specialPhrase(puzzle.seed) ?? ''} is hiding today, and it's legendary. ${twist !== 'none' ? `${TWISTS[twist].name}: ${TWISTS[twist].short}` : 'Go gently.'}`);
+    else if (twist !== 'none') setStatus(`${TWISTS[twist].name}! ${TWISTS[twist].short} Tap ? for how it works.`);
     else
       setStatus(
-        `${pickedPlace(puzzle.seed) ? `The sub sent you to the ${place.name.toLowerCase()}. ` : ''}Something is hiding in ${HIDEOUT_LABELS[hideout]}. ${puzzle.yesterday ? `Yesterday's ${puzzle.yesterday.species} is now ${puzzle.yesterday.name} (u/${puzzle.yesterday.by}).` : visitors ? `${visitors} visitors so far.` : 'You are the first visitor today!'}`
+        `${pickedPlace(puzzle.seed) ? `The sub sent you to the ${place.name.toLowerCase()}. ` : ''}Something is hiding in ${HIDEOUT_LABELS[hideout]}. ${visitors ? `The faded lures are what ${visitors} visitors tried.` : 'You are the first visitor today!'}${puzzle.yesterday ? ` Yesterday's ${puzzle.yesterday.species} is now ${puzzle.yesterday.name}.` : ''}`
       );
 
     // Twist days reopen the how-to once, so the changed rule is never a surprise.

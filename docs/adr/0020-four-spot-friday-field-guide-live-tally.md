@@ -15,7 +15,8 @@ Judge 11 scored 16.5 of 20 and named the gaps: the core loop is the same every d
 - **Eyes in the dark.** Before anyone has offered, the silhouette in the hole has two glowing eyes (the pixels that change when it blinks; sleepy eyes light their lids). The silhouette sits a little higher so the eyes clear every rim.
 - **Phones.** The caption docks under the world as a strip. The log and rocks hideouts were trimmed and the crop widened to 120 art pixels, so every hideout sits whole in a phone frame.
 - **Holidays.** On Dec 24, 25, 31 and Jan 1 the place itself is snowed in (pale ground, holly, icy water). Every holiday visitor wears a striped scarf in the day's colors.
-- **Tips** unlock after 3 offers instead of 2.
+- **Tips** unlock after 3 offers instead of 2. After you leave one, the result shows your tip's words.
+- **Judge 12 follow-ups.** Small labels (place name, date line, counts, keys, name chips) use the body face, since the pixel font's B, C and 5 read as G, O and S under about 14 px. Journal cards on dark grounds use light ink, and card meta text is full ink. No creature's nature names a lure kind, so it can't contradict the field note. The feed card says "Offer 4 lures" on Fridays. Twists get a short status line (`TWISTS[...].short`); the full rule stays in the how-to. Short phones get a shorter world so the basket and Offer start on screen, and the reward card's buttons stick to its bottom. The opening line says the faded lures are what other visitors tried.
 
 ## Consequences
 
