@@ -93,3 +93,7 @@ A tip can only claim what its writer saw: "The berry goes first" needs a heart f
 
 The daily post goes up at 00:00 UTC. Every in-game time is shown on the player's own clock (7 PM in New York in winter, 8 PM in summer), never a fixed "7 PM ET".
 
+## The basket remembers
+
+Each lure tile carries what you've learned from your own offers: ♥ (got a heart somewhere), ? (wanted, in another spot) or z (not wanted, and the tile fades). The deduction stays yours; the bookkeeping doesn't.
+

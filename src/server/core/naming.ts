@@ -40,7 +40,11 @@ async function countSuggestions(postId: string): Promise<Running> {
   if (!rootId || !isCommentId(rootId) || !isPostId(postId)) return { leader: undefined, top: [], ranked: [] };
   const comments = await reddit.getComments({ postId, commentId: rootId, depth: 1, limit: 500, pageSize: 100, sort: 'old' }).all();
   const replies = comments.filter((comment) => comment.parentId === rootId && !comment.removed);
-  const ranked = rankNames(replies.map((comment) => ({ body: comment.body ?? '', author: comment.authorName, score: comment.score })));
+  // Names an earlier nookling already has can't win, so they don't lead either.
+  const used = new Set(Object.values(await finalNames()).map((nickname) => nickname.name.toLowerCase()));
+  const ranked = rankNames(replies.map((comment) => ({ body: comment.body ?? '', author: comment.authorName, score: comment.score }))).filter(
+    (entry) => !used.has(entry.name.toLowerCase())
+  );
   // Shared results read "Befriended X in 3/5": the newest few name real players.
   const friends: FriendReply[] = [];
   for (const comment of [...replies].reverse()) {

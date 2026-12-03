@@ -686,6 +686,22 @@ button.sticky-text > * {
   position: relative;
 }
 
+/* What you've learned, on the tile: a corner mark; ruled-out lures fade. */
+.tile-known {
+  position: absolute;
+  top: -8px;
+  left: -8px;
+  width: 16px;
+  height: 16px;
+  font-size: var(--text-2xs);
+  pointer-events: none;
+}
+
+.tile.is-out:not([aria-pressed='true']) > canvas,
+.tile.is-out:not([aria-pressed='true']) > span:not(.tile-known) {
+  opacity: 0.4;
+}
+
 .tile-order {
   position: absolute;
   top: -8px;

@@ -259,6 +259,8 @@ api.post('/name', async (c) => {
   }
   const game = await getGame(postId, userId);
   if (!game.finished) return c.json({ error: 'Meet today’s nookling first.' }, 400);
+  const taken = Object.values(await finalNames()).some((nickname) => nickname.name.toLowerCase() === name.toLowerCase());
+  if (taken) return c.json({ error: `An earlier nookling is already called ${name}. Try another.` }, 400);
   const already = await redis.get(keys.named(postId, userId));
   if (already) return c.json({ ok: true, name: already });
 

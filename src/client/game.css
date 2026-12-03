@@ -388,6 +388,34 @@
   margin-top: var(--space-5);
 }
 
+/* After sharing, the link to your reply sits right under the button. */
+.share-box:has(.share-link:not([hidden])) {
+  row-gap: var(--space-2);
+}
+
+.share-box:has(.share-link:not([hidden])) .share-main {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: end;
+}
+
+.share-box:has(.share-link:not([hidden])) .share-preview {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+.share-box .share-link {
+  grid-column: 1;
+  grid-row: 2;
+  align-self: start;
+  justify-self: start;
+}
+
+/* Desktop: the tip form opens above the naming card; keep them apart. */
+.result-side .note-form:not([hidden]) {
+  margin-bottom: var(--space-5);
+}
+
 .share-preview {
   display: flex;
   flex-direction: column;

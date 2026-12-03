@@ -29,7 +29,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-type FeedState = { seed: string; date: string; hedge: Hedge; players: number; friends: number; befriended: boolean; finished: boolean; streak: number; nickname: string; goal: number; goalMet: boolean };
+type FeedState = { seed: string; date: string; hedge: Hedge; players: number; friends: number; befriended: boolean; finished: boolean; streak: number; latest: string; nickname: string; goal: number; goalMet: boolean };
 
 /** "Thu, Dec 3" from "2026-12-03"; falls back to the raw seed for demo posts. */
 function formatDate(date: string): string {
@@ -55,21 +55,24 @@ async function load(): Promise<FeedState> {
       const befriended = isRecord(body.game) && body.game.befriended === true;
       const finished = isRecord(body.game) && body.game.finished === true;
       const streak = typeof body.streak === 'number' ? body.streak : 0;
+      // The newest player who shared a win, for a social nudge before you play.
+      const first: unknown = Array.isArray(body.friendsToday) ? body.friendsToday[0] : undefined;
+      const latest = isRecord(first) && typeof first.user === 'string' && typeof first.tries === 'number' ? `u/${first.user} made friends in ${first.tries} ${first.tries === 1 ? "offer" : "offers"}.` : '';
       const date = typeof body.date === 'string' ? body.date : body.seed;
       const nickname = isRecord(body.nickname) && typeof body.nickname.name === 'string' ? body.nickname.name : '';
       const goal = isRecord(body.goal) && typeof body.goal.target === 'number' ? body.goal.target : 0;
       const goalMet = isRecord(body.goal) && body.goal.met === true;
-      return { seed: body.seed, date, hedge, players, friends, befriended, finished, streak, nickname, goal, goalMet };
+      return { seed: body.seed, date, hedge, players, friends, befriended, finished, streak, latest, nickname, goal, goalMet };
     }
   } catch {
     // Fall back to today's date so the card is never blank.
   }
   const today = getUtcDate();
-  return { seed: today, date: today, hedge: emptyHedge(), players: 0, friends: 0, befriended: false, finished: false, streak: 0, nickname: '', goal: 0, goalMet: false };
+  return { seed: today, date: today, hedge: emptyHedge(), players: 0, friends: 0, befriended: false, finished: false, streak: 0, latest: '', nickname: '', goal: 0, goalMet: false };
 }
 
 async function start(): Promise<void> {
-  const { seed, date, hedge, players, friends, befriended, finished, streak, nickname, goal, goalMet } = await load();
+  const { seed, date, hedge, players, friends, befriended, finished, streak, latest, nickname, goal, goalMet } = await load();
   const day = generateDay(seed);
   const { creature, place, hideout } = day;
   applyTheme(place, creature);
@@ -89,7 +92,7 @@ async function start(): Promise<void> {
       ? `${creature.name} is your friend.${run}${naming} Next one at ${arrivalLabel()}.`
       : finished
         ? `${creature.name} stayed in the hedge today.${naming} Next one at ${arrivalLabel()}.`
-        : `Something is hiding in ${HIDEOUT_LABELS[hideout]}.${stats}${run ? ` Keep your${run.replace('.', '')} going!` : ''}`;
+        : `Something is hiding in ${HIDEOUT_LABELS[hideout]}.${stats}${latest ? ` ${latest}` : ''}${run ? ` Keep your${run.replace('.', '')} going!` : ''}`;
     const short = befriended
       ? `${creature.name} is your friend${streak > 1 ? ` · ${streak}-day streak` : ''}`
       : finished

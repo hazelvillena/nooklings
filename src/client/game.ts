@@ -356,15 +356,28 @@ function reactionMark(reaction: Reaction): HTMLSpanElement {
   return h('span', { className: `mark mark-${reaction}`, text: symbol, attrs: { 'aria-label': label } });
 }
 
+/** What the player has learned about a lure from their own offers so far. */
+function lureKnowledge(lure: Lure): Exclude<Reaction, 'hush'> | undefined {
+  const seen = new Set(game.rows.flatMap((row) => row.offer.flatMap((offered, slot) => (offered === lure ? [row.reactions[slot]] : []))));
+  return seen.has('loves') ? 'loves' : seen.has('curious') ? 'curious' : seen.has('ignores') ? 'ignores' : undefined;
+}
+
+const KNOWN_LABEL = { loves: 'got a heart before', curious: 'wanted, in another spot', ignores: 'not wanted' } as const;
+
 function renderBasket(): void {
   els.basket.replaceChildren(
     ...LURES.map((lure) => {
       const order = picks.indexOf(lure);
+      const known = lureKnowledge(lure);
       const button = h(
         'button',
         {
-          className: 'tile',
-          attrs: { type: 'button', 'aria-pressed': String(order >= 0), 'aria-label': LURE_LABELS[lure] },
+          className: `tile${known === 'ignores' ? ' is-out' : ''}`,
+          attrs: {
+            type: 'button',
+            'aria-pressed': String(order >= 0),
+            'aria-label': `${LURE_LABELS[lure]}${known ? `, ${KNOWN_LABEL[known]}` : ''}`,
+          },
           on: {
             // Pointer picks on press for speed; keyboard (Enter/Space) arrives as a click with detail 0.
             pointerdown: () => toggleLure(lure),
@@ -376,6 +389,8 @@ function renderBasket(): void {
         [gridCanvas(lureGrid(lure), 4, LURE_LABELS[lure]), h('span', { text: LURE_LABELS[lure] })]
       );
       if (order >= 0) button.append(h('span', { className: 'tile-order', text: String(order + 1) }));
+      // Your notes so far, on the tile itself: ♥ somewhere it belongs, ? wanted elsewhere, z not wanted.
+      if (known) button.append(h('span', { className: `tile-known mark mark-${known}`, text: REACTION_TEXT[known].symbol, attrs: { 'aria-hidden': 'true' } }));
       button.disabled = game.finished || busy;
       return button;
     })
@@ -539,7 +554,7 @@ function renderNaming(): void {
     els.namingCopy.replaceChildren(`The sub named it `, h('strong', { text: nickname.name }), `, suggested by u/${nickname.by}.`);
   } else if (mine) {
     els.namingCopy.replaceChildren(
-      `You backed `,
+      `Your pick: `,
       h('strong', { text: mine }),
       `. It's your reply under the pinned comment now; upvotes there decide at ${arrivalLabel()}.`
     );
@@ -651,7 +666,7 @@ async function suggestName(raw: string): Promise<void> {
     puzzle.topNames.sort((a, b) => b.votes - a.votes);
     renderNaming();
     haptic([10, 30, 10]);
-    setStatus(`You backed ${chosen}. Upvotes in the comments decide.`);
+    setStatus(`${existing ? 'You backed' : 'You suggested'} ${chosen}. Upvotes in the comments decide.`);
   } catch (error) {
     els.nameError.hidden = false;
     els.nameError.textContent = error instanceof Error ? error.message : 'Could not suggest a name right now.';
@@ -812,6 +827,10 @@ async function offer(): Promise<void> {
         scene.setReveal(liveWarmth);
       }
     });
+    // Small phones: once the reactions have played, bring the new row into view.
+    if (row.getBoundingClientRect().bottom > window.innerHeight) {
+      row.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    }
 
     game = reply.game;
     puzzle.game = game;
