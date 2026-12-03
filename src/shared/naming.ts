@@ -119,3 +119,63 @@ export function quoteText(body: string, max = 140): string {
   const cut = plain.slice(0, max);
   return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), max - 20))}…`;
 }
+
+/** One day in the Sunday recap. */
+export type RecapDay = {
+  date: string;
+  species: string;
+  /** The name the sub locked in, if anyone suggested one. */
+  name?: { name: string; by: string; votes: number };
+  gold: boolean;
+  players: number;
+  befriended: number;
+  /** Link to that day's post. */
+  url?: string;
+};
+
+const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** Namers ranked by names locked in, most first, ties by who got there first. */
+export function topNamers(names: { by: string }[], limit = 3): { by: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const { by } of names) counts.set(by, (counts.get(by) ?? 0) + 1);
+  return [...counts.entries()]
+    .map(([by, count]) => ({ by, count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, limit);
+}
+
+/**
+ * The Sunday recap post: one line per day of the week that just ended, then
+ * the week's namers and the all-time hall of fame. Reddit markdown.
+ */
+export function weeklyRecap(days: RecapDay[], allTime: { by: string }[]): { title: string; text: string } {
+  const first = days[0]?.date ?? '';
+  const last = days[days.length - 1]?.date ?? first;
+  const gold = days.filter((day) => day.gold).length;
+  const named = days.filter((day) => day.name);
+  const friends = days.reduce((sum, day) => sum + day.befriended, 0);
+  const title = `Nooklings week in the field: ${named.length} named, ${gold} gold ${gold === 1 ? 'day' : 'days'} (${first} to ${last})`;
+
+  const rows = days.map((day) => {
+    const weekday = WEEKDAY[new Date(`${day.date}T12:00:00Z`).getUTCDay()] ?? '';
+    const who = day.name ? `**${day.name.name}**, named by u/${day.name.by}` : '*no name yet*';
+    const species = day.url ? `[${day.species}](${day.url})` : day.species;
+    const star = day.gold ? ' ★ gold' : '';
+    return `| ${weekday} ${day.date.slice(5)} | ${species} | ${who} | ${day.befriended}/${day.players}${star} |`;
+  });
+
+  const weekNamers = topNamers(named.map((day) => day.name!));
+  const fame = topNamers(allTime);
+  const list = (entries: { by: string; count: number }[]) =>
+    entries.map((entry, index) => `${index + 1}. u/${entry.by}, ${entry.count} ${entry.count === 1 ? 'name' : 'names'}`).join('\n');
+
+  const text = [
+    `This week the sub made **${friends}** ${friends === 1 ? 'friend' : 'friends'} across ${days.length} ${days.length === 1 ? 'visitor' : 'visitors'}, and turned **${gold}** ${gold === 1 ? 'day' : 'days'} gold.`,
+    `| Day | Visitor | Name | Friends/visitors |\n|:--|:--|:--|:--|\n${rows.join('\n')}`,
+    weekNamers.length ? `**This week's namers**\n\n${list(weekNamers)}` : '',
+    fame.length ? `**Hall of fame** (names that stuck, all time)\n\n${list(fame)}` : '',
+    `A new nookling arrives every day at 00:00 UTC. Reply \`Name: Something\` under its pinned comment to get on this list.`,
+  ].filter(Boolean);
+  return { title, text: text.join('\n\n') };
+}

@@ -117,6 +117,8 @@ On Dec 24, 25, 31 and Jan 1 snow has fallen on whatever place the nookling hides
 
 Home lists every nookling the sub has named, newest first, with who named it and a ★ for gold days. Ones you met open their journal card. The pinned comment carries a live tally of today's name and place votes, refreshed at most once a minute. See ADR 0020.
 
+Every Sunday the app posts a recap of the week: each visitor and the name the sub gave it, who named it, friends made, gold days, the week's namers and an all-time hall of fame. Sunday's pinned comment links it.
+
 ## Eyes in the dark
 
 Before your first offer, two glowing eyes watch from the hole, on the feed card too. As you get closer it leans out and its colors show.

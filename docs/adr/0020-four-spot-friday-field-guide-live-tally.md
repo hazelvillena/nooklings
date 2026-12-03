@@ -36,3 +36,9 @@ Judge 11 scored 16.5 of 20 and named the gaps: the core loop is the same every d
 - **Desktop tidy-up.** Tile badges sit inside the tile's corners; tips lie flat on wide screens; the reward card fades into its buttons so short screens show it scrolls.
 - **Judge 15 follow-ups.** Tip likes toggle (`DELETE /api/notes/:id/like`). The opening line always says what's special today, when the sub voted the place, and what the faded lures are. The pinned comment's tally credits votes cast in the game ("Meadow 7 (3 from the game)"). Halloween scatters pumpkins and bats over whatever place it is.
 - **Judge 16 follow-ups.** Tips unlock with 2 offers to go (`tipsUnlockAfter`: 2 on Sundays, 3 on normal days and Fridays, 4 on Whisper days). Enter offers a full dish even when a lure tile has focus. Picked lures land at once. Short screens keep the scene and dish in view after an offer instead of scrolling to the new row, and the how-to fades at its bottom so it reads as scrollable. Solving in 1 or 2 offers earns a "Sharp eye ★" ribbon on the reward card.
+
+## Addendum: the Sunday recap
+
+- **A weekly post.** When Sunday's nookling goes up (00:00 UTC), the app first posts a recap of the seven days before: each visitor (linked to its post), the name the sub gave it and who gave it, friends made out of visitors, and gold days, then the week's namers and an all-time hall of fame of names that stuck (`weeklyRecap`, `topNamers`; `postWeeklyRecap` in `core/post.ts`, once per Sunday via `nk:recap:{date}`). Sunday's pinned comment links it. Names lock before the recap is written, so Saturday's name is in it.
+- **Why.** Judges kept asking for a reason to come back beyond today's post and a place where namers get credit. A plain text post is the most Reddit-native shape for that: it gathers its own comments, shows in the feed between dailies, and needs no extra UI.
+- **Failure is quiet.** If the recap can't be posted, the daily post still goes up without the link.

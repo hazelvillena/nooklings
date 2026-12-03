@@ -1,8 +1,8 @@
-import { redis, reddit } from '@devvit/web/server';
+import { context, redis, reddit } from '@devvit/web/server';
 import { generateDay, getUtcDate, PLACES, placeChoices, seedWithPlace, TWISTS, twistFor, winningPlace } from '../../shared/nooklings';
-import { countPlaceVotes, finalizeName } from './naming';
-import { getStats, keys } from './store';
-import { nextGoal } from '../../shared/nooklings';
+import { countPlaceVotes, finalizeName, finalNames } from './naming';
+import { getStats, goldDays, keys } from './store';
+import { nextGoal, triesFor, weeklyRecap, type RecapDay } from '../../shared/nooklings';
 
 /**
  * One Reddit post = one day's nookling. The post remembers its seed (the
@@ -14,6 +14,7 @@ const DATE_KEY = (postId: string) => `nk:date:${postId}`;
 const ROOT_COMMENT_KEY = (postId: string) => `nk:root-comment:${postId}`;
 const DAILY_POST_KEY = (date: string) => `nk:daily-post:${date}`;
 const CURRENT_DAILY_POST = 'nk:current-daily-post';
+const RECAP_KEY = (date: string) => `nk:recap:${date}`;
 
 type CreateOptions = { demo?: boolean };
 
@@ -112,6 +113,8 @@ export async function createDailyPost(date = getUtcDate(), options: CreateOption
   const previous = options.demo ? undefined : await redis.get(CURRENT_DAILY_POST);
   const goal = nextGoal(previous ? (await getStats(previous)).befriended : 0);
   const yesterday = options.demo ? '' : await closeNaming();
+  // Sundays open with a recap of the week that just ended (names lock first).
+  const recap = !options.demo && new Date(`${date}T12:00:00Z`).getUTCDay() === 0 ? await postWeeklyRecap(date) : '';
 
   const post = await reddit.submitCustomPost({
     title: options.demo
@@ -135,7 +138,8 @@ export async function createDailyPost(date = getUtcDate(), options: CreateOption
         ? `\n\n**Pick tomorrow's place.** Reply \`Place: ${choices[0]}\` (or ${choices.slice(1).join(', ')}). The pick with the most upvotes when the next nookling arrives (00:00 UTC) is where it hides.`
         : '') +
       (picked ? `\n\n*The sub picked today's place: ${picked.name}.*` : '') +
-      yesterday,
+      yesterday +
+      (recap ? `\n\n*Last week in the field, with every name and who gave it: [the weekly recap](${recap}).*` : ''),
   });
   await root.distinguish(true);
 
@@ -165,6 +169,52 @@ export async function createDailyPost(date = getUtcDate(), options: CreateOption
   ]);
 
   return { id: post.id };
+}
+
+/**
+ * Post the recap of the seven days before this Sunday: each visitor, the name
+ * the sub gave it and by whom, friends made, gold days, and the namers' hall
+ * of fame. Once per Sunday. Returns the recap's link, or '' if there was
+ * nothing to recap or posting failed (the daily post still goes up).
+ */
+export async function postWeeklyRecap(date: string): Promise<string> {
+  try {
+    const done = await redis.get(RECAP_KEY(date));
+    if (done) return done;
+    const [names, gold] = await Promise.all([finalNames(), goldDays()]);
+    const days: RecapDay[] = [];
+    for (const day of daysBefore(date, 7).reverse()) {
+      const postId = await redis.get(DAILY_POST_KEY(day));
+      if (!postId || !isPostId(postId)) continue;
+      const seed = await getPostSeed(postId);
+      const stats = await getStats(postId, triesFor(seed));
+      let url: string | undefined;
+      try {
+        url = (await reddit.getPostById(postId)).url;
+      } catch {
+        url = undefined;
+      }
+      days.push({
+        date: day,
+        species: generateDay(seed).creature.name,
+        ...(names[seed] ? { name: names[seed] } : {}),
+        gold: gold[seed] === '1',
+        players: stats.players,
+        befriended: stats.befriended,
+        ...(url ? { url } : {}),
+      });
+    }
+    if (!days.length) return '';
+    const { title, text } = weeklyRecap(days, Object.values(names));
+    const sub = context.subredditName;
+    if (!sub) return '';
+    const post = await reddit.submitPost({ subredditName: sub, title, text });
+    await redis.set(RECAP_KEY(date), post.url);
+    return post.url;
+  } catch (error) {
+    console.warn('Could not post the weekly recap:', error);
+    return '';
+  }
 }
 
 /** Yesterday's daily seed, if a post went up that day. */

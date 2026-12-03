@@ -40,7 +40,7 @@ tools/preview/         Local preview server + headless screenshot driver
 
 ## Data flow
 
-1. The scheduler (`0 0 * * *` UTC) calls `/internal/triggers/daily-post`, which creates the post with seed = date and a pinned, distinguished comment.
+1. The scheduler (`0 0 * * *` UTC) calls `/internal/triggers/daily-post`, which creates the post with seed = date and a pinned, distinguished comment. On Sundays it first posts a text recap of the past week (`postWeeklyRecap`) and links it from the pinned comment.
 2. The client fetches `GET /api/puzzle` and draws the day from the seed (`generateDay`).
 3. `POST /api/offer` scores against `getAnswer(seed)` on the server. Only reactions go back.
 4. Lures from missed offers increment the hedge; a lost game gets the answer back; finishing updates stats, journal and streak.
@@ -63,7 +63,7 @@ tools/preview/         Local preview server + headless screenshot driver
 
 ## Redis keys
 
-All in `src/server/core/store.ts` (`keys`) and `core/post.ts`: `nk:game:{post}:{user}`, `nk:stats:{post}`, `nk:hedge:{post}`, `nk:notes:{post}` (sorted set by likes), `nk:note-bodies:{post}`, `nk:note-likes:{post}:{note}`, `nk:journal:{user}`, `nk:streak:{user}`, `nk:joined:{subreddit}:{user}`, `nk:seed:{post}`, `nk:date:{post}`, `nk:root-comment:{post}`, `nk:daily-post:{date}`, `nk:named:{post}:{user}`, `nk:goal:{post}`, `nk:place-choices:{post}`, `nk:placed:{post}:{user}`, `nk:gold-days` (seeds that reached the sub goal), `nk:names` (locked names by seed), `nk:name-live:{post}` (2-minute cache), `nk:tally-lock:{post}` (one pinned-comment tally edit a minute).
+All in `src/server/core/store.ts` (`keys`) and `core/post.ts`: `nk:game:{post}:{user}`, `nk:stats:{post}`, `nk:hedge:{post}`, `nk:notes:{post}` (sorted set by likes), `nk:note-bodies:{post}`, `nk:note-likes:{post}:{note}`, `nk:journal:{user}`, `nk:streak:{user}`, `nk:joined:{subreddit}:{user}`, `nk:seed:{post}`, `nk:date:{post}`, `nk:root-comment:{post}`, `nk:daily-post:{date}`, `nk:named:{post}:{user}`, `nk:goal:{post}`, `nk:place-choices:{post}`, `nk:placed:{post}:{user}`, `nk:gold-days` (seeds that reached the sub goal), `nk:names` (locked names by seed), `nk:name-live:{post}` (2-minute cache), `nk:tally-lock:{post}` (one pinned-comment tally edit a minute), `nk:recap:{date}` (the Sunday recap's link).
 
 ## Commands
 

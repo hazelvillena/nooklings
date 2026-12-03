@@ -46,6 +46,13 @@
         "endpoint": "/internal/menu/demo-post"
       },
       {
+        "label": "Nooklings: post the week's recap",
+        "description": "Post the last seven days' names, namers and gold days (Sundays do this on their own)",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/weekly-recap"
+      },
+      {
         "label": "Nooklings: reset my progress",
         "description": "Clear your own run on this post",
         "location": "post",

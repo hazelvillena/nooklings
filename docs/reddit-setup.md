@@ -36,6 +36,7 @@ It prints a link to the test subreddit. Open it, then use the subreddit's **...*
 
 - **Nooklings: open today's post** creates today's post with its pinned comment.
 - **Nooklings: new practice post** creates a random-seed post that never touches streaks.
+- **Nooklings: post the week's recap** posts the last seven days' names, namers and gold days now. Sundays post it on their own when the new nookling arrives.
 - **Nooklings: reset my progress** clears your own game on a post, for testing.
 
 To use a different small subreddit you moderate, run `npx devvit playtest <subreddit>`, or set `"dev": { "subreddit": "<name>" }` in `devvit.json`.

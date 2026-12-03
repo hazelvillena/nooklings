@@ -1,7 +1,8 @@
 import { Hono } from 'hono';
 import type { UiResponse } from '@devvit/web/shared';
 import { context } from '@devvit/web/server';
-import { createDailyPost, getRootCommentId, resetPlayerProgress } from '../core/post';
+import { createDailyPost, getRootCommentId, postWeeklyRecap, resetPlayerProgress } from '../core/post';
+import { getUtcDate } from '../../shared/nooklings';
 
 export const menu = new Hono();
 
@@ -25,6 +26,13 @@ menu.post('/demo-post', async (c) => {
     console.error('Create practice post failed:', error);
     return c.json<UiResponse>({ showToast: 'Could not create a practice post.' }, 400);
   }
+});
+
+/** Post the recap of the last seven days now (Sundays do this on their own). */
+menu.post('/weekly-recap', async (c) => {
+  const url = await postWeeklyRecap(getUtcDate());
+  if (!url) return c.json<UiResponse>({ showToast: 'No daily posts in the last week to recap yet.' }, 400);
+  return c.json<UiResponse>({ navigateTo: url });
 });
 
 /** Moderator debug: clear your own run on this post. */

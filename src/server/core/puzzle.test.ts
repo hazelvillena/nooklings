@@ -11,6 +11,8 @@ import {
   isValidNote,
   isValidOffer,
   parseNameSuggestion,
+  topNamers,
+  weeklyRecap,
   nextGoal,
   parseTip,
   tipComment,
@@ -456,5 +458,34 @@ void describe('comments on the result screen', () => {
     assert.equal(quoteText('**Name:** Sir   Crumbs'), 'Name: Sir Crumbs');
     const long = quoteText('word '.repeat(60), 40);
     assert.ok(long.length <= 41 && long.endsWith('…'));
+  });
+});
+
+void describe('weekly recap', () => {
+  const days = ['2026-12-06', '2026-12-07', '2026-12-08'].map((date, index) => ({
+    date,
+    species: `Visitor ${index}`,
+    ...(index < 2 ? { name: { name: ['Pip', 'Moss'][index]!, by: index === 0 ? 'alder' : 'birch', votes: 4 } } : {}),
+    gold: index === 1,
+    players: 10,
+    befriended: 6,
+    ...(index === 0 ? { url: 'https://www.reddit.com/r/nooklings/comments/abc/' } : {}),
+  }));
+
+  void it('ranks namers by names that stuck', () => {
+    assert.deepEqual(topNamers([{ by: 'a' }, { by: 'b' }, { by: 'b' }, { by: 'c' }], 2), [
+      { by: 'b', count: 2 },
+      { by: 'a', count: 1 },
+    ]);
+  });
+
+  void it('lists every day with its name, friends and gold, then the namers', () => {
+    const { title, text } = weeklyRecap(days, [{ by: 'birch' }, { by: 'birch' }, { by: 'alder' }]);
+    assert.equal(title, 'Nooklings week in the field: 2 named, 1 gold day (2026-12-06 to 2026-12-08)');
+    assert.match(text, /\*\*18\*\* friends across 3 visitors/);
+    assert.match(text, /\| Sun 12-06 \| \[Visitor 0\]\(https:\/\/www\.reddit\.com\/r\/nooklings\/comments\/abc\/\) \| \*\*Pip\*\*, named by u\/alder \| 6\/10 \|/);
+    assert.match(text, /\| Mon 12-07 \| Visitor 1 \| \*\*Moss\*\*, named by u\/birch \| 6\/10 ★ gold \|/);
+    assert.match(text, /\| Tue 12-08 \| Visitor 2 \| \*no name yet\* \|/);
+    assert.match(text, /Hall of fame[^\n]*\n\n1\. u\/birch, 2 names\n2\. u\/alder, 1 name/);
   });
 });
