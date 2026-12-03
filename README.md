@@ -6,7 +6,7 @@ Built on Devvit Web for Reddit's Game of the Day Hackathon 2026.
 
 ## How to play
 
-1. Pick 3 of 6 lures: berry, acorn, bell, feather, honey, moth-lamp.
+1. Pick 3 of 6 lures: berry, acorn, bell, feather, honey, lamp.
 2. Press **Offer**. For each lure the nookling shows:
    - ♥ loves it in that spot
    - ? wants it, but in another spot

@@ -47,3 +47,17 @@ What daily and cozy games teach, where the first prototype fell short, and what 
 
 - Playtest on Reddit (mobile app and web) with 5 first-time players: can they win without reading anything except the onboarding?
 - Watch Journeys for drop-off between the intro and the first offer.
+
+## Second pass: clear, not overwhelming (Dec 2)
+
+Reviewed as a UI designer against "analog look, clear UI".
+
+| Problem | Change |
+| --- | --- |
+| Pixel font everywhere made long text hard to read at small sizes | Pixel font only for display (titles, tabs, buttons, names, numbers); a clean rounded sans for everything you read. Smallest text 12 px |
+| Dotted texture on the page, the dish, the slots and the card art competed with the scene | Texture lives only in the pixel art; page and frames are flat |
+| A dashed tray around dashed and dotted slots | No tray; empty slots are flat paper, the next one is dashed and breathes, filled ones are white with an ink border |
+| The disabled Offer button looked like a faded error | Disabled buttons are neutral paper with grey text and no shadow |
+| A keyboard hint row on every screen | Moved into the how-to card, shown only where there's a keyboard |
+| "Moth-lamp" wrapped onto two lines | Renamed to "Lamp" |
+| Mixed corner styles | Square everywhere (`--radius: 0`) |

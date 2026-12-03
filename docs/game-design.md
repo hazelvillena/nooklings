@@ -4,7 +4,7 @@
 
 1. **Feed card:** today's place and hiding spot (already ringed with other players' dropped lures) and a nookling's shadow inside. One button: *Coax it out*.
 2. **First visit only:** a three-line how-to card (*A nookling is hiding. Offer 3 lures in order. Read its reaction.*). The **?** button reopens it.
-3. **Offer:** tap 3 of 6 lures (berry, acorn, bell, feather, honey, moth-lamp) in order. Picks show 1-2-3 badges and the next slot breathes; the button counts down *Pick 3, Pick 2, Pick 1, Offer!*
+3. **Offer:** tap 3 of 6 lures (berry, acorn, bell, feather, honey, lamp) in order. Picks show 1-2-3 badges and the next slot breathes; the button counts down *Pick 3, Pick 2, Pick 1, Offer!*
 4. **React:** each lure floats up, the nookling reacts, and only then does that lure's mark flip in: ♥ right spot, ? wrong spot, z not wanted. The legend stays on screen.
 5. **Trust:** the HUD shows Trust (3 hearts, the most ♥ in one offer so far) and Offers left (5 pips). The first heart brings the nookling out of shadow; each heart lifts it higher.
 6. **Befriend** within 5 offers: it hops out with hearts, then a **reward card** shows its name, rarity and field facts. **Take it home** walks it into your home. A miss gives a **Spotted** card instead, saved under Home.

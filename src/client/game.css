@@ -76,9 +76,6 @@
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: var(--space-3);
-  padding: var(--space-3);
-  background: var(--color-paper-deep);
-  border: var(--border-width) dashed var(--color-ink);
 }
 
 .history {

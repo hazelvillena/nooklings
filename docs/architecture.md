@@ -71,6 +71,7 @@ All in `src/server/core/store.ts` (`keys`) and `core/post.ts`: `nk:game:{post}:{
 | `npm run preview` | Local preview with fake data at http://localhost:5178/game.html |
 | `node tools/preview/drive.mjs /tmp/shots` | Headless playthrough screenshots at 2x (preview must be running) |
 | `node tools/preview/drive.mjs /tmp/places --places` | One scene screenshot per place |
+| `node tools/preview/in-reddit/shoot.cjs /tmp/in-reddit` | Storyboard of the game in a schematic Reddit feed, phone and desktop |
 | `npm test` | Unit tests |
 | `npm run type-check` / `npm run lint` | Types and lint |
 

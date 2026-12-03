@@ -27,11 +27,10 @@ img {
 
 body {
   margin: 0;
-  font-family: var(--font-family);
+  font-family: var(--font-body);
   font-size: var(--text-md);
-  line-height: 1.3;
+  line-height: 1.4;
   color: var(--color-ink);
-  -webkit-font-smoothing: none;
 }
 
 /* Eyebrow: a small label above a title (date, section). */
@@ -54,10 +53,9 @@ body {
 }
 
 /* Dotted ground, the backdrop behind every window. */
+/* Flat backdrop in the day's ground color. Texture lives in the art only. */
 .ground {
   background-color: var(--place-ground);
-  background-image: radial-gradient(var(--place-ground-dots) 1px, transparent 1.2px);
-  background-size: 9px 9px;
 }
 
 /* Window: cream retro-PC panel with a hard shadow. */
@@ -165,7 +163,10 @@ button.window-close:hover {
 }
 
 .button:disabled {
-  opacity: 0.45;
+  color: var(--color-ink-soft);
+  background: var(--color-paper-deep);
+  border-color: var(--color-paper-line);
+  box-shadow: none;
   cursor: default;
 }
 
@@ -234,15 +235,16 @@ button.window-close:hover {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: transparent;
-  border: var(--border-width) dotted var(--color-paper-line);
+  background: var(--color-paper-deep);
+  border: var(--border-width) solid var(--color-paper-line);
   cursor: pointer;
   color: var(--color-ink-soft);
   font-size: var(--text-sm);
 }
 
 .slot.is-filled {
-  border-color: transparent;
+  background: var(--color-highlight);
+  border-color: var(--color-ink);
 }
 
 .slot.is-filled canvas {
@@ -626,6 +628,7 @@ button.window-close:hover {
 .slot.is-next {
   border-style: dashed;
   border-color: var(--color-ink);
+  background: var(--color-highlight);
   color: var(--color-ink);
   animation: breathe 1.4s var(--ease-out) infinite;
 }
@@ -645,7 +648,7 @@ button.window-close:hover {
   max-height: calc(100vh - 32px);
   padding: 0;
   color: var(--color-ink);
-  font-family: var(--font-family);
+  font-family: var(--font-body);
   overflow: auto;
 }
 
@@ -675,7 +678,7 @@ button.window-close:hover {
 
 .steps li {
   display: grid;
-  grid-template-columns: 76px 1fr;
+  grid-template-columns: 84px 1fr;
   align-items: center;
   gap: var(--space-5);
   animation: rise var(--duration-base) var(--ease-out) both;
@@ -725,8 +728,6 @@ button.window-close:hover {
   margin: var(--space-6) var(--space-6) 0;
   padding: var(--space-5) 0 var(--space-3);
   background-color: var(--place-ground);
-  background-image: radial-gradient(var(--place-ground-dots) 1px, transparent 1.2px);
-  background-size: 9px 9px;
   border: var(--border);
 }
 
@@ -1120,4 +1121,40 @@ button.window-close:hover {
   .card-legendary:not(.card-spotted) {
     animation: none;
   }
+}
+
+/* Display type: the pixel font, kept crisp. Everything else reads in the
+   body font, so the look stays analog but text stays easy to read. */
+h1,
+h2,
+h3,
+.window-title,
+.window-meta,
+.tab,
+.button,
+.icon-button,
+.card-name,
+.reveal-name,
+.rarity,
+.stamp,
+.badge,
+.count,
+.mark,
+.tile-order,
+.slot,
+.postcard-name,
+.key,
+.eyebrow,
+.section-title,
+.ribbon,
+.try,
+.meter > span {
+  font-family: var(--font-display);
+  -webkit-font-smoothing: none;
+}
+
+/* A small note inside a modal, aligned with its content. */
+.modal-note {
+  margin: var(--space-5) 0 0;
+  padding: 0 var(--space-6);
 }

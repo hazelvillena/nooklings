@@ -13,7 +13,7 @@ export const LURE_LABELS: Record<Lure, string> = {
   bell: 'Bell',
   feather: 'Feather',
   honey: 'Honey',
-  lamp: 'Moth-lamp',
+  lamp: 'Lamp',
 };
 
 export const SLOTS = 3;

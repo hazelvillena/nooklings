@@ -1,0 +1,52 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>
+  body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:#dae0e6; color:#1c1c1c; }
+  .note { position:fixed; left:8px; bottom:8px; font-size:11px; color:#555; background:#fff8; padding:2px 6px; border-radius:4px; z-index:9 }
+  .bar { height:48px; background:#fff; border-bottom:1px solid #ccc; display:flex; align-items:center; gap:12px; padding:0 16px; }
+  .bar .logo { width:28px; height:28px; border-radius:50%; background:#bbb; }
+  .bar .search { flex:1; max-width:520px; height:32px; border-radius:16px; background:#eef1f3; margin:0 auto; }
+  .post { background:#fff; border:1px solid #ccc; border-radius:8px; overflow:hidden; }
+  .post-head { display:flex; align-items:center; gap:8px; padding:10px 12px 4px; font-size:12px; color:#576f76 }
+  .post-head .av { width:24px; height:24px; border-radius:50%; background:#9ab; }
+  .post-head b { color:#1c1c1c }
+  .post-title { font-size:18px; font-weight:600; padding:2px 12px 10px; }
+  .post iframe { display:block; width:100%; border:0; }
+  .post-foot { display:flex; gap:10px; padding:8px 12px; font-size:12px; color:#576f76 }
+  .pill { background:#eef1f3; border-radius:16px; padding:6px 12px; }
+  .ghost { background:#fff; border:1px solid #ccc; border-radius:8px; height:140px; margin-top:12px; }
+  /* phone */
+  .phone { width:390px; height:844px; overflow:hidden; background:#dae0e6; }
+  .phone .post { border-radius:0; border-left:0; border-right:0; margin-top:8px }
+  .phone .bar { padding:0 12px }
+  /* desktop */
+  .desk { width:1280px; height:800px; overflow:hidden; position:relative; }
+  .desk .feed { width:740px; margin:16px auto 0 300px; }
+  .desk .side { position:absolute; left:16px; top:64px; width:240px; height:600px; background:#fff; border:1px solid #ccc; border-radius:8px }
+  .scrim { position:absolute; inset:0; background:rgba(0,0,0,.6); display:flex; align-items:center; justify-content:center; }
+  .modal { width:1100px; height:720px; background:#fff; border-radius:12px; overflow:hidden; position:relative; box-shadow:0 10px 40px rgba(0,0,0,.4) }
+  .modal iframe, .full iframe { width:100%; height:100%; border:0; display:block }
+  .x { position:absolute; top:10px; right:10px; width:32px; height:32px; border-radius:50%; background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.3); display:flex; align-items:center; justify-content:center; font-size:16px; z-index:2 }
+  .full { width:390px; height:844px; position:relative; background:#000 }
+  .full .top { height:44px; background:#fff; display:flex; align-items:center; padding:0 12px; font-size:14px; gap:8px; border-bottom:1px solid #ddd }
+  .full iframe { height:800px }
+</style></head><body>
+<div id="root"></div>
+<div class="note">Schematic, not Reddit's real interface. Only the game area is ours.</div>
+<script>
+const mode = location.hash.slice(1);
+const base = 'http://localhost:5178';
+const seed = '2026-12-03';
+const head = `<div class="post-head"><span class="av"></span><b>r/nooklings_dev</b> · 2h</div><div class="post-title">Nooklings · Thu, Dec 3</div>`;
+const foot = `<div class="post-foot"><span class="pill">▲ 128 ▼</span><span class="pill">💬 42</span><span class="pill">Share</span></div>`;
+const html = {
+  'phone-feed': `<div class="phone"><div class="bar"><span class="logo"></span><span class="search"></span></div>
+    <div class="post">${head}<iframe src="${base}/splash.html?seed=${seed}" height="512"></iframe>${foot}</div><div class="ghost"></div></div>`,
+  'phone-game': `<div class="full"><div class="top">✕ <b>Nooklings</b></div><iframe src="${base}/game.html?seed=${seed}"></iframe></div>`,
+  'desk-feed': `<div class="desk"><div class="bar"><span class="logo"></span><span class="search"></span></div><div class="side"></div>
+    <div class="feed"><div class="post">${head}<iframe src="${base}/splash.html?seed=${seed}" height="512"></iframe>${foot}</div><div class="ghost"></div></div></div>`,
+  'desk-game': `<div class="desk"><div class="bar"><span class="logo"></span><span class="search"></span></div><div class="side"></div>
+    <div class="feed"><div class="post">${head}<div style="height:512px;background:#cfd8dc"></div>${foot}</div></div>
+    <div class="scrim"><div class="modal"><span class="x">✕</span><iframe src="${base}/game.html?seed=${seed}"></iframe></div></div></div>`,
+};
+document.getElementById('root').innerHTML = html[mode];
+</script></body></html>
