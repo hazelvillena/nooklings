@@ -3,6 +3,7 @@ import {
   hashString,
   pick,
   PLACES,
+  seedDate,
   type Hideout,
   type Place,
   type Prop,
@@ -60,6 +61,32 @@ function shadeShape(grid: Grid, color: string, m: Material, cx: number, cy: numb
 /* ------------------------------------------------------------------ */
 /* Ground, water and path                                              */
 /* ------------------------------------------------------------------ */
+
+/** Winter holidays: snow has fallen, whatever the place. */
+const SNOW_DAYS = new Set(['12-24', '12-25', '12-31', '01-01']);
+function isSnowDay(seed: string): boolean {
+  return SNOW_DAYS.has(seedDate(seed)?.slice(5) ?? '');
+}
+
+/** Fresh snow: soft drifts and flakes over the finished scene, wx/wy in world units. */
+function paintSnow(grid: Grid, seed: string, place: Place, left: number, top: number, cols: number, rows: number): void {
+  const random = createRandom(hashString(`snow:${seed}:${left}:${top}`));
+  const flakes = Math.round((cols * rows) / 55);
+  for (let index = 0; index < flakes; index += 1) {
+    const x = Math.floor(random() * cols);
+    const y = Math.floor(random() * rows);
+    if (get(grid, x, y) !== null) set(grid, x, y, index % 3 ? '#ffffff' : '#e6f0f2');
+  }
+  // Drifts settle only on open ground, never on props or the hideout.
+  const open = new Set([place.ground, place.groundDots]);
+  for (let index = 0; index < Math.round(cols / 20); index += 1) {
+    const drift = emptyGrid(cols, rows);
+    ellipse(drift, random() * cols, random() * rows, 5 + random() * 6, 1.6, '#f4f8f8');
+    drift.forEach((row, y) => row.forEach((color, x) => {
+      if (color && open.has(get(grid, x, y) ?? '')) set(grid, x, y, color);
+    }));
+  }
+}
 
 /** The sea along the top edge: waves, then a ribbon of foam on the sand. */
 function shoreTop(x: number): number {
@@ -454,6 +481,7 @@ export function buildWorld(seed: string, place: Place, hideout: Hideout): World 
   const shell = hideout === 'rocks' ? body : outline(body, place.outline);
   paintHole(shell, place);
   stamp(ground, outline(shell, place.outline));
+  if (isSnowDay(seed)) paintSnow(ground, seed, place, 0, 0, WORLD_WIDTH, WORLD_HEIGHT);
   return { ground, rim: rimGrid(rimMaterial, place) };
 }
 
@@ -562,6 +590,7 @@ export function buildBackdrop(seed: string, place: Place, left: number, top: num
   spots
     .sort((a, b) => a.y - b.y)
     .forEach(({ x, y }) => stamp(grid, propGrid(pick(random, scattered), place, random), x - left, y - top));
+  if (isSnowDay(seed)) paintSnow(grid, seed, place, left, top, cols, rows);
   return grid;
 }
 

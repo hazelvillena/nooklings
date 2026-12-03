@@ -696,6 +696,12 @@ function untilNext(now = new Date()): string {
 
 let countdownTimer: number | undefined;
 
+/** Where the sub is leaning for tomorrow, so there's something to look forward to. */
+function tomorrowTeaser(): (string | HTMLElement)[] {
+  const leader = puzzle.placeVote?.choices.reduce<NameCount | undefined>((top, entry) => (entry.votes > (top?.votes ?? 0) ? entry : top), undefined);
+  return leader ? [' The sub is leaning toward ', h('strong', { text: leader.name }), ' for tomorrow.'] : [];
+}
+
 function renderNextStep(): void {
   const canJoin = puzzle.subreddit !== '' && !puzzle.joined;
   els.joinButton.hidden = !canJoin;
@@ -704,7 +710,8 @@ function renderNextStep(): void {
     els.tomorrow.replaceChildren(
       'Next nookling in ',
       h('strong', { className: 'countdown', text: untilNext() }),
-      canJoin ? ` (${arrivalLabel()}). Join so it shows up in your feed.` : ` (${arrivalLabel()}). See you then!`
+      canJoin ? ` (${arrivalLabel()}). Join so it shows up in your feed.` : ` (${arrivalLabel()}). See you then!`,
+      ...tomorrowTeaser()
     );
   };
   paint();
@@ -1346,6 +1353,7 @@ function updateNoteForm(): void {
   els.noteLure.hidden = !templateNeedsLure(draft.template);
   els.noteSlot.hidden = !templateNeedsSlot(draft.template);
   els.notePreview.textContent = `"${renderNote(draft)}"`;
+  $<HTMLParagraphElement>('.note-hint').hidden = !templateNeedsLure(draft.template);
   $<HTMLButtonElement>('#note-submit').disabled = !noteIsBacked(draft, rows);
 }
 
@@ -1354,6 +1362,12 @@ function toggleNoteForm(open: boolean): void {
   els.noteButton.hidden = open;
   if (open) {
     updateNoteForm();
+    // Start on the most useful tip this player can honestly give.
+    const best = [2, 0, 3, 1].find((template) => !els.noteTemplate.options[template]?.disabled);
+    if (best !== undefined) {
+      els.noteTemplate.value = String(best);
+      updateNoteForm();
+    }
     els.noteTemplate.focus();
   }
 }

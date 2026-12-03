@@ -12,7 +12,7 @@ import { haptic, motion, wait } from './design/motion';
  * fills any width and stays sharp on high-density screens. Static layers are
  * cached in offscreen canvases; only the nookling and effects redraw per frame.
  */
-const MAX_DROPPED_LURES = 14;
+const MAX_DROPPED_LURES = 9;
 /** Narrowest slice of the world a cropped (phone) scene may show, in art pixels. */
 const MIN_COLS = 112;
 /** How long the nookling's hop, wiggle or duck lasts after each reaction. */
@@ -225,7 +225,7 @@ export class Scene {
     let drawn = 0;
     // Faded, so they read as what earlier visitors left behind, not as buttons.
     ctx.save();
-    ctx.globalAlpha = 0.62;
+    ctx.globalAlpha = 0.45;
     for (const lure of LURES) {
       const share = Math.round((this.hedge[lure] / total) * shown);
       for (let index = 0; index < share && drawn < shown; index += 1) {

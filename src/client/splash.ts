@@ -94,7 +94,7 @@ async function start(): Promise<void> {
       ? `${creature.name} is your friend.${run}${naming} Next one at ${arrivalLabel()}.`
       : finished
         ? `${creature.name} stayed in the hedge today.${naming} Next one at ${arrivalLabel()}.`
-        : `Something is hiding in ${HIDEOUT_LABELS[hideout]}.${stats}${latest ? ` ${latest}` : ''}${run ? ` Keep your${run.replace('.', '')} going!` : ''}`;
+        : `${specialDay(seed) ? `A legendary ${specialDay(seed)?.toLowerCase()} is hiding in ${HIDEOUT_LABELS[hideout]}!` : `Something is hiding in ${HIDEOUT_LABELS[hideout]}.`}${stats}${latest ? ` ${latest}` : ''}${run ? ` Keep your${run.replace('.', '')} going!` : ''}`;
     const short = befriended
       ? `${creature.name} is your friend${streak > 1 ? ` · ${streak}-day streak` : ''}`
       : finished

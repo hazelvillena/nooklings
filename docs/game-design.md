@@ -109,3 +109,7 @@ Each nookling is built from parts: 8 bodies (round, pear, wide, bean, tall, squa
 - Special dates (New Year, Valentine's, April 1, Halloween, Dec 24, 25 and 31) bring a special visitor: always legendary, named on the feed card and in the game.
 - The reward card can share to the comments right away, next to "Take it home".
 
+## Winter holidays
+
+On Dec 24, 25, 31 and Jan 1 snow has fallen on whatever place the nookling hides in (flakes and drifts on open ground), and the feed card leads with the legendary visitor.
+
