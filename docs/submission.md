@@ -33,6 +33,35 @@ Rules: [redditgameofday2026.devpost.com/rules](https://redditgameofday2026.devpo
 | Reddit-y through community, not Reddit theming | Growing hedge, tips for the next visitor, scores under one pinned comment, crowd naming, join prompt |
 | Daily content | New nookling, place and nook each day; two collections; streaks |
 
+## Reddit's rules for game posts, and how we comply
+
+From Reddit's developer docs ([view modes](https://github.com/reddit/devvit-docs/blob/main/docs/capabilities/server/launch_screen_and_entry_points/view_modes_entry_points.md), [launch screen](https://github.com/reddit/devvit-docs/blob/main/docs/capabilities/server/launch_screen_and_entry_points/launch_screen_customization.md), [launch guide](https://github.com/reddit/devvit-docs/blob/main/docs/guides/launch/launch-guide.md)).
+
+| Rule | How Nooklings complies |
+| --- | --- |
+| Inline (in the feed): taps and clicks only, stay inside the post, no scrolling inside the post | Feed card is one scene and one button; it never scrolls and fits short, regular and tall heights on phone and desktop |
+| Expanded: only after a clear user action | Only the **Coax it out** button opens the game; nothing auto-opens or auto-closes |
+| Expanded is a modal on desktop web and full screen on mobile | Layout adapts: one column on phones and narrow modals, scene-left / controls-right on wide modals and landscape tablets |
+| Call `requestExpandedMode` from a trusted click, wrapped in try/catch, with a fallback | Done; if it fails we show a toast instead of scrolling the game inline |
+| Give an exit control | The red square on the game window closes it (`exitExpandedMode`) |
+| No scroll traps, zoom or pan interference; users can scroll past the post | No touch or wheel handlers that block scrolling anywhere |
+| Load initial content in under 1 second | Feed card: first paint 0.85 s and loaded 0.87 s on throttled mobile (slow 4G, 4x CPU), 94 KB |
+| Works across platforms with responsive design | Checked at 360, 390, 768, 820, 1000 and 1280 px wide |
+| Custom launch screen; immediately understandable | Feed card with date, name, one-line description, stats; three-line onboarding |
+| Audio only after interaction, with mute | No audio |
+| Test as developer, moderator and regular user | To do during the Reddit playtest |
+
+## How to submit (Hazel does this; I won't submit)
+
+1. **Reddit setup**, once: follow [reddit-setup.md](reddit-setup.md). The first `npx devvit upload` gives the **app listing link** and the **private test subreddit**.
+2. **Demo post:** in the test subreddit, install [devvit-dev-bot](https://developers.reddit.com/apps/devvit-dev-bot), create today's post from the subreddit menu, and play it once. Keep a few days of posts so judges see it's daily. Copy the post's link.
+3. **Final build:** run `npx devvit upload` once more on Monday with the final code. Don't run `devvit publish`.
+4. **Video (optional, recommended):** record under 1 minute on a phone playing on Reddit: feed card, one game, the reward card, Home. Upload to YouTube as **Public**.
+5. **Repo (optional):** after I change `ANSWER_SALT`, make the GitHub repo public.
+6. **Devpost:** on the [hackathon page](https://redditgameofday2026.devpost.com/), join if you haven't, then start a submission. Fill in the name and tagline, paste the description below, add screenshots, and give the app listing link, the demo post link, the video link and the repo link where the form asks for them. Save a draft early; it can't be edited after the deadline.
+7. **Survey (optional):** fill in the developer feedback survey linked from the hackathon page for a chance at a $200 award.
+8. Submit before **Tue Dec 8, 6 PM PT (9 PM ET)**.
+
 ## Rules to keep in mind
 
 - Everything in the entry and video must be ours or licensed. Hazel's sketches with third-party marks (the delivery truck, the A-Train screenshot) stay out.

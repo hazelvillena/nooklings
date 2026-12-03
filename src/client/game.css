@@ -60,7 +60,7 @@
 
 .basket {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: var(--space-3);
 }
 
@@ -210,4 +210,36 @@
   display: flex;
   gap: var(--space-4);
   align-items: center;
+}
+
+/* Wide screens (desktop, tablets, Reddit's expanded view on the web):
+   the scene on the left, stays in view; tabs and panels on the right. */
+@media (min-width: 860px), (min-width: 800px) and (orientation: landscape) {
+  .shell {
+    max-width: 1120px;
+    padding: clamp(var(--space-6), 6vh, var(--space-8)) var(--space-6);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(340px, 440px);
+    grid-template-rows: auto 1fr;
+    column-gap: var(--space-6);
+    row-gap: 0;
+    align-items: start;
+  }
+
+  .scene-window {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    position: sticky;
+    top: var(--space-6);
+  }
+
+  .tabs {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .shell > .panel {
+    grid-column: 2;
+    grid-row: 2;
+  }
 }

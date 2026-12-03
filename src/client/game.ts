@@ -27,6 +27,7 @@ import {
   type PuzzleResponse,
   type Reaction,
 } from '../shared/nooklings';
+import { exitExpandedMode } from '@devvit/web/client';
 import { creatureGrid, gridCanvas, lureGrid, silhouette } from './pixels';
 import { Scene } from './scene';
 import { atlasSummary, renderAtlas } from './atlas';
@@ -250,7 +251,13 @@ function renderBasket(): void {
         {
           className: 'tile',
           attrs: { type: 'button', 'aria-pressed': String(order >= 0), 'aria-label': LURE_LABELS[lure] },
-          on: { pointerdown: () => toggleLure(lure) },
+          on: {
+            // Pointer picks on press for speed; keyboard (Enter/Space) arrives as a click with detail 0.
+            pointerdown: () => toggleLure(lure),
+            click: (event) => {
+              if (event instanceof MouseEvent && event.detail === 0) toggleLure(lure);
+            },
+          },
         },
         [gridCanvas(lureGrid(lure), 4, LURE_LABELS[lure]), h('span', { text: LURE_LABELS[lure] })]
       );
@@ -780,7 +787,45 @@ function showTab(name: TabName): void {
   else homeScene?.stop();
 }
 
+/** Desktop shortcuts: 1-6 pick lures, Backspace takes the last one back, Enter offers. */
+function onKey(event: KeyboardEvent): void {
+  if (event.metaKey || event.ctrlKey || event.altKey) return;
+  if (els.intro.open || els.reveal.open || $('#panel-play').hidden) return;
+  if (event.target instanceof HTMLSelectElement || event.target instanceof HTMLInputElement) return;
+  const index = Number(event.key) - 1;
+  const lure = LURES[index];
+  if (lure && Number.isInteger(index)) {
+    event.preventDefault();
+    toggleLure(lure);
+  } else if (event.key === 'Backspace') {
+    const last = picks[picks.length - 1];
+    if (last) {
+      event.preventDefault();
+      toggleLure(last);
+    }
+  } else if (event.key === 'Enter' && picks.length === SLOTS && !(event.target instanceof HTMLButtonElement)) {
+    event.preventDefault();
+    void offer();
+  }
+}
+
 function bindControls(): void {
+  document.addEventListener('keydown', onKey);
+  // The red square on each window is a real close button.
+  $('#exit-button').addEventListener('click', (event) => {
+    try {
+      exitExpandedMode(event);
+    } catch {
+      // Not in an expanded Reddit view (e.g. the preview); nothing to close.
+    }
+  });
+  $('#intro-close').addEventListener('click', closeIntro);
+  $('#reveal-x').addEventListener('click', closeReveal);
+  // Pause the home's animation when the game is hidden (tab switch, app in background).
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) homeScene?.stop();
+    else if (!$('#panel-journal').hidden) homeScene?.start();
+  });
   els.offerButton.addEventListener('click', () => void offer());
   els.shareButton.addEventListener('click', () => void share());
   els.joinButton.addEventListener('click', () => void join());

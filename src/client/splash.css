@@ -1,12 +1,18 @@
 /* Feed card layout: live scene on top, cream bar underneath. */
 @import './design/components.css';
 
+/* The feed card must fit whatever height Reddit gives it (short, regular,
+   tall; phone or desktop): the bar keeps its size, the scene fills the rest
+   and is cropped around the hideout. */
+html,
 body {
-  min-height: 100vh;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
 }
 
 .feed {
-  min-height: 100vh;
+  height: 100%;
   display: flex;
   flex-direction: column;
 }
@@ -14,9 +20,11 @@ body {
 #scene {
   display: block;
   width: 100%;
-  flex: 1;
+  height: 100%;
+  flex: 1 1 0;
   min-height: 0;
   object-fit: cover;
+  object-position: 50% 45%;
 }
 
 .feed-bar {
@@ -42,4 +50,24 @@ body {
 
 .feed-bar .eyebrow {
   margin: 0 0 var(--space-1);
+}
+
+/* Very short cards: drop the secondary lines, keep name, date and button. */
+@media (max-height: 360px) {
+  .feed-bar .muted,
+  .feed-bar #line {
+    display: none;
+  }
+}
+
+/* Wide cards (desktop feed): give the text room, keep the button compact. */
+@media (min-width: 600px) {
+  .feed-bar {
+    padding: var(--space-5) var(--space-6);
+  }
+}
+
+.feed-bar .button {
+  flex-shrink: 0;
+  white-space: nowrap;
 }

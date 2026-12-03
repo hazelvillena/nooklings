@@ -34,7 +34,7 @@
 | Class | Use |
 | --- | --- |
 | `.ground` | Dotted page backdrop in the day's ground color |
-| `.window`, `.window-titlebar`, `.window-title`, `.window-meta`, `.window-close` | Cream retro-PC panel |
+| `.window`, `.window-titlebar`, `.window-title`, `.window-meta`, `.window-close` | Cream retro-PC panel; the red square is a real close button |
 | `.tabs`, `.tab`, `.tab-end` | Folder tabs above a window; `aria-selected` drives the look |
 | `.button`, `.button-primary`, `.is-ready` | Chunky button that presses into its shadow; `is-ready` nudges once |
 | `.tile` | Pickable square (lure); `aria-pressed` = picked |
@@ -63,12 +63,22 @@
 | `.card-meta`, `.card-spotted`, `.card-rare`, `.card-legendary` | Journal card variants: greyed miss, blue or gold border, gold sheen |
 | `[hidden]` | Always hides, whatever the component's `display` |
 | `.eyebrow`, `.muted` | Small uppercase label above a title; secondary text |
+| `.key`, `.keys-hint` | A keyboard key; the shortcut hint, shown only with a precise pointer |
 | `.section-title`, `.count` | A heading inside a panel with a small count chip |
 | `.caption` | One centered line under a picture |
 | `.frame` | Border and shadow around a pixel canvas inside a panel (home) |
 | `.postcard`, `.postcard-art`, `.postcard-img`, `.postcard-name`, `.postcard-lore`, `.is-locked`, `.is-explored`, `.stamp-explored` | A place in the atlas: dashed when locked, gold edge and stamp when explored |
 | `.nooks`, `.nook`, `.is-found` | A place's hiding spots as small chips; found ones are inked |
 | `.ribbons`, `.ribbon`, `.ribbon-place/-nook/-postcard` | What today added to the collections, on the reward card |
+
+## Layout across screens
+
+| Where | Size | Layout |
+| --- | --- | --- |
+| Feed card (inline) | Phone or desktop width; 320 to 512 px tall | Scene fills the space and crops around the hideout; the bar keeps its size. Under 360 px tall the description lines hide |
+| Game on phones | Full screen, 360 px and up | One column: scene, tabs, panel. Tile labels shrink under 380 px |
+| Game in a desktop modal or landscape tablet | 860 px and up, or 800 px and up in landscape | Two columns: the scene window stays in view on the left, tabs and panels on the right |
+| Desktop keyboards | Any width | `1`-`6` pick, `Backspace` undo, `Enter` offer; the hint shows only with a precise pointer |
 
 ## Motion principles
 

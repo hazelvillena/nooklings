@@ -45,6 +45,7 @@
 
   /* Type: one pixel family, a small fixed scale. */
   --font-family: 'Pixelify Sans', ui-monospace, monospace;
+  --text-2xs: 10px;
   --text-xs: 11px;
   --text-sm: 13px;
   --text-md: 15px;
@@ -62,6 +63,8 @@
   --space-4: 8px;
   --space-5: 12px;
   --space-6: 16px;
+  --space-7: 24px;
+  --space-8: 48px;
 
   /* Borders and shadows: hard, flat, offset. Never blurred. */
   --border-width: 2px;

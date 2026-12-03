@@ -1,4 +1,4 @@
-import { requestExpandedMode } from '@devvit/web/client';
+import { requestExpandedMode, showToast } from '@devvit/web/client';
 import { emptyHedge, generateDay, getUtcDate, HIDEOUT_LABELS, LURES, type Hedge } from '../shared/nooklings';
 import { Scene } from './scene';
 import { applyTheme } from './design/theme';
@@ -13,7 +13,13 @@ const dateLine = document.querySelector<HTMLParagraphElement>('#date');
 const startButton = document.querySelector<HTMLButtonElement>('#start-button');
 
 startButton?.addEventListener('click', (event) => {
-  requestExpandedMode(event, 'game');
+  try {
+    requestExpandedMode(event, 'game');
+  } catch {
+    // Expanded mode isn't available (e.g. an old app version). Scrolling the
+    // full game inside an inline post isn't allowed, so explain instead.
+    showToast('Update the Reddit app to play Nooklings.');
+  }
 });
 
 function isRecord(value: unknown): value is Record<string, unknown> {
