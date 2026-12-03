@@ -30,3 +30,5 @@ Judge 11 scored 16.5 of 20 and named the gaps: the core loop is the same every d
 - **The goal's clincher.** The pinned comment's "Sub goal reached!" line names the player whose friend got the sub there.
 - **Change your place pick** until the day ends; your vote moves with you.
 - **Twist days teach their own dish** in the how-to: 4 spots on Fridays, hearts and dots on Whisper days.
+- **The reward card leads to the sub.** Its second button is "Help name it": it lands on Play's Help the sub card, and Home gets a +1 badge (the friend has already moved in and is welcomed when you visit). Judge 13 found "Take it home" sent most players past naming and the place vote.
+- **Small details.** Narrow phones keep the twist as a short tag ("4 spots"); a loss is shared as "stayed hidden in an old tree stump", not "the hedge"; saying hi in Home floats a heart with a soft chime; the field guide names the sub's top namers.

@@ -11,6 +11,7 @@ import {
   triesFor,
   twistFor,
   renderNote,
+  HIDEOUT_LABELS,
   slotsFor,
   parseNameSuggestion,
   tipComment,
@@ -348,10 +349,10 @@ api.post('/share-score', async (c) => {
   if (!rootId || !isCommentId(rootId)) return c.json({ error: 'The pinned comment is missing.' }, 404);
 
   const [seed, date] = await Promise.all([getPostSeed(postId), getPostDate(postId)]);
-  const { creature } = generateDay(seed);
+  const { creature, hideout } = generateDay(seed);
   const headline = game.befriended
     ? `Befriended ${creature.name} in ${game.rows.length}/${triesFor(seed)}`
-    : `${creature.name} stayed in the hedge (X/${triesFor(seed)})`;
+    : `${creature.name} stayed hidden in ${HIDEOUT_LABELS[hideout]} (X/${triesFor(seed)})`;
 
   const tip = await myNoteText(postId, userId);
   const comment = await reddit.submitComment({

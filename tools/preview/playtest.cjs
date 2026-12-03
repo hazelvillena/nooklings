@@ -184,6 +184,9 @@ async function winPath(browser, device) {
   await shot(p, `${device}-08-reveal`);
   await layoutCheck(p, 'reveal');
   await p.click('#reveal-close');
+  await sleep(p, 1200);
+  await shot(p, `${device}-09a-help-the-sub`);
+  await p.click('#tab-journal');
   await sleep(p, 1600);
   await shot(p, `${device}-09-home-arrival`);
   await layoutCheck(p, 'home');

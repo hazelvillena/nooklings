@@ -26,6 +26,15 @@ const HOME_CELLS: readonly [number, number][] = [
   [1, 2], [2, 2], [0, 1], [3, 1], [0, 2], [3, 2], [1, 1], [2, 1], [0, 0], [3, 0],
 ];
 const CHEER_MS = 1400;
+/** A 7x6 pixel heart, for saying hi. */
+const HEART_PIXELS: readonly (readonly [number, number])[] = [
+  [1, 0], [2, 0], [4, 0], [5, 0],
+  [0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [6, 1],
+  [0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [5, 2], [6, 2],
+  [1, 3], [2, 3], [3, 3], [4, 3], [5, 3],
+  [2, 4], [3, 4], [4, 4],
+  [3, 5],
+];
 
 type Walker = {
   friend: Friend;
@@ -227,6 +236,17 @@ export class HomeScene {
       ctx.ellipse((walker.x + CREATURE_SIZE / 2) * scale, (walker.y + CREATURE_SIZE - 2) * scale, 10 * scale, 2.5 * scale, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.drawImage(image, Math.round(walker.x * scale), Math.round((walker.y + bob) * scale));
+      // Saying hi: a little heart floats up and fades.
+      if (cheering) {
+        const left = 1 - (walker.cheerUntil - now) / CHEER_MS;
+        const rise = Math.round(Math.max(0, Math.min(1, left)) * 10);
+        ctx.globalAlpha = Math.max(0, 1 - left * 0.8);
+        ctx.fillStyle = '#ff5a5f';
+        const hx = walker.x + CREATURE_SIZE / 2 - 3;
+        const hy = walker.y - 6 - rise;
+        for (const [x, y] of HEART_PIXELS) ctx.fillRect(Math.round((hx + x) * scale), Math.round((hy + y) * scale), Math.ceil(scale), Math.ceil(scale));
+        ctx.globalAlpha = 1;
+      }
     }
   }
 }

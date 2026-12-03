@@ -318,9 +318,10 @@ function renderTwist(): void {
     note.hidden = true;
     return;
   }
-  const { name, rule } = TWISTS[twist];
+  const { name, rule, tag } = TWISTS[twist];
   badge.hidden = false;
-  badge.textContent = name;
+  // Narrow phones show the short tag; the full name and rule are a tap on ? away.
+  badge.replaceChildren(h('span', { className: 'twist-full', text: name }), h('span', { className: 'twist-tag', text: tag }));
   badge.title = rule;
   note.hidden = false;
   note.replaceChildren(h('strong', { text: `Today is ${name}. ` }), rule);
@@ -1033,7 +1034,7 @@ function showReveal(befriended: boolean): void {
   if (!befriended && puzzle.answer) {
     els.revealFacts.append(h('dt', { text: 'Wanted' }), h('dd', { className: 'answer-line' }, lureRow(puzzle.answer)));
   }
-  els.revealClose.textContent = befriended ? 'Take it home' : 'Add to journal';
+  els.revealClose.textContent = 'Help name it';
   renderRevealShare();
   els.reveal.showModal();
   haptic(befriended ? [20, 40, 20, 40, 60] : 15);
@@ -1048,12 +1049,15 @@ function renderRevealShare(): void {
 
 function closeReveal(): void {
   els.reveal.close();
-  // Both buttons do what they say and land in Home: a friend walks in, a sighting
-  // gets its journal page. Play keeps the result for when you come back.
+  // The sub's part comes next: land on "Help the sub" (name it, pick a place,
+  // leave a tip). The friend is already home; Home's badge says so.
   newFriendSeed = puzzle.seed;
-  setStatus(game.befriended ? `${todayName()} moved in! Your result is below.` : `${todayName()} went in your journal. Your result is below.`);
-  showTab('journal');
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  setStatus(game.befriended ? `${todayName()} moved into your Home! Now help the sub name it.` : `${todayName()} went in your journal. Help the sub name it.`);
+  els.journalBadge.textContent = '+1';
+  els.journalBadge.hidden = false;
+  replay(els.journalBadge, 'is-new');
+  showTab('play');
+  requestAnimationFrame(() => els.naming.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
 }
 
 /* ------------------------------------------------------------------ */
@@ -1186,8 +1190,13 @@ async function fetchJournal(): Promise<JournalEntry[]> {
  */
 function renderGuide(entries: readonly JournalEntry[]): void {
   els.countGuide.textContent = subGuide.length ? `${subGuide.length} named` : '';
+  // Naming is status: the sub's most prolific namers lead the guide.
+  const namers = new Map<string, number>();
+  for (const page of subGuide) namers.set(page.by, (namers.get(page.by) ?? 0) + 1);
+  const leaders = [...namers.entries()].filter(([, count]) => count > 1).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const leaderLine = leaders.length ? ` Top namers: ${leaders.map(([user, count]) => `u/${user} (${count})`).join(', ')}.` : '';
   els.guideIntro.textContent = subGuide.length
-    ? 'Every nookling the sub has named so far. Yours are marked; tap one to see its card.'
+    ? `Every nookling the sub has named so far. Yours are marked; tap one to see its card.${leaderLine}`
     : 'Empty for now. When the next nookling arrives, today’s top name from the comments becomes its first page.';
   const SHOWN = 5;
   els.guide.replaceChildren(
@@ -1248,6 +1257,7 @@ function renderHome(entries: readonly JournalEntry[]): void {
     .map((progress) => progress.place);
   homeScene ??= new HomeScene(els.home, (friend) => {
     els.homeCaption.textContent = friendLine(friend);
+    sound.loves();
     haptic(8);
   });
   homeScene.set(friends, visited);

@@ -117,7 +117,7 @@ export async function createDailyPost(date = getUtcDate(), options: CreateOption
     title: options.demo
       ? `Nooklings practice: something is rustling in the ${place.name.toLowerCase()}`
       : `Nooklings ${date}: something is rustling in the ${place.name.toLowerCase()}${picked ? ', where the sub sent us' : ''}${twistTitle}`,
-    textFallback: { text: 'A new nookling is hiding in the hedge. Open the post to coax it out.' },
+    textFallback: { text: 'A new nookling is hiding today. Open the post to coax it out.' },
   });
 
   // One pinned comment per post. Scores are posted as replies to it, and it

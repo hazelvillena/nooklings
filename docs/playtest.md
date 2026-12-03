@@ -12,7 +12,7 @@ It plays every path on a phone (390 x 844) and a desktop window (1280 x 800), st
 | Return visit | Reload after finishing; feed card after finishing | Lands on the result; feed card says "Visit home" |
 | Screens | 320 x 568, 360 x 640, 430 x 932, 768 x 1024, 1024 x 768, 1280 x 640, 1920 x 1080, 2560 x 1080 | No sideways scrolling, no buttons off screen. Every screen is full with no empty space under the toolbar. Only the 320 px phone scrolls, by about 70 px (seven lures wrap to two rows) |
 | Feed card | Short, regular and tall heights at each width | Never scrolls |
-| Keyboard | 1-6 to pick, Enter to offer, Tab in the reward card | Wins with keys only; focus lands on "Take it home" |
+| Keyboard | 1-6 to pick, Enter to offer, Tab in the reward card | Wins with keys only; focus lands on "Help name it" |
 | Rapid input | 30 fast taps; 5 clicks on Offer at once | Never more than 3 spots; only 1 offer recorded |
 | Reduced motion | Win with `prefers-reduced-motion` | Reward card in 1.2 s, no bobbing |
 | Server errors | 500 from puzzle, offer, journal, notes; offline | Message in the status line or panel, game keeps working. Offline reads "The woods are out of reach..." |

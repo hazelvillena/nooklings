@@ -590,7 +590,7 @@
 }
 
 .naming-copy strong {
-  font-family: var(--font-display);
+  font-weight: 700;
 }
 
 .result .tomorrow {
@@ -1107,11 +1107,19 @@ button.guide-row:focus-visible {
   }
 }
 
-/* Narrow phones: the twist is named in the caption, so the HUD keeps to
-   offers left on one line. */
+/* Narrow phones: the twist badge shrinks to its tag, so the HUD keeps to
+   one line. */
+.twist-tag {
+  display: none;
+}
+
 @media (max-width: 360px) {
-  .scene-window .hud .twist-badge {
+  .scene-window .hud .twist-full {
     display: none;
+  }
+
+  .scene-window .hud .twist-tag {
+    display: inline;
   }
 }
 
