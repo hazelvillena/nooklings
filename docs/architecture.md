@@ -50,6 +50,7 @@ tools/preview/         Local preview server + headless screenshot driver
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | /api/puzzle | Seed, date, my game, stats, hedge, streak, subreddit, joined |
+| POST | /api/name | `{ name }` -> posts `Name: X` as the player's reply under the pinned comment, once a day |
 | POST | /api/offer | `{ offer: Lure[3] }` -> reactions, game, stats, hedge |
 | GET | /api/notes | Top notes (locked until 2 offers) |
 | POST | /api/notes | Leave a note `{ template, lure?, slot? }` (after finishing) |
@@ -60,7 +61,7 @@ tools/preview/         Local preview server + headless screenshot driver
 
 ## Redis keys
 
-All in `src/server/core/store.ts` (`keys`) and `core/post.ts`: `nk:game:{post}:{user}`, `nk:stats:{post}`, `nk:hedge:{post}`, `nk:notes:{post}` (sorted set by likes), `nk:note-bodies:{post}`, `nk:note-likes:{post}:{note}`, `nk:journal:{user}`, `nk:streak:{user}`, `nk:joined:{subreddit}:{user}`, `nk:seed:{post}`, `nk:date:{post}`, `nk:root-comment:{post}`, `nk:daily-post:{date}`.
+All in `src/server/core/store.ts` (`keys`) and `core/post.ts`: `nk:game:{post}:{user}`, `nk:stats:{post}`, `nk:hedge:{post}`, `nk:notes:{post}` (sorted set by likes), `nk:note-bodies:{post}`, `nk:note-likes:{post}:{note}`, `nk:journal:{user}`, `nk:streak:{user}`, `nk:joined:{subreddit}:{user}`, `nk:seed:{post}`, `nk:date:{post}`, `nk:root-comment:{post}`, `nk:daily-post:{date}`, `nk:named:{post}:{user}`, `nk:names` (locked names by seed), `nk:name-live:{post}` (2-minute cache).
 
 ## Commands
 

@@ -26,6 +26,7 @@ export const keys = {
   noteLikes: (postId: string, noteId: string) => `nk:note-likes:${postId}:${noteId}`,
   noteLeft: (postId: string, userId: string) => `nk:note-left:${postId}:${userId}`,
   shared: (postId: string, userId: string) => `nk:shared:${postId}:${userId}`,
+  named: (postId: string, userId: string) => `nk:named:${postId}:${userId}`,
   journal: (userId: string) => `nk:journal:${userId}`,
   streak: (userId: string) => `nk:streak:${userId}`,
   joined: (subreddit: string, userId: string) => `nk:joined:${subreddit}:${userId}`,

@@ -14,6 +14,7 @@ import {
   isValidOffer,
   LURES,
   MAX_TRIES,
+  parseNameSuggestion,
   renderNote,
   shuffled,
   type JournalEntry,
@@ -32,13 +33,16 @@ function sampleJournal(today: string): JournalEntry[] {
   const dayBefore = (days: number) => new Date(start - days * 86_400_000).toISOString().slice(0, 10);
   const entries: JournalEntry[] = [];
   const riverbankNooks = new Set<string>();
+  const species = new Set<string>();
   for (let days = 1; days <= 200; days += 1) {
     const date = dayBefore(days);
-    const { place, hideout } = generateDay(date);
+    const { place, hideout, creature } = generateDay(date);
+    if (species.has(creature.name)) continue;
     const recent = days <= 8;
     const completesRiverbank = place.name === 'Riverbank' && !riverbankNooks.has(hideout);
     if (!recent && !completesRiverbank) continue;
     if (place.name === 'Riverbank') riverbankNooks.add(hideout);
+    species.add(creature.name);
     const nicknames = ['Puddlewick', 'Bramble', 'Toffee', 'Wisp'];
     const nickname = days <= nicknames.length ? nicknames[days - 1] : undefined;
     entries.push({
@@ -67,7 +71,15 @@ export function createMockApi(initialSeed = getUtcDate()) {
     { id: 'b', text: 'Be patient. It is shy.', likes: 5, likedByMe: false },
     { id: 'c', text: "Don't bother with the acorn.", likes: 3, likedByMe: false },
   ];
-  const journal = sampleJournal(initialSeed);
+  let journal = sampleJournal(initialSeed);
+  let myName: string | null = null;
+  /** A plausible naming race for the day, different per seed. */
+  const IDEAS = ['Pebble', 'Toffee', 'Biscuit', 'Sprout', 'Juniper', 'Puddle', 'Clover', 'Mochi', 'Fig', 'Nutmeg', 'Bramble', 'Wisp'];
+  const raceFor = (day: string) => {
+    const picks = shuffled(createRandom(hashString(`preview-names:${day}`)), IDEAS).slice(0, 3);
+    return picks.map((name, index) => ({ name, votes: [14, 9, 4][index] ?? 1 }));
+  };
+  let topNames = raceFor(seed);
 
   /** Preview-only answer; the real one is salted on the server. */
   const answer = () => shuffled(createRandom(hashString(`preview-answer:${seed}`)), LURES).slice(0, 3);
@@ -84,11 +96,15 @@ export function createMockApi(initialSeed = getUtcDate()) {
       game = { rows: [], finished: false, befriended: false };
       noteLeft = false;
       shared = false;
+      streak = 4;
+      myName = null;
+      topNames = raceFor(next);
+      journal = sampleJournal(/^\d{4}-\d{2}-\d{2}$/.test(next) ? next : getUtcDate());
     },
     answer,
     handle(method: string, path: string, input: unknown): MockReply {
       if (path.startsWith('/api/telemetry')) return ok({});
-      if (path === '/api/puzzle') return ok({ date: seed, seed, game, stats, hedge, streak, noteLeft, subreddit: 'nooklings', joined, nickname: { name: 'Mossbun', by: 'quiet_fern', votes: 14, final: false }, namingUrl: 'https://www.reddit.com/r/nooklings/', shared, ...(game.finished && !game.befriended ? { answer: answer() } : {}) });
+      if (path === '/api/puzzle') return ok({ date: seed, seed, game, stats, hedge, streak, noteLeft, subreddit: 'nooklings', joined, nickname: topNames[0] ? { ...topNames[0], by: 'quiet_fern', final: false } : null, namingUrl: 'https://www.reddit.com/r/nooklings/', topNames, myName, shared, ...(game.finished && !game.befriended ? { answer: answer() } : {}) });
       if (path === '/api/offer' && method === 'POST') {
         const offer = typeof input === 'object' && input !== null ? Reflect.get(input, 'offer') : undefined;
         if (!isValidOffer(offer)) return fail(400, 'Offer three different lures.');
@@ -99,9 +115,7 @@ export function createMockApi(initialSeed = getUtcDate()) {
           befriended: result.befriended,
           finished: result.befriended || game.rows.length + 1 >= MAX_TRIES,
         };
-        result.offer.forEach((lure, index) => {
-          if (result.reactions[index] === 'ignores') hedge[lure] += 1;
-        });
+        if (!result.befriended) for (const lure of result.offer) hedge[lure] += 1;
         if (game.finished) {
           stats.players += 1;
           const tries = game.rows.length;
@@ -148,6 +162,19 @@ export function createMockApi(initialSeed = getUtcDate()) {
         const already = shared;
         shared = true;
         return ok({ ok: true, alreadyShared: already });
+      }
+      if (path === '/api/name' && method === 'POST') {
+        const raw = typeof input === 'object' && input !== null ? Reflect.get(input, 'name') : undefined;
+        const name = typeof raw === 'string' ? parseNameSuggestion(`Name: ${raw.trim()}`) : undefined;
+        if (!name) return fail(400, 'One word, letters only, 2 to 14 long.');
+        if (!game.finished) return fail(400, 'Meet today’s nookling first.');
+        if (myName) return ok({ ok: true, name: myName });
+        myName = name;
+        const existing = topNames.find((entry) => entry.name === name);
+        if (existing) existing.votes += 1;
+        else topNames.push({ name, votes: 1 });
+        topNames = topNames.sort((a, b) => b.votes - a.votes).slice(0, 3);
+        return ok({ ok: true, name });
       }
       if (path === '/api/answer') return ok({ answer: answer() });
       return fail(404, 'Not found');

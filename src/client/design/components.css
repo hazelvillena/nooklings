@@ -828,9 +828,15 @@ button.window-close:hover {
 
 /* Card variants: spotted (missed) and rarity borders. */
 .card-meta {
-  white-space: nowrap;
+  display: flex;
+  flex-direction: column;
   font-size: var(--text-xs);
+  line-height: 1.25;
   color: var(--color-ink-soft);
+}
+
+.card-date {
+  opacity: 0.8;
 }
 
 .card-spotted {

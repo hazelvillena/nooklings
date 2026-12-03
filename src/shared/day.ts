@@ -67,7 +67,7 @@ export function generateDay(seed: string): Day {
     eyes: pick(random, EYES),
     palette: CREATURE_PALETTES[0] ?? fallbackPalette(),
     plumpness: random(),
-    name: `${pick(random, NAME_STARTS)}${pick(random, NAME_ENDS)}`,
+    name: `${pick(random, NAME_STARTS)}${pick(random, NAME_ENDS)}`.replace(/(.)\1\1/g, '$1$1'),
     temperament: pick(random, TEMPERAMENTS),
     rarity: rollRarity(random()),
     size: 8 + Math.round(random() * 14),

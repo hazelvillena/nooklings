@@ -15,6 +15,8 @@ import { haptic, motion, wait } from './design/motion';
 const MAX_DROPPED_LURES = 14;
 /** Narrowest slice of the world a cropped (phone) scene may show, in art pixels. */
 const MIN_COLS = 112;
+/** How long the nookling's hop, wiggle or duck lasts after each reaction. */
+const JOLT_MS = 420;
 
 type Bubble = { reaction: Reaction; until: number };
 type Flying = { lure: Lure; start: number; duration: number };
@@ -62,6 +64,8 @@ export class Scene {
   private backdrop: { key: string; grid: Grid; left: number; top: number } | undefined;
   private hedge: Hedge;
   private reveal = 0;
+  /** A short body reaction to the last lure: hop, wiggle or duck. */
+  private jolt: { reaction: Reaction; start: number } | undefined;
   private targetReveal = 0;
   private befriended = false;
   private hopStart = 0;
@@ -155,6 +159,7 @@ export class Scene {
       this.flying = undefined;
       this.expression = reaction;
       this.bubble = { reaction, until: performance.now() + Math.max(motion.reactionHold, 350) };
+      if (!motion.reduced) this.jolt = { reaction, start: performance.now() };
       haptic(reaction === 'loves' ? [10, 30, 10] : 6);
       onReaction?.(index);
       await wait(motion.reactionHold);
@@ -269,9 +274,10 @@ export class Scene {
       headTop = y;
     } else {
       const visible = 22 + this.reveal * 3.3;
-      const top = Math.round(HOLE_BOTTOM - visible) + bob;
+      const [joltX, joltY] = this.joltOffset(time);
+      const top = Math.round(HOLE_BOTTOM - visible) + bob + joltY;
       const shown = this.reveal < 0.5 ? this.silhouetteFor(expression) : sprite;
-      drawGrid(ctx, shown, left, top, { clipBottom: HOLE_BOTTOM + 1, scale: s });
+      drawGrid(ctx, shown, left + joltX, top, { clipBottom: HOLE_BOTTOM + 1, scale: s });
       if (this.rimLayer) ctx.drawImage(this.rimLayer, ...rimAt);
       headTop = top;
     }
@@ -315,6 +321,20 @@ export class Scene {
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     requestAnimationFrame((next) => this.frame(next));
+  }
+
+  /** Hop up for a heart, wiggle for a wrong spot, duck down for not wanted. */
+  private joltOffset(time: number): [number, number] {
+    if (!this.jolt) return [0, 0];
+    const t = (time - this.jolt.start) / JOLT_MS;
+    if (t >= 1) {
+      this.jolt = undefined;
+      return [0, 0];
+    }
+    const arc = Math.sin(t * Math.PI);
+    if (this.jolt.reaction === 'loves') return [0, -Math.round(arc * 5)];
+    if (this.jolt.reaction === 'curious') return [Math.round(Math.sin(t * Math.PI * 4) * 2), 0];
+    return [0, Math.round(arc * 7)];
   }
 
   private drawShadow(x: number, y: number, width: number): void {

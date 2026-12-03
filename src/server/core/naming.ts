@@ -1,5 +1,5 @@
 import { context, reddit, redis } from '@devvit/web/server';
-import { tallyNames, type Nickname } from '../../shared/nooklings';
+import { rankNames, type NameCount, type Nickname } from '../../shared/nooklings';
 import { getPostSeed, getRootCommentId } from './post';
 
 /**
@@ -31,32 +31,59 @@ function parseNickname(raw: string | undefined, final: boolean): Nickname | null
   return { name: value.name, by: value.by, votes: value.votes, final };
 }
 
+type Running = { leader: Omit<Nickname, 'final'> | undefined; top: NameCount[] };
+
 /** Count today's suggestions under the pinned comment. */
-async function countSuggestions(postId: string): Promise<Omit<Nickname, 'final'> | undefined> {
+async function countSuggestions(postId: string): Promise<Running> {
   const rootId = await getRootCommentId(postId);
-  if (!rootId || !isCommentId(rootId) || !isPostId(postId)) return undefined;
+  if (!rootId || !isCommentId(rootId) || !isPostId(postId)) return { leader: undefined, top: [] };
   const comments = await reddit.getComments({ postId, commentId: rootId, depth: 1, limit: 500, pageSize: 100, sort: 'old' }).all();
-  return tallyNames(
+  const ranked = rankNames(
     comments
       .filter((comment) => comment.parentId === rootId && !comment.removed)
       .map((comment) => ({ body: comment.body ?? '', author: comment.authorName, score: comment.score }))
   );
+  const best = ranked[0];
+  return {
+    leader: best ? { name: best.name, by: best.by, votes: best.votes } : undefined,
+    top: ranked.slice(0, 3).map(({ name, votes }) => ({ name, votes })),
+  };
 }
 
-/** The locked-in name for a seed, or today's leader while voting is open. */
-export async function nicknameFor(postId: string, seed: string): Promise<Nickname | null> {
+function parseRunning(raw: string): Running {
+  const value: unknown = JSON.parse(raw);
+  if (!isRecord(value) || !Array.isArray(value.top)) return { leader: undefined, top: [] };
+  const leader = typeof value.leader === 'string' ? parseNickname(value.leader, false) : null;
+  const top = value.top.filter(
+    (item): item is NameCount => isRecord(item) && typeof item.name === 'string' && typeof item.votes === 'number'
+  );
+  return { leader: leader ? { name: leader.name, by: leader.by, votes: leader.votes } : undefined, top };
+}
+
+/**
+ * The locked-in name for a seed, or today's leader and top three while
+ * voting is open.
+ */
+export async function namesFor(postId: string, seed: string): Promise<{ nickname: Nickname | null; top: NameCount[] }> {
   const final = parseNickname(await redis.hGet(FINAL, seed), true);
-  if (final) return final;
-  const cached = await redis.get(live(postId));
-  if (cached !== undefined) return cached === '' ? null : parseNickname(cached, false);
+  if (final) return { nickname: final, top: [] };
   try {
-    const leader = await countSuggestions(postId);
-    await redis.set(live(postId), leader ? JSON.stringify(leader) : '', { expiration: new Date(Date.now() + CACHE_MS) });
-    return leader ? { ...leader, final: false } : null;
+    const cached = await redis.get(live(postId));
+    const running = cached ? parseRunning(cached) : await countSuggestions(postId);
+    if (!cached) {
+      const stored = { leader: running.leader ? JSON.stringify(running.leader) : null, top: running.top };
+      await redis.set(live(postId), JSON.stringify(stored), { expiration: new Date(Date.now() + CACHE_MS) });
+    }
+    return { nickname: running.leader ? { ...running.leader, final: false } : null, top: running.top };
   } catch (error) {
     console.warn('Could not read name suggestions:', error);
-    return null;
+    return { nickname: null, top: [] };
   }
+}
+
+/** Forget the cached count, so a new suggestion shows up right away. */
+export async function refreshNames(postId: string): Promise<void> {
+  await redis.del(live(postId));
 }
 
 /** Every locked-in name, by seed, for the journal. */
@@ -75,7 +102,7 @@ export async function finalizeName(postId: string): Promise<Nickname | null> {
   const seed = await getPostSeed(postId);
   const existing = parseNickname(await redis.hGet(FINAL, seed), true);
   if (existing) return existing;
-  const leader = await countSuggestions(postId);
+  const { leader } = await countSuggestions(postId);
   if (!leader) return null;
   await redis.hSet(FINAL, { [seed]: JSON.stringify(leader) });
   await redis.del(live(postId));

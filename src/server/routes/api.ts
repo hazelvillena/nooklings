@@ -8,13 +8,14 @@ import {
   isValidOffer,
   MAX_TRIES,
   renderNote,
+  parseNameSuggestion,
   shareGrid,
   type PlayerGame,
   type PuzzleResponse,
 } from '../../shared/nooklings';
 import { getAnswer } from '../core/puzzle';
 import { getPostDate, getPostSeed, getRootCommentId, isDemoPost } from '../core/post';
-import { finalNames, namingUrl, nicknameFor } from '../core/naming';
+import { finalNames, namesFor, namingUrl, refreshNames } from '../core/naming';
 import {
   addNote,
   addToJournal,
@@ -67,12 +68,13 @@ api.get('/puzzle', async (c) => {
     hasLeftNote(postId, userId),
   ]);
   const subreddit = context.subredditName ?? '';
-  const [streak, joined, nickname, url, shared] = await Promise.all([
+  const [streak, joined, names, url, shared, myName] = await Promise.all([
     getStreak(userId, date),
     redis.get(keys.joined(subreddit, userId)),
-    nicknameFor(postId, seed),
+    namesFor(postId, seed),
     namingUrl(postId),
     redis.get(keys.shared(postId, userId)),
+    redis.get(keys.named(postId, userId)),
   ]);
   const response: PuzzleResponse = {
     date,
@@ -84,8 +86,10 @@ api.get('/puzzle', async (c) => {
     noteLeft,
     subreddit,
     joined: Boolean(joined),
-    nickname,
+    nickname: names.nickname,
     namingUrl: url,
+    topNames: names.top,
+    myName: myName ?? null,
     shared: Boolean(shared),
     ...(game.finished && !game.befriended ? { answer: getAnswer(seed) } : {}),
   };
@@ -179,6 +183,34 @@ api.get('/journal', async (c) => {
       return nickname ? { ...entry, nickname: nickname.name, nicknameBy: nickname.by } : entry;
     }),
   });
+});
+
+/**
+ * Suggest a name for today's nookling, or back one already suggested: posts
+ * "Name: X" as the player's own reply under the pinned comment, where
+ * upvotes decide. One per player per day, only after an explicit tap.
+ */
+api.post('/name', async (c) => {
+  const ids = requireIds();
+  if (!ids) return c.json({ error: 'Sign in to suggest a name.' }, 401);
+  const { postId, userId } = ids;
+  const body: unknown = await c.req.json().catch(() => null);
+  const raw = typeof body === 'object' && body !== null && 'name' in body && typeof body.name === 'string' ? body.name : '';
+  const name = parseNameSuggestion(`Name: ${raw.trim()}`);
+  if (!name || name.toLowerCase() !== raw.trim().toLowerCase()) {
+    return c.json({ error: 'One word, letters only, 2 to 14 long.' }, 400);
+  }
+  const game = await getGame(postId, userId);
+  if (!game.finished) return c.json({ error: 'Meet today’s nookling first.' }, 400);
+  const already = await redis.get(keys.named(postId, userId));
+  if (already) return c.json({ ok: true, name: already });
+
+  const rootId = await getRootCommentId(postId);
+  if (!rootId || !isCommentId(rootId)) return c.json({ error: 'The pinned comment is missing.' }, 404);
+  await reddit.submitComment({ id: rootId, text: `Name: ${name}`, runAs: 'USER' });
+  await redis.set(keys.named(postId, userId), name);
+  await refreshNames(postId);
+  return c.json({ ok: true, name });
 });
 
 /**

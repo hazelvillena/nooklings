@@ -1,4 +1,4 @@
-import type { Nickname } from './naming';
+import type { NameCount, Nickname } from './naming';
 import type { Lure, OfferResult, Reaction } from './rules';
 
 /** Request and response shapes shared by client and server. */
@@ -44,6 +44,10 @@ export type PuzzleResponse = {
   nickname: Nickname | null;
   /** Link to the pinned comment where names are suggested and voted on. */
   namingUrl: string;
+  /** Today's top suggestions while voting is open; empty once a name is locked in. */
+  topNames: NameCount[];
+  /** The name this player suggested or backed today, if any. */
+  myName: string | null;
   /** True once the player shared today's result under the pinned comment. */
   shared: boolean;
   /** The answer, only once the player has finished without befriending it. */
@@ -56,6 +60,6 @@ export function emptyHedge(): Hedge {
 
 /** Spoiler-free result line for sharing: one symbol per reaction. */
 export function shareGrid(rows: OfferResult[]): string {
-  const symbols: Record<Reaction, string> = { loves: '💚', curious: '💛', ignores: '🤍' };
+  const symbols: Record<Reaction, string> = { loves: '❤️', curious: '💛', ignores: '🤍' };
   return rows.map((row) => row.reactions.map((reaction) => symbols[reaction]).join('')).join('\n');
 }

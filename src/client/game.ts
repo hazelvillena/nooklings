@@ -25,6 +25,7 @@ import {
   type OfferResult,
   type PlayerGame,
   type PublicNote,
+  type NameCount,
   type Nickname,
   type PuzzleResponse,
   type Reaction,
@@ -97,6 +98,10 @@ const els = {
   homeButton: $<HTMLButtonElement>('#home-button'),
   namingCopy: $<HTMLParagraphElement>('#naming-copy'),
   nameButton: $<HTMLButtonElement>('#name-button'),
+  naming: $<HTMLElement>('#naming'),
+  nameChips: $<HTMLDivElement>('#name-chips'),
+  nameForm: $<HTMLFormElement>('#name-form'),
+  nameInput: $<HTMLInputElement>('#name-input'),
   countNooklings: $<HTMLSpanElement>('#count-nooklings'),
   countPlaces: $<HTMLSpanElement>('#count-places'),
   atlas: $<HTMLDivElement>('#atlas'),
@@ -195,9 +200,16 @@ function isPuzzle(value: unknown): value is PuzzleResponse {
     typeof value.joined === 'boolean' &&
     (value.nickname === null || isNickname(value.nickname)) &&
     typeof value.namingUrl === 'string' &&
+    Array.isArray(value.topNames) &&
+    value.topNames.every(isNameCount) &&
+    (value.myName === null || typeof value.myName === 'string') &&
     typeof value.shared === 'boolean' &&
     (value.answer === undefined || isValidOffer(value.answer))
   );
+}
+
+function isNameCount(value: unknown): value is NameCount {
+  return isRecord(value) && typeof value.name === 'string' && typeof value.votes === 'number';
 }
 
 function isNickname(value: unknown): value is Nickname {
@@ -391,41 +403,113 @@ function renderResult(): void {
     )
   );
   els.noteButton.disabled = puzzle.noteLeft;
-  if (puzzle.noteLeft) els.noteButton.textContent = 'Tip pinned';
+  if (puzzle.noteLeft) els.noteButton.textContent = 'Tip left ✓';
   renderNaming();
   renderNextStep();
 }
 
 /** The one next step after a game: join the subreddit so tomorrow shows up. */
 /** The community names today's nookling in the comments; show the vote. */
+const votes = (count: number) => `${count} ${count === 1 ? 'vote' : 'votes'}`;
+
+/**
+ * Name it: back one of the sub's favorites with a tap, or suggest your own.
+ * Either posts "Name: X" as the player's reply under the pinned comment, so
+ * Reddit's upvotes and mods decide. The top name at the rollover sticks.
+ */
 function renderNaming(): void {
   const nickname = puzzle.nickname;
   const species = today.creature.name;
+  const open = !nickname?.final;
+  const mine = puzzle.myName;
   if (nickname?.final) {
     els.namingCopy.replaceChildren(`The sub named it `, h('strong', { text: nickname.name }), `, suggested by u/${nickname.by}.`);
-  } else if (nickname) {
+  } else if (mine) {
     els.namingCopy.replaceChildren(
-      h('strong', { text: species }),
-      ` is only its field name. The sub's favorite so far: `,
-      h('strong', { text: nickname.name }),
-      ` (${nickname.votes} ${nickname.votes === 1 ? 'vote' : 'votes'}). The top name at 7 PM ET sticks.`
+      `You backed `,
+      h('strong', { text: mine }),
+      `. It's your reply under the pinned comment now; upvotes there decide at 7 PM ET.`
     );
   } else {
     els.namingCopy.replaceChildren(
       h('strong', { text: species }),
-      ` is only its field name. Suggest a better one in the comments; the top-voted name sticks.`
+      puzzle.topNames.length
+        ? ` is only its field name. Tap a favorite to back it, or suggest your own. The top name at 7 PM ET sticks.`
+        : ` is only its field name. Be the first to suggest one. The top-voted name at 7 PM ET sticks.`
     );
   }
-  els.nameButton.hidden = Boolean(nickname?.final) || puzzle.namingUrl === '';
+  els.nameChips.replaceChildren(
+    ...(open ? puzzle.topNames : []).map((entry, index) =>
+      h(
+        'button',
+        {
+          className: `name-chip${entry.name === mine ? ' is-mine' : ''}`,
+          attrs: { type: 'button', 'aria-label': `Back ${entry.name}, ${votes(entry.votes)}`, ...(mine ? { disabled: '' } : {}) },
+          on: { click: () => void suggestName(entry.name) },
+        },
+        [
+          h('span', { className: 'name-rank', text: `#${index + 1}` }),
+          h('strong', { text: entry.name }),
+          h('span', { className: 'name-votes', text: votes(entry.votes) }),
+        ]
+      )
+    )
+  );
+  els.nameForm.hidden = !open || Boolean(mine);
+  els.nameButton.hidden = puzzle.namingUrl === '';
+  els.nameButton.textContent = nickname?.final ? 'See the naming thread' : 'See every suggestion in the comments';
 }
+
+async function suggestName(raw: string): Promise<void> {
+  const name = raw.trim();
+  if (!/^[A-Za-z]{2,14}$/.test(name)) {
+    setStatus('Names are one word, letters only, 2 to 14 long.');
+    els.nameInput.focus();
+    return;
+  }
+  els.naming.setAttribute('aria-busy', 'true');
+  try {
+    const reply = await api('/name', { method: 'POST', body: JSON.stringify({ name }) });
+    const chosen = isRecord(reply) && typeof reply.name === 'string' ? reply.name : name;
+    puzzle.myName = chosen;
+    const existing = puzzle.topNames.find((entry) => entry.name.toLowerCase() === chosen.toLowerCase());
+    if (existing) existing.votes += 1;
+    else puzzle.topNames = [...puzzle.topNames, { name: chosen, votes: 1 }].slice(0, 3);
+    puzzle.topNames.sort((a, b) => b.votes - a.votes);
+    renderNaming();
+    haptic([10, 30, 10]);
+    setStatus(`You suggested ${chosen}. Upvotes in the comments decide.`);
+  } catch (error) {
+    setStatus(error instanceof Error ? error.message : 'Could not suggest a name right now.');
+  } finally {
+    els.naming.removeAttribute('aria-busy');
+  }
+}
+
+/** Time until the next nookling (daily post at 00:00 UTC, 7 PM ET), e.g. "3h 12m". */
+function untilNext(now = new Date()): string {
+  const next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+  const minutes = Math.max(1, Math.ceil((next - now.getTime()) / 60_000));
+  const hours = Math.floor(minutes / 60);
+  return hours ? `${hours}h ${minutes % 60}m` : `${minutes}m`;
+}
+
+let countdownTimer: number | undefined;
 
 function renderNextStep(): void {
   const canJoin = puzzle.subreddit !== '' && !puzzle.joined;
   els.joinButton.hidden = !canJoin;
   els.joinButton.textContent = `Join r/${puzzle.subreddit}`;
-  els.tomorrow.textContent = canJoin
-    ? 'A new nookling arrives at 7 PM ET. Join so it shows up in your feed.'
-    : 'A new nookling arrives at 7 PM ET. See you then!';
+  const paint = () => {
+    els.tomorrow.replaceChildren(
+      'Next nookling in ',
+      h('strong', { className: 'countdown', text: untilNext() }),
+      canJoin ? ' (7 PM ET). Join so it shows up in your feed.' : ' (7 PM ET). See you then!'
+    );
+  };
+  paint();
+  window.clearInterval(countdownTimer);
+  countdownTimer = window.setInterval(paint, 30_000);
 }
 
 async function join(): Promise<void> {
@@ -771,6 +855,13 @@ function renderHome(entries: readonly JournalEntry[]): void {
   }
 }
 
+/** "2026-12-03" -> "Dec 3". */
+function shortDate(date: string): string {
+  const [, month = 1, day = 1] = date.split('-').map(Number);
+  const name = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][month - 1];
+  return name && day ? `${name} ${day}` : date;
+}
+
 async function loadJournal(): Promise<void> {
   els.journal.replaceChildren();
   els.journalBadge.hidden = true;
@@ -782,7 +873,7 @@ async function loadJournal(): Promise<void> {
     els.countNooklings.textContent = String(friends);
     renderHome(entries);
     els.atlasIntro.textContent = atlas.visited
-      ? `${atlas.explored} of ${atlas.total} explored. Find all 3 nooks in a place to earn its postcard.`
+      ? `${atlas.visited} of ${atlas.total} visited, ${atlas.explored} fully explored. Find all 3 nooks in a place to earn its postcard.`
       : 'Each place you visit gets a postcard here.';
     void renderAtlas(els.atlas, entries);
     els.journalIntro.textContent = entries.length
@@ -795,16 +886,19 @@ async function loadJournal(): Promise<void> {
           'div',
           {
             className: `card${entry.befriended ? '' : ' card-spotted'} card-${creature.rarity}`,
-            style: { '--card-ground': place.ground, 'animation-delay': `${index * motion.stagger}ms` },
+            style: { '--card-ground': place.ground, 'animation-delay': `${Math.min(index, 8) * motion.stagger}ms` },
           },
           [
             gridCanvas(creatureGrid(creature, 'idle'), 2, entry.nickname ?? creature.name),
             h('span', { className: 'card-name', text: entry.nickname ?? creature.name }),
-            h('span', { className: 'card-meta', text: `${RARITY_LABELS[creature.rarity]} · ${entry.date.slice(5)}` }),
+            h('span', { className: 'card-meta' }, [
+              h('span', { text: RARITY_LABELS[creature.rarity] }),
+              h('span', { className: 'card-date', text: shortDate(entry.date) }),
+            ]),
             h('span', {
               className: 'stamp',
               text: entry.befriended ? 'FRIEND' : 'SPOTTED',
-              style: { 'animation-delay': `${index * motion.stagger + motion.base}ms` },
+              style: { 'animation-delay': `${Math.min(index, 8) * motion.stagger + motion.base}ms` },
             }),
           ]
         )
@@ -883,7 +977,7 @@ async function share(): Promise<void> {
     setStatus(
       isRecord(reply) && reply.alreadyShared === true
         ? 'Already shared under the pinned comment.'
-        : 'Shared under the pinned comment. Suggest a name for it there too!'
+        : 'Shared under the pinned comment.'
     );
   } catch (error) {
     els.shareButton.disabled = false;
@@ -953,6 +1047,10 @@ function bindControls(): void {
   els.nameButton.addEventListener('click', () => {
     if (puzzle.namingUrl) navigateTo(puzzle.namingUrl);
   });
+  els.nameForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    void suggestName(els.nameInput.value);
+  });
   els.homeButton.addEventListener('click', () => {
     showTab('journal');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -990,8 +1088,8 @@ async function start(): Promise<void> {
     renderAll();
 
     const visitors = puzzle.stats.players;
-    if (game.befriended) setStatus(`${todayName()} is your friend. A new nookling comes tomorrow.`);
-    else if (game.finished) setStatus(`${todayName()} is hiding again. A new nookling comes tomorrow.`);
+    if (game.befriended) setStatus(`${todayName()} is your friend. A new one arrives at 7 PM ET.`);
+    else if (game.finished) setStatus(`${todayName()} is hiding again. A new one arrives at 7 PM ET.`);
     else if (game.rows.length) setStatus(`${todayName()} is still watching you. ${MAX_TRIES - game.rows.length} offers left.`);
     else
       setStatus(

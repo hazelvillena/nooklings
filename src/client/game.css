@@ -82,6 +82,11 @@
   min-height: 0;
 }
 
+/* Home has its own caption; the world's status would cover the banner. */
+.shell:has(#panel-journal:not([hidden])) .status {
+  display: none;
+}
+
 .shell:has(#panel-journal:not([hidden])) #panel-journal,
 .shell:has(#panel-play:not([hidden]) #result:not([hidden])) #panel-play {
   flex: 1 0 auto;
@@ -344,10 +349,112 @@
   padding: var(--space-3) var(--space-4);
 }
 
-.naming-copy {
-  margin: var(--space-6) 0 0;
-  padding-top: var(--space-5);
-  border-top: 1px dashed var(--color-paper-line);
+/* Name it: the community part of the result, set apart like a card. */
+.naming {
+  margin: var(--space-6) 0 var(--space-5);
+  padding: var(--space-5);
+  background: var(--color-highlight);
+  border: var(--border);
+  box-shadow: var(--shadow-md);
+}
+
+.naming[aria-busy='true'] {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.naming-title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-md);
+}
+
+.result .naming-copy {
+  margin: 0 0 var(--space-4);
+}
+
+.name-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.name-chips:empty {
+  display: none;
+}
+
+.name-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-height: var(--tap-target);
+  padding: var(--space-2) var(--space-4);
+  font: inherit;
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border: var(--border);
+  cursor: pointer;
+}
+
+.name-chip strong {
+  font-family: var(--font-display);
+}
+
+.name-chip:not(:disabled):hover {
+  background: var(--color-paper-deep);
+}
+
+.name-chip:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.name-chip.is-mine {
+  opacity: 1;
+  background: var(--color-loves);
+  color: var(--color-highlight);
+  border-color: var(--color-ink);
+}
+
+.name-rank,
+.name-votes {
+  font-size: var(--text-xs);
+  color: inherit;
+  opacity: 0.7;
+}
+
+.name-form {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.name-input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--tap-target);
+  padding: var(--space-2) var(--space-4);
+  font: inherit;
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border: var(--border);
+}
+
+.name-input:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.link-button {
+  margin-top: var(--space-4);
+  padding: var(--space-2) 0;
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--color-ink-soft);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: none;
+  border: 0;
+  cursor: pointer;
 }
 
 .naming-copy strong {
@@ -406,6 +513,20 @@
 /* Wide windows (desktop modal): a game screen. The world fills the window
    above a compact toolbar; tools stay at the bottom, read left to right. */
 @media (min-width: 860px) {
+  .atlas {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  /* A finished day reads as one centered column, not a 1000 px line. */
+  #panel-play:not([hidden]):has(#result:not([hidden])) {
+    align-items: center;
+  }
+
+  #panel-play:has(#result:not([hidden])) > .result,
+  #panel-play:has(#result:not([hidden])) > .history {
+    width: min(100%, 720px);
+  }
+
   /* One centered game, as wide as the window allows while the world keeps a
      calm shape (at most about 1.9 : 1); the rest is the place's color. */
   .shell {
@@ -454,4 +575,9 @@
   .panel {
     padding: var(--space-4) var(--space-5);
   }
+}
+
+.countdown {
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
 }

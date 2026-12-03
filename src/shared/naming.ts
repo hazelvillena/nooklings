@@ -35,23 +35,31 @@ export function parseNameSuggestion(body: string): string | undefined {
 
 export type Suggestion = { body: string; author: string; score: number };
 
+/** One name in today's running, for the result screen. */
+export type NameCount = { name: string; votes: number };
+
+type Tally = { name: string; by: string; votes: number; order: number };
+
 /**
  * Tally suggestions: the same name from several people adds up their
- * upvotes. Ties go to the name suggested first (input is oldest first).
+ * upvotes. Highest first; ties go to the name suggested first (input is
+ * oldest first).
  */
-export function tallyNames(suggestions: readonly Suggestion[]): Omit<Nickname, 'final'> | undefined {
-  const tally = new Map<string, { by: string; votes: number; order: number }>();
+export function rankNames(suggestions: readonly Suggestion[]): Tally[] {
+  const tally = new Map<string, Tally>();
   suggestions.forEach((suggestion, order) => {
     const name = parseNameSuggestion(suggestion.body);
     if (!name) return;
     const entry = tally.get(name);
     const votes = Math.max(1, suggestion.score);
     if (entry) entry.votes += votes;
-    else tally.set(name, { by: suggestion.author, votes, order });
+    else tally.set(name, { name, by: suggestion.author, votes, order });
   });
-  let best: [string, { by: string; votes: number; order: number }] | undefined;
-  for (const item of tally) {
-    if (!best || item[1].votes > best[1].votes || (item[1].votes === best[1].votes && item[1].order < best[1].order)) best = item;
-  }
-  return best ? { name: best[0], by: best[1].by, votes: best[1].votes } : undefined;
+  return [...tally.values()].sort((a, b) => b.votes - a.votes || a.order - b.order);
+}
+
+/** The winning suggestion, if there is one. */
+export function tallyNames(suggestions: readonly Suggestion[]): Omit<Nickname, 'final'> | undefined {
+  const best = rankNames(suggestions)[0];
+  return best ? { name: best.name, by: best.by, votes: best.votes } : undefined;
 }

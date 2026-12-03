@@ -72,10 +72,18 @@
             <p class="note-preview" id="note-preview"></p>
             <button class="button button-primary" type="submit">Pin it</button>
           </form>
-          <p class="naming-copy" id="naming-copy"></p>
+          <section class="naming" id="naming" aria-labelledby="naming-title">
+            <h3 class="naming-title" id="naming-title">Name it</h3>
+            <p class="naming-copy" id="naming-copy"></p>
+            <div class="name-chips" id="name-chips"></div>
+            <form class="name-form" id="name-form">
+              <input class="name-input" id="name-input" type="text" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Your idea" aria-label="Your name idea, one word" />
+              <button class="button" type="submit">Suggest</button>
+            </form>
+            <button class="link-button" id="name-button" type="button">See every suggestion in the comments</button>
+          </section>
           <div class="actions actions-compact">
             <button class="button" id="note-button" type="button">Leave a tip</button>
-            <button class="button" id="name-button" type="button">Suggest a name</button>
             <button class="button" id="join-button" type="button" hidden>Join for tomorrow's</button>
             <button class="button" id="home-button" type="button">Visit your home</button>
           </div>

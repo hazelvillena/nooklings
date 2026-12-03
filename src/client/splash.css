@@ -52,11 +52,21 @@ body {
   margin: 0 0 var(--space-1);
 }
 
-/* Very short cards: drop the secondary lines, keep name, date and button. */
+/* Very short cards: drop the generic description, keep the live hook line
+   (visitors, friends made) on one line beside the button. */
+.feed-bar > div {
+  min-width: 0;
+}
+
 @media (max-height: 360px) {
-  .feed-bar .muted,
-  .feed-bar #line {
+  .feed-bar .muted {
     display: none;
+  }
+
+  .feed-bar #line {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
 }
 

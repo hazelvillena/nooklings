@@ -11,6 +11,7 @@ import {
   isValidNote,
   isValidOffer,
   parseNameSuggestion,
+  rankNames,
   tallyNames,
   LURES,
   PLACES,
@@ -184,5 +185,19 @@ void describe('community naming', () => {
     assert.deepEqual(winner, { name: 'Toffee', by: 'a', votes: 5 });
     assert.equal(tallyNames([{ body: 'Name: Pip', author: 'a', score: 1 }, { body: 'Name: Bo', author: 'b', score: 1 }])?.name, 'Pip');
     assert.equal(tallyNames([]), undefined);
+  });
+
+  void it('ranks the running names for the in-game picker, highest first', () => {
+    const ranked = rankNames([
+      { body: 'Name: Fig', author: 'a', score: 1 },
+      { body: 'Name: Mochi', author: 'b', score: 6 },
+      { body: 'Name: Fig', author: 'c', score: 7 },
+      { body: 'Name: Sprout', author: 'd', score: 2 },
+    ]).map(({ name, votes }) => ({ name, votes }));
+    assert.deepEqual(ranked, [
+      { name: 'Fig', votes: 8 },
+      { name: 'Mochi', votes: 6 },
+      { name: 'Sprout', votes: 2 },
+    ]);
   });
 });
