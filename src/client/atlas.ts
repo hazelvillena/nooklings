@@ -74,10 +74,11 @@ export function atlasSummary(entries: readonly JournalEntry[]): AtlasSummary {
   };
 }
 
-/** Render every place into the container, newest visits first in seed lookup. */
+/** Render every place into the container: explored, then visited, then still unknown. */
 export async function renderAtlas(container: HTMLElement, entries: readonly JournalEntry[]): Promise<void> {
   const seeds = entries.map((entry) => entry.seed);
-  const progress = atlasProgress(seeds);
+  const rank = (entry: { visits: number; explored: boolean }) => (entry.explored ? 0 : entry.visits > 0 ? 1 : 2);
+  const progress = atlasProgress(seeds).sort((a, b) => rank(a) - rank(b));
   const art = await loadPostcards();
   container.replaceChildren(...progress.map((entry, index) => postcard(entry, seeds, art, index)));
 }

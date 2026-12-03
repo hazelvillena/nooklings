@@ -46,6 +46,8 @@ Three tabs, no menus inside them: **Play** (the puzzle and your result), **Tips*
 - **Field notes (Tips tab):** after finishing, leave one note from fixed phrases ("The honey goes first."). Notes unlock for others after 2 offers; likes rank them.
 - **Score replies:** results post as the player's reply under the post's one pinned comment, so the thread is a conversation, not spam.
 - **Crowd naming:** players reply to the pinned comment with `Name: Something`. The result screen has a **Name it** card: the sub's top three with their votes (tap one to back it) and a one-word field to suggest your own. Either one posts `Name: X` as your own reply under the pinned comment, once a day, so upvotes and mods there decide. When the next nookling arrives, the top-voted name is locked in: it replaces the field name in Home and on cards, is announced on that post's pinned comment, and is credited in the next day's post. Suggestions are one word, letters only, with a small blocklist; Reddit's own moderation removes the rest.
+- **Sub goal:** every day the sub has a shared target of friends made (a little above yesterday's). The result and the feed card show the bar; when it's reached, the pinned comment says so and that day's card turns gold in everyone's Home.
+- **Unique names:** a field-guide name ("Bramble") can't be suggested, and a name already locked in for an earlier nookling is skipped for the next one.
 - **Tips merge:** tips are fixed phrases, so the same tip from a second player becomes a ♥ on the first instead of a copy.
 
 ## Rules

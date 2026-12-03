@@ -22,7 +22,9 @@ import {
   bumpStreak,
   dropIntoHedge,
   getGame,
+  getGoal,
   getHedge,
+  goldDays,
   getJournal,
   getStats,
   getStreak,
@@ -67,6 +69,7 @@ api.get('/puzzle', async (c) => {
     getHedge(postId),
     hasLeftNote(postId, userId),
   ]);
+  const goal = await getGoal(postId, seed);
   const subreddit = context.subredditName ?? '';
   const [streak, joined, names, url, shared, myName] = await Promise.all([
     getStreak(userId, date),
@@ -90,6 +93,7 @@ api.get('/puzzle', async (c) => {
     namingUrl: url,
     topNames: names.top,
     myName: myName ?? null,
+    goal,
     shared: Boolean(shared),
     ...(game.finished && !game.befriended ? { answer: getAnswer(seed) } : {}),
   };
@@ -120,16 +124,17 @@ api.post('/offer', async (c) => {
 
   let streak = await getStreak(userId, date);
   if (updated.finished) {
-    await recordFinish(postId, updated.befriended, tries);
+    const reachedGoal = await recordFinish(postId, seed, updated.befriended, tries);
+    if (reachedGoal) await announceGoal(postId);
     // Misses still go in the journal as "spotted", so every day adds a page.
     await addToJournal(userId, { seed, date, tries, befriended: updated.befriended });
     if (updated.befriended && !(await isDemoPost(postId))) streak = await bumpStreak(userId, date);
   }
 
-  const [stats, hedge] = await Promise.all([getStats(postId), getHedge(postId)]);
+  const [stats, hedge, goal] = await Promise.all([getStats(postId), getHedge(postId), getGoal(postId, seed)]);
   // Once it's over without a friend, say what it wanted: no sour ending.
   const answer = updated.finished && !updated.befriended ? getAnswer(seed) : undefined;
-  return c.json({ result, game: updated, stats, hedge, streak, ...(answer ? { answer } : {}) });
+  return c.json({ result, game: updated, stats, hedge, streak, goal, ...(answer ? { answer } : {}) });
 });
 
 api.get('/notes', async (c) => {
@@ -176,14 +181,30 @@ api.post('/subscribe', async (c) => {
 api.get('/journal', async (c) => {
   const userId = context.userId;
   if (!userId) return c.json({ error: 'Sign in to see your journal.' }, 401);
-  const [entries, names] = await Promise.all([getJournal(userId), finalNames()]);
+  const [entries, names, gold] = await Promise.all([getJournal(userId), finalNames(), goldDays()]);
   return c.json({
     entries: entries.map((entry) => {
       const nickname = names[entry.seed];
-      return nickname ? { ...entry, nickname: nickname.name, nicknameBy: nickname.by } : entry;
+      return {
+        ...entry,
+        ...(nickname ? { nickname: nickname.name, nicknameBy: nickname.by } : {}),
+        ...(gold[entry.seed] ? { gold: true } : {}),
+      };
     }),
   });
 });
+
+/** Say so on the pinned comment when the sub reaches today's goal. Best effort. */
+async function announceGoal(postId: string): Promise<void> {
+  try {
+    const rootId = await getRootCommentId(postId);
+    if (!rootId || !isCommentId(rootId)) return;
+    const root = await reddit.getCommentById(rootId);
+    await root.edit({ text: `${root.body}\n\n---\n\n**Sub goal reached!** Today's card turns gold in everyone's Home. Thank you all.` });
+  } catch (error) {
+    console.warn('Could not announce the sub goal:', error);
+  }
+}
 
 /**
  * Suggest a name for today's nookling, or back one already suggested: posts

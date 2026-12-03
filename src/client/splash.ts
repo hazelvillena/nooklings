@@ -26,7 +26,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-type FeedState = { seed: string; date: string; hedge: Hedge; players: number; friends: number; befriended: boolean; nickname: string };
+type FeedState = { seed: string; date: string; hedge: Hedge; players: number; friends: number; befriended: boolean; nickname: string; goal: number; goalMet: boolean };
 
 /** "Thu, Dec 3" from "2026-12-03"; falls back to the raw seed for demo posts. */
 function formatDate(date: string): string {
@@ -52,17 +52,19 @@ async function load(): Promise<FeedState> {
       const befriended = isRecord(body.game) && body.game.befriended === true;
       const date = typeof body.date === 'string' ? body.date : body.seed;
       const nickname = isRecord(body.nickname) && typeof body.nickname.name === 'string' ? body.nickname.name : '';
-      return { seed: body.seed, date, hedge, players, friends, befriended, nickname };
+      const goal = isRecord(body.goal) && typeof body.goal.target === 'number' ? body.goal.target : 0;
+      const goalMet = isRecord(body.goal) && body.goal.met === true;
+      return { seed: body.seed, date, hedge, players, friends, befriended, nickname, goal, goalMet };
     }
   } catch {
     // Fall back to today's date so the card is never blank.
   }
   const today = getUtcDate();
-  return { seed: today, date: today, hedge: emptyHedge(), players: 0, friends: 0, befriended: false, nickname: '' };
+  return { seed: today, date: today, hedge: emptyHedge(), players: 0, friends: 0, befriended: false, nickname: '', goal: 0, goalMet: false };
 }
 
 async function start(): Promise<void> {
-  const { seed, date, hedge, players, friends, befriended, nickname } = await load();
+  const { seed, date, hedge, players, friends, befriended, nickname, goal, goalMet } = await load();
   const day = generateDay(seed);
   const { creature, place, hideout } = day;
   applyTheme(place, creature);
@@ -72,13 +74,21 @@ async function start(): Promise<void> {
   }
   if (dateLine) dateLine.textContent = `${formatDate(date)} · ${place.name}`;
   if (line) {
-    const percent = players ? Math.round((friends / players) * 100) : 0;
-    const stats = players ? ` ${players} visitors, ${percent}% made friends.` : ' Be the first visitor today.';
-    // The sub's name race shows in the feed, so the comments feel alive before you tap.
+    // The sub's goal and name race show in the feed, so the community feels
+    // alive before anyone taps. Short cards get the same facts, tighter.
+    const progress = goal ? (goalMet ? `Sub goal reached: ${friends} friends!` : `${friends}/${goal} friends toward the sub goal.`) : '';
+    const stats = players ? ` ${players} visitors. ${progress}` : ' Be the first visitor today.';
     const naming = nickname ? ` The sub is calling it ${nickname}.` : '';
-    line.textContent = befriended
+    const long = befriended
       ? `${creature.name} is your friend.${naming} Next one at 7 PM ET.`
       : `Something is hiding in ${HIDEOUT_LABELS[hideout]}.${stats}${naming}`;
+    const short = [players ? `${players} visitors` : 'Be the first visitor', goal ? `goal ${friends}/${goal}` : '', nickname ? `“${nickname}”` : '']
+      .filter(Boolean)
+      .join(' · ');
+    line.replaceChildren(
+      Object.assign(document.createElement('span'), { className: 'line-long', textContent: long }),
+      Object.assign(document.createElement('span'), { className: 'line-short', textContent: befriended ? `${creature.name} is your friend` : short })
+    );
   }
   if (startButton && befriended) startButton.textContent = 'Visit home';
 }

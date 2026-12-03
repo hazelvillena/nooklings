@@ -5,11 +5,13 @@ import {
   isValidOffer,
   LURES,
   MAX_TRIES,
+  nextGoal,
   type DayStats,
   type Hedge,
   type JournalEntry,
   type OfferResult,
   type PlayerGame,
+  type SubGoal,
 } from '../../shared/nooklings';
 
 /**
@@ -19,6 +21,8 @@ import {
 export const keys = {
   game: (postId: string, userId: string) => `nk:game:${postId}:${userId}`,
   stats: (postId: string) => `nk:stats:${postId}`,
+  goal: (postId: string) => `nk:goal:${postId}`,
+  goldDays: 'nk:gold-days',
   hedge: (postId: string) => `nk:hedge:${postId}`,
   notes: (postId: string) => `nk:notes:${postId}`,
   noteBodies: (postId: string) => `nk:note-bodies:${postId}`,
@@ -77,12 +81,29 @@ export async function getStats(postId: string): Promise<DayStats> {
   };
 }
 
-export async function recordFinish(postId: string, befriended: boolean, tries: number): Promise<void> {
+/**
+ * Count a finished game. Returns true for the one befriend that reaches the
+ * sub's goal for the day (that day turns gold for everyone who visited).
+ */
+export async function recordFinish(postId: string, seed: string, befriended: boolean, tries: number): Promise<boolean> {
   await redis.hIncrBy(keys.stats(postId), 'players', 1);
-  if (befriended) {
-    await redis.hIncrBy(keys.stats(postId), 'befriended', 1);
-    await redis.hIncrBy(keys.stats(postId), `t${tries}`, 1);
-  }
+  if (!befriended) return false;
+  const friends = await redis.hIncrBy(keys.stats(postId), 'befriended', 1);
+  await redis.hIncrBy(keys.stats(postId), `t${tries}`, 1);
+  const { target } = await getGoal(postId, seed);
+  if (friends !== target) return false;
+  await redis.hSet(keys.goldDays, { [seed]: '1' });
+  return true;
+}
+
+/** Today's shared goal. Posts made before goals existed get the starter goal. */
+export async function getGoal(postId: string, seed: string): Promise<SubGoal> {
+  const [stored, gold] = await Promise.all([redis.get(keys.goal(postId)), redis.hGet(keys.goldDays, seed)]);
+  return { target: Number(stored) || nextGoal(0), met: gold === '1' };
+}
+
+export async function goldDays(): Promise<Record<string, string>> {
+  return redis.hGetAll(keys.goldDays);
 }
 
 export async function getHedge(postId: string): Promise<Hedge> {

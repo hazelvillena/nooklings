@@ -5,6 +5,8 @@
  * Pure rules live here so the server and the tests share them.
  */
 
+import { isFieldName } from './day';
+
 export type Nickname = {
   name: string;
   /** Reddit username of whoever suggested it first, without "u/". */
@@ -30,6 +32,8 @@ export function parseNameSuggestion(body: string): string | undefined {
   if (!word) return undefined;
   const lower = word.toLowerCase();
   if (BLOCKED.some((blocked) => lower.includes(blocked))) return undefined;
+  // A field-guide name ("Bramble") would read as a different nookling.
+  if (isFieldName(lower)) return undefined;
   return lower.charAt(0).toUpperCase() + lower.slice(1);
 }
 

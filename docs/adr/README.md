@@ -19,3 +19,4 @@ One file per decision, numbered, never rewritten; supersede with a new ADR inste
 | [0013](0013-seven-lures.md) | Seven lures instead of six, from a difficulty simulation | Accepted |
 | [0014](0014-community-naming.md) | The community names each nookling in the comments | Accepted |
 | [0015](0015-answer-after-a-miss-and-a-fair-hedge.md) | Show the answer after a miss, and keep the hedge from leaking it | Accepted |
+| [0016](0016-sub-goal.md) | A sub-wide daily goal that turns the day's card gold | Accepted |

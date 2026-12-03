@@ -26,6 +26,7 @@ import {
   type PlayerGame,
   type PublicNote,
   type NameCount,
+  type SubGoal,
   type Nickname,
   type PuzzleResponse,
   type Reaction,
@@ -103,6 +104,9 @@ const els = {
   nameForm: $<HTMLFormElement>('#name-form'),
   nameInput: $<HTMLInputElement>('#name-input'),
   nameError: $<HTMLParagraphElement>('#name-error'),
+  subGoal: $<HTMLDivElement>('#sub-goal'),
+  subGoalCopy: $<HTMLParagraphElement>('#sub-goal-copy'),
+  subGoalFill: $<HTMLDivElement>('#sub-goal-fill'),
   countNooklings: $<HTMLSpanElement>('#count-nooklings'),
   countPlaces: $<HTMLSpanElement>('#count-places'),
   atlas: $<HTMLDivElement>('#atlas'),
@@ -160,7 +164,8 @@ function isOfferResult(value: unknown): value is OfferResult {
     isValidOffer(value.offer) &&
     Array.isArray(value.reactions) &&
     value.reactions.every(isReaction) &&
-    typeof value.befriended === 'boolean'
+    typeof value.befriended === 'boolean' &&
+    (value.gold === undefined || typeof value.gold === 'boolean')
   );
 }
 
@@ -206,8 +211,13 @@ function isPuzzle(value: unknown): value is PuzzleResponse {
     value.topNames.every(isNameCount) &&
     (value.myName === null || typeof value.myName === 'string') &&
     typeof value.shared === 'boolean' &&
-    (value.answer === undefined || isValidOffer(value.answer))
+    (value.answer === undefined || isValidOffer(value.answer)) &&
+    isSubGoal(value.goal)
   );
+}
+
+function isSubGoal(value: unknown): value is SubGoal {
+  return isRecord(value) && typeof value.target === 'number' && typeof value.met === 'boolean';
 }
 
 function isNameCount(value: unknown): value is NameCount {
@@ -381,6 +391,8 @@ function renderResult(): void {
   els.result.hidden = !game.finished;
   els.playArea.hidden = game.finished;
   if (!game.finished) return;
+  els.notesBadge.hidden = true; // Tips were for getting there; once done they're no longer news.
+
   const answer = puzzle.answer;
   els.answerLine.hidden = game.befriended || !answer;
   if (!game.befriended && answer) els.answerLine.replaceChildren(h('span', { className: 'answer-label', text: 'It wanted' }), ...lureRow(answer));
@@ -419,7 +431,25 @@ function renderResult(): void {
   els.noteButton.disabled = puzzle.noteLeft;
   if (puzzle.noteLeft) els.noteButton.textContent = 'Tip left ✓';
   renderNaming();
+  renderSubGoal();
   renderNextStep();
+}
+
+/** The sub's shared goal: friends made today, together, toward a gold card for all. */
+function renderSubGoal(): void {
+  const { target, met } = puzzle.goal;
+  const friends = puzzle.stats.befriended;
+  const sub = puzzle.subreddit ? `r/${puzzle.subreddit}` : 'The sub';
+  els.subGoal.classList.toggle('is-met', met);
+  els.subGoalFill.style.setProperty('--value', `${Math.min(100, Math.round((friends / Math.max(1, target)) * 100))}%`);
+  els.subGoalCopy.replaceChildren(
+    ...(met
+      ? [h('strong', { text: 'Sub goal reached!' }), ` ${sub} made ${friends} friends today, so today's card is gold in everyone's Home.`]
+      : [
+          h('strong', { text: `Sub goal: ${friends}/${target} friends.` }),
+          ` If ${sub} gets there today, everyone's card turns gold.${puzzle.shared ? '' : ' Sharing brings more visitors.'}`,
+        ])
+  );
 }
 
 /** The one next step after a game: join the subreddit so tomorrow shows up. */
@@ -662,6 +692,7 @@ async function offer(): Promise<void> {
     game = reply.game;
     puzzle.game = game;
     puzzle.stats = reply.stats;
+    if (isSubGoal(reply.goal)) puzzle.goal = reply.goal;
     puzzle.hedge = reply.hedge;
     if (typeof reply.streak === 'number') puzzle.streak = reply.streak;
     if (isValidOffer(reply.answer)) puzzle.answer = reply.answer;
@@ -900,7 +931,7 @@ async function loadJournal(): Promise<void> {
       : 'Each place you visit gets a postcard here.';
     void renderAtlas(els.atlas, entries);
     els.journalIntro.textContent = entries.length
-      ? `${friends} befriended, ${entries.length - friends} spotted.${puzzle.streak > 1 ? ` ${puzzle.streak}-day streak.` : ''}`
+      ? `${friends} befriended, ${entries.length - friends} spotted.${puzzle.streak > 1 ? ` ${puzzle.streak}-day streak.` : ''}${entries.some((entry) => entry.gold) ? ' ★ Gold cards: days the sub hit its goal together.' : ''}`
       : 'Empty for now. Meet today’s nookling to add your first card.';
     entries.forEach((entry, index) => {
       const { creature, place } = generateDay(entry.seed);
@@ -908,7 +939,7 @@ async function loadJournal(): Promise<void> {
         h(
           'div',
           {
-            className: `card${entry.befriended ? '' : ' card-spotted'} card-${creature.rarity}`,
+            className: `card${entry.befriended ? '' : ' card-spotted'}${entry.gold ? ' card-gold' : ''} card-${creature.rarity}`,
             style: { '--card-ground': place.ground, 'animation-delay': `${Math.min(index, 8) * motion.stagger}ms` },
           },
           [
@@ -1122,7 +1153,7 @@ async function start(): Promise<void> {
     else if (game.rows.length) setStatus(`${todayName()} is still watching you. ${MAX_TRIES - game.rows.length} offers left.`);
     else
       setStatus(
-        `Something is hiding in ${HIDEOUT_LABELS[hideout]}. ${visitors ? `${visitors} visitors so far today.` : 'You are the first visitor today!'}`
+        `Something is hiding in ${HIDEOUT_LABELS[hideout]}. ${visitors ? `${visitors} visitors so far; their missed lures lie around.` : 'You are the first visitor today!'}`
       );
 
     if (!hasSeenIntro() && !game.finished) showIntro();

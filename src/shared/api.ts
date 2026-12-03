@@ -26,7 +26,21 @@ export type JournalEntry = {
   /** The name the community chose for this nookling, once the day is over. */
   nickname?: string;
   nicknameBy?: string;
+  /** The sub reached that day's goal, so everyone's card for it is gold. */
+  gold?: boolean;
 };
+
+/** Today's sub-wide goal: this many friends made, together. */
+export type SubGoal = { target: number; met: boolean };
+
+/**
+ * The goal for a new day: a little more than the friends made yesterday,
+ * rounded to 5, so it grows with the sub but stays reachable.
+ */
+export function nextGoal(friendsYesterday: number): number {
+  const target = Math.round((friendsYesterday * 1.1) / 5) * 5;
+  return Math.min(1000, Math.max(10, target));
+}
 
 export type PuzzleResponse = {
   date: string;
@@ -52,6 +66,8 @@ export type PuzzleResponse = {
   shared: boolean;
   /** The answer, only once the player has finished without befriending it. */
   answer?: Lure[];
+  /** The sub's shared goal for today; progress is stats.befriended. */
+  goal: SubGoal;
 };
 
 export function emptyHedge(): Hedge {

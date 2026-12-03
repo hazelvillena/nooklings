@@ -58,9 +58,18 @@ body {
   min-width: 0;
 }
 
+#line .line-short {
+  display: none;
+}
+
 @media (max-height: 360px) {
-  .feed-bar .muted {
+  .feed-bar .muted,
+  #line .line-long {
     display: none;
+  }
+
+  #line .line-short {
+    display: inline;
   }
 
   .feed-bar #line {

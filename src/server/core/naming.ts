@@ -31,12 +31,12 @@ function parseNickname(raw: string | undefined, final: boolean): Nickname | null
   return { name: value.name, by: value.by, votes: value.votes, final };
 }
 
-type Running = { leader: Omit<Nickname, 'final'> | undefined; top: NameCount[] };
+type Running = { leader: Omit<Nickname, 'final'> | undefined; top: NameCount[]; ranked?: ReturnType<typeof rankNames> };
 
 /** Count today's suggestions under the pinned comment. */
 async function countSuggestions(postId: string): Promise<Running> {
   const rootId = await getRootCommentId(postId);
-  if (!rootId || !isCommentId(rootId) || !isPostId(postId)) return { leader: undefined, top: [] };
+  if (!rootId || !isCommentId(rootId) || !isPostId(postId)) return { leader: undefined, top: [], ranked: [] };
   const comments = await reddit.getComments({ postId, commentId: rootId, depth: 1, limit: 500, pageSize: 100, sort: 'old' }).all();
   const ranked = rankNames(
     comments
@@ -47,6 +47,7 @@ async function countSuggestions(postId: string): Promise<Running> {
   return {
     leader: best ? { name: best.name, by: best.by, votes: best.votes } : undefined,
     top: ranked.slice(0, 3).map(({ name, votes }) => ({ name, votes })),
+    ranked,
   };
 }
 
@@ -102,7 +103,11 @@ export async function finalizeName(postId: string): Promise<Nickname | null> {
   const seed = await getPostSeed(postId);
   const existing = parseNickname(await redis.hGet(FINAL, seed), true);
   if (existing) return existing;
-  const { leader } = await countSuggestions(postId);
+  // Every locked-in name is unique: skip names an earlier nookling already has.
+  const used = new Set(Object.values(await finalNames()).map((nickname) => nickname.name.toLowerCase()));
+  const { ranked = [] } = await countSuggestions(postId);
+  const best = ranked.find((entry) => !used.has(entry.name.toLowerCase()));
+  const leader = best ? { name: best.name, by: best.by, votes: best.votes } : undefined;
   if (!leader) return null;
   await redis.hSet(FINAL, { [seed]: JSON.stringify(leader) });
   await redis.del(live(postId));

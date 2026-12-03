@@ -42,6 +42,14 @@ function rollRarity(roll: number): Rarity {
 export type Day = { creature: Creature; place: Place; hideout: Hideout };
 
 const NAME_STARTS = ['Pip', 'Bram', 'Moss', 'Tum', 'Fen', 'Wick', 'Dew', 'Nib', 'Clo', 'Bur', 'Grub', 'Sor', 'Thorn', 'Rok', 'Flint', 'Bog'];
+const fieldName = (start: string, end: string): string => `${start}${end}`.replace(/(.)\1\1/g, '$1$1');
+
+/** True for any name the field guide could give a nookling, like "Bramble". */
+export function isFieldName(name: string): boolean {
+  const lower = name.toLowerCase();
+  return NAME_STARTS.some((start) => NAME_ENDS.some((end) => fieldName(start, end).toLowerCase() === lower));
+}
+
 const NAME_ENDS = ['wort', 'ling', 'kin', 'bun', 'pod', 'let', 'nub', 'ble', 'nook', 'puff', 'tusk', 'mop', 'snout', 'bark'];
 const TEMPERAMENTS = [
   'bold and nosy',
@@ -67,7 +75,7 @@ export function generateDay(seed: string): Day {
     eyes: pick(random, EYES),
     palette: CREATURE_PALETTES[0] ?? fallbackPalette(),
     plumpness: random(),
-    name: `${pick(random, NAME_STARTS)}${pick(random, NAME_ENDS)}`.replace(/(.)\1\1/g, '$1$1'),
+    name: fieldName(pick(random, NAME_STARTS), pick(random, NAME_ENDS)),
     temperament: pick(random, TEMPERAMENTS),
     rarity: rollRarity(random()),
     size: 8 + Math.round(random() * 14),

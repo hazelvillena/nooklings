@@ -43,7 +43,7 @@ function sampleJournal(today: string): JournalEntry[] {
     if (!recent && !completesRiverbank) continue;
     if (place.name === 'Riverbank') riverbankNooks.add(hideout);
     species.add(creature.name);
-    const nicknames = ['Puddlewick', 'Bramble', 'Toffee', 'Wisp'];
+    const nicknames = ['Puddlewick', 'Pudding', 'Toffee', 'Wisp'];
     const nickname = days <= nicknames.length ? nicknames[days - 1] : undefined;
     entries.push({
       seed: date,
@@ -51,6 +51,7 @@ function sampleJournal(today: string): JournalEntry[] {
       tries: 2 + (days % 4),
       befriended: days % 5 !== 2,
       ...(nickname ? { nickname, nicknameBy: 'quiet_fern' } : {}),
+      ...(days % 3 === 1 ? { gold: true } : {}),
     });
     if (!recent && riverbankNooks.size === place.hideouts.length) break;
   }
@@ -74,7 +75,7 @@ export function createMockApi(initialSeed = getUtcDate()) {
   let journal = sampleJournal(initialSeed);
   let myName: string | null = null;
   /** A plausible naming race for the day, different per seed. */
-  const IDEAS = ['Pebble', 'Toffee', 'Biscuit', 'Sprout', 'Juniper', 'Puddle', 'Clover', 'Mochi', 'Fig', 'Nutmeg', 'Bramble', 'Wisp'];
+  const IDEAS = ['Pebble', 'Toffee', 'Biscuit', 'Sprout', 'Juniper', 'Puddle', 'Clover', 'Mochi', 'Fig', 'Nutmeg', 'Marble', 'Wisp'];
   const raceFor = (day: string) => {
     const picks = shuffled(createRandom(hashString(`preview-names:${day}`)), IDEAS).slice(0, 3);
     return picks.map((name, index) => ({ name, votes: [14, 9, 4][index] ?? 1 }));
@@ -82,6 +83,8 @@ export function createMockApi(initialSeed = getUtcDate()) {
   let topNames = raceFor(seed);
 
   /** Preview-only answer; the real one is salted on the server. */
+  const GOAL = 60;
+  const goal = () => ({ target: GOAL, met: stats.befriended >= GOAL });
   const answer = () => shuffled(createRandom(hashString(`preview-answer:${seed}`)), LURES).slice(0, 3);
   const ok = (body: unknown): MockReply => ({ status: 200, body });
   const fail = (status: number, error: string): MockReply => ({ status, body: { error } });
@@ -104,7 +107,7 @@ export function createMockApi(initialSeed = getUtcDate()) {
     answer,
     handle(method: string, path: string, input: unknown): MockReply {
       if (path.startsWith('/api/telemetry')) return ok({});
-      if (path === '/api/puzzle') return ok({ date: seed, seed, game, stats, hedge, streak, noteLeft, subreddit: 'nooklings', joined, nickname: topNames[0] ? { ...topNames[0], by: 'quiet_fern', final: false } : null, namingUrl: 'https://www.reddit.com/r/nooklings/', topNames, myName, shared, ...(game.finished && !game.befriended ? { answer: answer() } : {}) });
+      if (path === '/api/puzzle') return ok({ date: seed, seed, game, stats, hedge, streak, noteLeft, subreddit: 'nooklings', joined, nickname: topNames[0] ? { ...topNames[0], by: 'quiet_fern', final: false } : null, namingUrl: 'https://www.reddit.com/r/nooklings/', topNames, myName, shared, goal: goal(), ...(game.finished && !game.befriended ? { answer: answer() } : {}) });
       if (path === '/api/offer' && method === 'POST') {
         const offer = typeof input === 'object' && input !== null ? Reflect.get(input, 'offer') : undefined;
         if (!isValidOffer(offer)) return fail(400, 'Offer three different lures.');
@@ -126,7 +129,7 @@ export function createMockApi(initialSeed = getUtcDate()) {
           }
           journal.unshift({ seed, date: seed, tries, befriended: game.befriended });
         }
-        return ok({ result, game, stats, hedge, streak, ...(game.finished && !game.befriended ? { answer: answer() } : {}) });
+        return ok({ result, game, stats, hedge, streak, goal: goal(), ...(game.finished && !game.befriended ? { answer: answer() } : {}) });
       }
       if (path === '/api/notes' && method === 'GET') {
         return ok({ locked: !game.finished && game.rows.length < 2, notes: [...notes].sort((a, b) => b.likes - a.likes) });

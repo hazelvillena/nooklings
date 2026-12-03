@@ -1,7 +1,8 @@
 import { redis, reddit } from '@devvit/web/server';
 import { generateDay, getUtcDate } from '../../shared/nooklings';
 import { finalizeName } from './naming';
-import { keys } from './store';
+import { getStats, keys } from './store';
+import { nextGoal } from '../../shared/nooklings';
 
 /**
  * One Reddit post = one day's nookling. The post remembers its seed (the
@@ -62,7 +63,10 @@ export async function createDailyPost(date = getUtcDate(), options: CreateOption
   const seed = options.demo ? `demo-${Date.now().toString(36)}` : date;
   const { creature, place } = generateDay(seed);
 
-  // Close yesterday's naming vote before today's post goes up.
+  // Close yesterday's naming vote before today's post goes up, and set
+  // today's sub goal a little above yesterday's friends.
+  const previous = options.demo ? undefined : await redis.get(CURRENT_DAILY_POST);
+  const goal = nextGoal(previous ? (await getStats(previous)).befriended : 0);
   const yesterday = options.demo ? '' : await closeNaming();
 
   const post = await reddit.submitCustomPost({
@@ -80,7 +84,8 @@ export async function createDailyPost(date = getUtcDate(), options: CreateOption
       `**Share your result as a reply to this comment.**\n\n` +
       `**Name today's visitor.** Field researchers call it *${creature.name}* for now. ` +
       `Reply with \`Name: Something\` (one word) and upvote the names you like. ` +
-      `When the next nookling arrives, the top name becomes its name in everyone's Home.` +
+      `When the next nookling arrives, the top name becomes its name in everyone's Home.\n\n` +
+      `**Sub goal:** make ${goal} friends with it today, together, and its card turns gold for everyone who visited.` +
       yesterday,
   });
   await root.distinguish(true);
@@ -105,6 +110,7 @@ export async function createDailyPost(date = getUtcDate(), options: CreateOption
     redis.set(SEED_KEY(post.id), seed),
     redis.set(DATE_KEY(post.id), date),
     redis.set(ROOT_COMMENT_KEY(post.id), root.id),
+    redis.set(keys.goal(post.id), String(goal)),
     ...(options.demo ? [] : [redis.set(DAILY_POST_KEY(date), post.id), redis.set(CURRENT_DAILY_POST, post.id)]),
   ]);
 

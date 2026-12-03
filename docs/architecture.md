@@ -61,7 +61,7 @@ tools/preview/         Local preview server + headless screenshot driver
 
 ## Redis keys
 
-All in `src/server/core/store.ts` (`keys`) and `core/post.ts`: `nk:game:{post}:{user}`, `nk:stats:{post}`, `nk:hedge:{post}`, `nk:notes:{post}` (sorted set by likes), `nk:note-bodies:{post}`, `nk:note-likes:{post}:{note}`, `nk:journal:{user}`, `nk:streak:{user}`, `nk:joined:{subreddit}:{user}`, `nk:seed:{post}`, `nk:date:{post}`, `nk:root-comment:{post}`, `nk:daily-post:{date}`, `nk:named:{post}:{user}`, `nk:names` (locked names by seed), `nk:name-live:{post}` (2-minute cache).
+All in `src/server/core/store.ts` (`keys`) and `core/post.ts`: `nk:game:{post}:{user}`, `nk:stats:{post}`, `nk:hedge:{post}`, `nk:notes:{post}` (sorted set by likes), `nk:note-bodies:{post}`, `nk:note-likes:{post}:{note}`, `nk:journal:{user}`, `nk:streak:{user}`, `nk:joined:{subreddit}:{user}`, `nk:seed:{post}`, `nk:date:{post}`, `nk:root-comment:{post}`, `nk:daily-post:{date}`, `nk:named:{post}:{user}`, `nk:goal:{post}`, `nk:gold-days` (seeds that reached the sub goal), `nk:names` (locked names by seed), `nk:name-live:{post}` (2-minute cache).
 
 ## Commands
 

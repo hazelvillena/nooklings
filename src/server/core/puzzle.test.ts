@@ -11,6 +11,7 @@ import {
   isValidNote,
   isValidOffer,
   parseNameSuggestion,
+  nextGoal,
   rankNames,
   tallyNames,
   LURES,
@@ -162,7 +163,9 @@ void describe('places atlas', () => {
 
 void describe('community naming', () => {
   void it('reads one-word names from a "Name:" line', () => {
-    assert.equal(parseNameSuggestion('Name: mossbun'), 'Mossbun');
+    assert.equal(parseNameSuggestion('Name: mochi'), 'Mochi');
+    // A field-guide name would read as another nookling.
+    assert.equal(parseNameSuggestion('Name: Bramble'), undefined);
     assert.equal(parseNameSuggestion('Got it in 3!\n**Name:** Toffee'), 'Toffee');
     assert.equal(parseNameSuggestion('name - wisp because it floats'), 'Wisp');
     assert.equal(parseNameSuggestion('I think it should be named Bob'), undefined);
@@ -199,5 +202,15 @@ void describe('community naming', () => {
       { name: 'Mochi', votes: 6 },
       { name: 'Sprout', votes: 2 },
     ]);
+  });
+});
+
+void describe('sub goal', () => {
+  void it('starts at 10 and grows a little past yesterday, in fives', () => {
+    assert.equal(nextGoal(0), 10);
+    assert.equal(nextGoal(7), 10);
+    assert.equal(nextGoal(40), 45);
+    assert.equal(nextGoal(100), 110);
+    assert.equal(nextGoal(5000), 1000);
   });
 });
