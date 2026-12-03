@@ -57,13 +57,14 @@ tools/preview/         Local preview server + headless screenshot driver
 | POST | /api/notes | Leave a tip `{ template, lure?, slot? }` (after finishing); also posted as a spoiler comment |
 | POST | /api/notes/:id/like | Like a note once |
 | DELETE | /api/notes/:id/like | Take back a like on a tip |
-| GET | /api/journal | My journal: every day played, befriended or spotted (the atlas is derived from it), plus `guide`: every nookling the sub has named |
+| GET | /api/journal | My journal: every day played, befriended or spotted (the atlas is derived from it), plus `guide`: every nookling the sub has named, and `flair` (whether you wear your field rank) |
+| POST | /api/flair | `{on}`: wear or take off your field rank as user flair in this sub (set by the app; refreshed after each new friend) |
 | POST | /api/share-score | Post my result as a reply to the pinned comment |
 | POST | /api/subscribe | Join the subreddit (as the user, after a button press) |
 
 ## Redis keys
 
-All in `src/server/core/store.ts` (`keys`) and `core/post.ts`: `nk:game:{post}:{user}`, `nk:stats:{post}`, `nk:hedge:{post}`, `nk:notes:{post}` (sorted set by likes), `nk:note-bodies:{post}`, `nk:note-likes:{post}:{note}`, `nk:journal:{user}`, `nk:streak:{user}`, `nk:joined:{subreddit}:{user}`, `nk:seed:{post}`, `nk:date:{post}`, `nk:root-comment:{post}`, `nk:daily-post:{date}`, `nk:named:{post}:{user}`, `nk:goal:{post}`, `nk:place-choices:{post}`, `nk:placed:{post}:{user}`, `nk:gold-days` (seeds that reached the sub goal), `nk:names` (locked names by seed), `nk:name-live:{post}` (2-minute cache), `nk:tally-lock:{post}` (one pinned-comment tally edit a minute), `nk:recap:{date}` (the Sunday recap's link).
+All in `src/server/core/store.ts` (`keys`) and `core/post.ts`: `nk:game:{post}:{user}`, `nk:stats:{post}`, `nk:hedge:{post}`, `nk:notes:{post}` (sorted set by likes), `nk:note-bodies:{post}`, `nk:note-likes:{post}:{note}`, `nk:journal:{user}`, `nk:streak:{user}`, `nk:joined:{subreddit}:{user}`, `nk:seed:{post}`, `nk:date:{post}`, `nk:root-comment:{post}`, `nk:daily-post:{date}`, `nk:named:{post}:{user}`, `nk:goal:{post}`, `nk:place-choices:{post}`, `nk:placed:{post}:{user}`, `nk:gold-days` (seeds that reached the sub goal), `nk:names` (locked names by seed), `nk:name-live:{post}` (2-minute cache), `nk:tally-lock:{post}` (one pinned-comment tally edit a minute), `nk:recap:{date}` (the Sunday recap's link), `nk:flair:{user}` (set while you wear your field rank).
 
 ## Commands
 

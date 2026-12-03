@@ -70,7 +70,8 @@
 | `.frame` | Border and shadow around a pixel canvas inside a panel (home) |
 | `.postcard`, `.postcard-art`, `.postcard-img`, `.postcard-name`, `.postcard-lore`, `.is-locked`, `.is-explored`, `.stamp-explored` | A place in the atlas: dashed when locked, gold edge and stamp when explored |
 | `.nooks`, `.nook`, `.is-found` | A place's hiding spots as small chips; found ones are inked |
-| `.ribbons`, `.ribbon`, `.ribbon-place/-nook/-postcard` | What today added to the collections, on the reward card |
+| `.ribbons`, `.ribbon`, `.ribbon-place/-nook/-postcard/-sharp/-rank` | What today added to the collections, on the reward card (`-rank` uses the flair green) |
+| `.rank`, `.rank-flair`, `.rank-next` | Home's field rank: a pill previewing the user flair (moss green #46632f, cream text), how far the next rank is, and the "Wear it as flair" `.chip-toggle` |
 | `.guide`, `.guide-row`, `.guide-name`, `.guide-meta`, `.guide-mine`, `.is-gold`, `.guide-more` | The sub's field guide in Home: one slim row per named nookling; a button when it's one you met, sticky yellow on gold days |
 | `.thread-quotes`, `.quotes`, `.quote`, `.quote-text`, `.quote-meta` | "From the comments" on the result: top replies as tappable quotes that open Reddit |
 | `.field-note`, `.field-note-label` | Today's field note above the basket; one slim line across the top on desktop |

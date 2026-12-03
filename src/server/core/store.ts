@@ -39,6 +39,8 @@ export const keys = {
   /** Place picks made in the game, added to "Place:" reply upvotes. */
   placeBacks: (postId: string) => `nk:place-backs:${postId}`,
   journal: (userId: string) => `nk:journal:${userId}`,
+  /** Set while the player wears their field rank as user flair. */
+  flair: (userId: string) => `nk:flair:${userId}`,
   streak: (userId: string) => `nk:streak:${userId}`,
   joined: (subreddit: string, userId: string) => `nk:joined:${subreddit}:${userId}`,
 };

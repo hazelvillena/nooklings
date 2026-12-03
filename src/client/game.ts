@@ -2,6 +2,9 @@ import {
   atlasProgress,
   discoveriesFor,
   emptyHedge,
+  FIELD_RANKS,
+  fieldRank,
+  flairText,
   generateDay,
   getUtcDate,
   HIDEOUT_LABELS,
@@ -133,6 +136,10 @@ const els = {
   countNooklings: $<HTMLSpanElement>('#count-nooklings'),
   countPlaces: $<HTMLSpanElement>('#count-places'),
   countGuide: $<HTMLSpanElement>('#count-guide'),
+  rank: $<HTMLDivElement>('#rank'),
+  rankFlair: $<HTMLSpanElement>('#rank-flair'),
+  rankNext: $<HTMLSpanElement>('#rank-next'),
+  flairToggle: $<HTMLButtonElement>('#flair-toggle'),
   guide: $<HTMLOListElement>('#guide'),
   guideIntro: $<HTMLParagraphElement>('#guide-intro'),
   atlas: $<HTMLDivElement>('#atlas'),
@@ -1046,6 +1053,10 @@ async function renderRibbons(): Promise<void> {
   if (found.newPlace) ribbons.push(['ribbon-place', `New place: ${today.place.name}`]);
   else if (found.newNook) ribbons.push(['ribbon-nook', `New nook! ${found.nooksFound} of ${found.nooksTotal} found in ${today.place.name}`]);
   if (found.explored) ribbons.push(['ribbon-postcard', 'Postcard unlocked!']);
+  // A new field rank: the flair you can wear in the sub just grew.
+  const friends = entries.filter((entry) => entry.befriended).length;
+  const rank = game.befriended ? FIELD_RANKS.find((step) => step.at === friends) : undefined;
+  if (rank) ribbons.push(['ribbon-rank', `New field rank: ${rank.title} 🌿`]);
   // A fast read earns its own moment.
   if (game.befriended && game.rows.length <= 2) ribbons.unshift(['ribbon-sharp', game.rows.length === 1 ? 'First try! Sharp eye ★' : 'Sharp eye ★ 2 offers']);
   els.revealRibbons.replaceChildren(
@@ -1226,8 +1237,45 @@ function isGuideEntry(value: unknown): value is GuideEntry {
   return isRecord(value) && typeof value.seed === 'string' && typeof value.name === 'string' && typeof value.by === 'string' && typeof value.votes === 'number';
 }
 
+/** True while the player wears their field rank as flair in this sub. */
+let wearingFlair = false;
+
+/** Your field rank from friends made, and the opt-in to wear it as flair. */
+let rankFriends = 0;
+
+function renderRank(friends: number): void {
+  rankFriends = friends;
+  const rank = fieldRank(friends);
+  els.rank.hidden = !rank;
+  if (!rank) return;
+  els.rankFlair.textContent = flairText(friends);
+  els.rankNext.textContent = rank.next
+    ? `${rank.next.at - friends} more ${rank.next.at - friends === 1 ? 'friend' : 'friends'} to ${rank.next.title}.`
+    : 'The highest rank in the woods.';
+  els.flairToggle.setAttribute('aria-pressed', String(wearingFlair));
+  els.flairToggle.textContent = wearingFlair ? 'Wearing it ✓' : 'Wear it as flair';
+  els.flairToggle.title = wearingFlair ? 'Shown next to your name in this sub. Tap to take it off.' : 'Show your rank next to your name in this sub';
+}
+
+async function toggleFlair(): Promise<void> {
+  els.flairToggle.disabled = true;
+  let message: string;
+  try {
+    const reply = await api('/flair', { method: 'POST', body: JSON.stringify({ on: !wearingFlair }) });
+    wearingFlair = isRecord(reply) && reply.flair === true;
+    message = wearingFlair ? 'It shows next to your name in this sub now, and grows with every friend.' : 'Taken off. You can wear it again any time.';
+  } catch (error) {
+    message = error instanceof Error ? error.message : 'Could not change your flair.';
+  } finally {
+    els.flairToggle.disabled = false;
+    renderRank(rankFriends);
+  }
+  els.rankNext.textContent = message;
+}
+
 async function fetchJournal(): Promise<JournalEntry[]> {
   const reply = await api('/journal');
+  wearingFlair = isRecord(reply) && reply.flair === true;
   subGuide = isRecord(reply) && Array.isArray(reply.guide) ? reply.guide.filter(isGuideEntry) : [];
   return isRecord(reply) && Array.isArray(reply.entries) ? reply.entries.filter(isJournalEntry) : [];
 }
@@ -1410,6 +1458,7 @@ async function loadJournal(): Promise<void> {
     const atlas = atlasSummary(entries);
     els.countPlaces.textContent = `${atlas.visited}/${atlas.total} visited`;
     els.countNooklings.textContent = entries.length ? `${friends} friends · ${entries.length - friends} spotted` : '';
+    renderRank(friends);
     renderHome(entries);
     els.atlasIntro.textContent = atlas.visited
       ? `${atlas.explored} of ${atlas.total} fully explored. Find all 3 nooks in a place (the dots on its card) to earn its painted postcard.${atlas.visited < atlas.total ? ' Dashed cards are places you haven’t been to yet.' : ''}`
@@ -1482,6 +1531,7 @@ function setupNoteForm(): void {
   [els.noteTemplate, els.noteLure, els.noteSlot].forEach((select) => select.addEventListener('change', updateNoteForm));
   updateNoteForm();
   $<HTMLButtonElement>('#note-cancel').addEventListener('click', () => toggleNoteForm(false));
+  els.flairToggle.addEventListener('click', () => void toggleFlair());
 
   els.noteForm.addEventListener('submit', async (event) => {
     event.preventDefault();

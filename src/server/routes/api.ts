@@ -19,6 +19,7 @@ import {
   shareGrid,
   type PlayerGame,
   type PuzzleResponse,
+  flairText,
 } from '../../shared/nooklings';
 import { getAnswer, getClue } from '../core/puzzle';
 import { getPostDate, getPostSeed, getRootCommentId, isDemoPost, previousDailySeed } from '../core/post';
@@ -161,6 +162,7 @@ api.post('/offer', async (c) => {
     // Misses still go in the journal as "spotted", so every day adds a page.
     await addToJournal(userId, { seed, date, tries, befriended: updated.befriended });
     if (updated.befriended && !(await isDemoPost(postId))) streak = await bumpStreak(userId, date);
+    if (updated.befriended) await refreshFlair(userId);
   }
 
   const [stats, hedge, goal] = await Promise.all([getStats(postId, triesFor(seed)), getHedge(postId), getGoal(postId, seed)]);
@@ -234,14 +236,62 @@ api.post('/subscribe', async (c) => {
   return c.json({ ok: true });
 });
 
+/** Friends in this player's journal. */
+async function friendCount(userId: string): Promise<number> {
+  return (await getJournal(userId)).filter((entry) => entry.befriended).length;
+}
+
+/** Rewrite the player's flair with their new friend count, if they wear it. Best effort. */
+async function refreshFlair(userId: string): Promise<void> {
+  const subredditName = context.subredditName;
+  if (!subredditName || !(await redis.get(keys.flair(userId)))) return;
+  try {
+    const username = await reddit.getCurrentUsername();
+    if (!username) return;
+    await reddit.setUserFlair({ subredditName, username, text: flairText(await friendCount(userId)), backgroundColor: FLAIR_GREEN, textColor: 'light' });
+  } catch (error) {
+    console.warn('Could not refresh flair:', error);
+  }
+}
+
+const FLAIR_GREEN = '#46632f';
+
+/** Wear (or take off) your field rank as user flair in this sub. Opt-in only. */
+api.post('/flair', async (c) => {
+  const userId = context.userId;
+  const subredditName = context.subredditName;
+  if (!userId || !subredditName) return c.json({ error: 'Sign in to wear flair.' }, 401);
+  const body: unknown = await c.req.json().catch(() => ({}));
+  const on = typeof body === 'object' && body !== null && (body as { on?: unknown }).on === true;
+  const username = await reddit.getCurrentUsername();
+  if (!username) return c.json({ error: 'Sign in to wear flair.' }, 401);
+  const friends = await friendCount(userId);
+  if (on && friends < 1) return c.json({ error: 'Make your first friend to earn a field rank.' }, 409);
+  try {
+    if (on) {
+      const text = flairText(friends);
+      await reddit.setUserFlair({ subredditName, username, text, backgroundColor: FLAIR_GREEN, textColor: 'light' });
+      await redis.set(keys.flair(userId), '1');
+      return c.json({ flair: true, text });
+    }
+    await reddit.removeUserFlair(subredditName, username);
+    await redis.del(keys.flair(userId));
+    return c.json({ flair: false });
+  } catch (error) {
+    console.warn('Could not change flair:', error);
+    return c.json({ error: 'Reddit would not change your flair here. A moderator may have turned user flair off.' }, 502);
+  }
+});
+
 /** Field guide pages sent with the journal; older names stay in Redis. */
 const GUIDE_LIMIT = 60;
 
 api.get('/journal', async (c) => {
   const userId = context.userId;
   if (!userId) return c.json({ error: 'Sign in to see your journal.' }, 401);
-  const [entries, names, gold] = await Promise.all([getJournal(userId), finalNames(), goldDays()]);
+  const [entries, names, gold, flair] = await Promise.all([getJournal(userId), finalNames(), goldDays(), redis.get(keys.flair(userId))]);
   return c.json({
+    flair: Boolean(flair),
     entries: entries.map((entry) => {
       const nickname = names[entry.seed];
       return {

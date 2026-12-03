@@ -12,6 +12,8 @@ import {
   isValidOffer,
   parseNameSuggestion,
   topNamers,
+  fieldRank,
+  flairText,
   weeklyRecap,
   nextGoal,
   parseTip,
@@ -487,5 +489,20 @@ void describe('weekly recap', () => {
     assert.match(text, /\| Mon 12-07 \| Visitor 1 \| \*\*Moss\*\*, named by u\/birch \| 6\/10 ★ gold \|/);
     assert.match(text, /\| Tue 12-08 \| Visitor 2 \| \*no name yet\* \|/);
     assert.match(text, /Hall of fame[^\n]*\n\n1\. u\/birch, 2 names\n2\. u\/alder, 1 name/);
+  });
+});
+
+void describe('field rank flair', () => {
+  void it('starts at the first friend and names the next rank', () => {
+    assert.equal(fieldRank(0), undefined);
+    assert.deepEqual(fieldRank(1), { title: 'Seedling', next: { title: 'Forager', at: 3 } });
+    assert.deepEqual(fieldRank(9), { title: 'Tracker', next: { title: 'Naturalist', at: 15 } });
+    assert.deepEqual(fieldRank(80), { title: 'Old Oak' });
+  });
+
+  void it('fits in a flair', () => {
+    assert.equal(flairText(1), '🌿 Nooklings Seedling · 1 friend');
+    assert.equal(flairText(9), '🌿 Nooklings Tracker · 9 friends');
+    assert.ok(flairText(999).length <= 64);
   });
 });

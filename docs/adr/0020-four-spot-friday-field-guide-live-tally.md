@@ -42,3 +42,10 @@ Judge 11 scored 16.5 of 20 and named the gaps: the core loop is the same every d
 - **A weekly post.** When Sunday's nookling goes up (00:00 UTC), the app first posts a recap of the seven days before: each visitor (linked to its post), the name the sub gave it and who gave it, friends made out of visitors, and gold days, then the week's namers and an all-time hall of fame of names that stuck (`weeklyRecap`, `topNamers`; `postWeeklyRecap` in `core/post.ts`, once per Sunday via `nk:recap:{date}`). Sunday's pinned comment links it. Names lock before the recap is written, so Saturday's name is in it.
 - **Why.** Judges kept asking for a reason to come back beyond today's post and a place where namers get credit. A plain text post is the most Reddit-native shape for that: it gathers its own comments, shows in the feed between dailies, and needs no extra UI.
 - **Failure is quiet.** If the recap can't be posted, the daily post still goes up without the link.
+
+## Addendum: field rank flair
+
+- **Ranks.** Friends made earn a field rank (`FIELD_RANKS`, `fieldRank`): Seedling 1, Forager 3, Tracker 7, Naturalist 15, Nook Keeper 30, Old Oak 60. Home shows it as a flair pill and how far the next rank is; reaching one adds a "New field rank" ribbon to the reward card.
+- **Opt-in flair.** "Wear it as flair" sets the player's user flair in the sub to `flairText` ("🌿 Nooklings Tracker · 9 friends"), moss green with light text, through the app account (`POST /api/flair`, `nk:flair:{user}`). Each new friend refreshes it. Tapping again removes it. It is opt-in because it replaces whatever flair the player had.
+- **Why.** Judges asked for something that shows up in the rest of the sub: flair puts the game next to the player's name in every thread, which is how Reddit communities show belonging.
+- **If Reddit refuses** (a sub that turned user flair off, or an app without flair rights), the player sees a plain line saying so and nothing else changes.

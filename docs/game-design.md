@@ -119,6 +119,10 @@ Home lists every nookling the sub has named, newest first, with who named it and
 
 Every Sunday the app posts a recap of the week: each visitor and the name the sub gave it, who named it, friends made, gold days, the week's namers and an all-time hall of fame. Sunday's pinned comment links it.
 
+## Field rank flair
+
+Friends earn a field rank: Seedling (1), Forager (3), Tracker (7), Naturalist (15), Nook Keeper (30), Old Oak (60). Home shows it as a flair pill, with how many friends the next rank takes. One tap wears it as user flair in the sub ("🌿 Nooklings Tracker · 9 friends"), and it updates itself after each new friend. It is opt-in, since it replaces any flair you had; tapping again takes it off. Reaching a rank adds a ribbon to the reward card.
+
 ## Eyes in the dark
 
 Before your first offer, two glowing eyes watch from the hole, on the feed card too. As you get closer it leans out and its colors show.

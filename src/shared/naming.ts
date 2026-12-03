@@ -179,3 +179,27 @@ export function weeklyRecap(days: RecapDay[], allTime: { by: string }[]): { titl
   ].filter(Boolean);
   return { title, text: text.join('\n\n') };
 }
+
+/** Field ranks by friends made, for the opt-in user flair. */
+export const FIELD_RANKS = [
+  { at: 1, title: 'Seedling' },
+  { at: 3, title: 'Forager' },
+  { at: 7, title: 'Tracker' },
+  { at: 15, title: 'Naturalist' },
+  { at: 30, title: 'Nook Keeper' },
+  { at: 60, title: 'Old Oak' },
+] as const;
+
+/** Your rank for this many friends, and how many friends the next one takes. */
+export function fieldRank(friends: number): { title: string; next?: { title: string; at: number } } | undefined {
+  const index = FIELD_RANKS.findLastIndex((rank) => friends >= rank.at);
+  if (index < 0) return undefined;
+  const next = FIELD_RANKS[index + 1];
+  return { title: FIELD_RANKS[index]!.title, ...(next ? { next: { title: next.title, at: next.at } } : {}) };
+}
+
+/** The flair text, e.g. "🌿 Nooklings Tracker · 9 friends". */
+export function flairText(friends: number): string {
+  const rank = fieldRank(friends);
+  return `🌿 Nooklings ${rank?.title ?? 'Visitor'} · ${friends} ${friends === 1 ? 'friend' : 'friends'}`;
+}

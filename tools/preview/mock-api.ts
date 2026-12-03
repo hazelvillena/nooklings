@@ -100,6 +100,7 @@ export function createMockApi(initialSeed = getUtcDate()) {
   ];
   let journal = sampleJournal(initialSeed);
   let myName: string | null = null;
+  let flair = false;
   /** A plausible naming race for the day, different per seed. */
   const IDEAS = ['Bramble', 'Pip', 'Sorrel', 'Tansy', 'Quince', 'Dumpling', 'Kipper', 'Lumen', 'Bun', 'Thimble', 'Saffron', 'Mallow'];
   const raceFor = (day: string) => {
@@ -219,7 +220,11 @@ export function createMockApi(initialSeed = getUtcDate()) {
         }
         return ok({ likes: note.likes });
       }
-      if (path === '/api/journal') return ok({ entries: journal, guide: sampleGuide(seedDate(seed) ?? getUtcDate()) });
+      if (path === '/api/journal') return ok({ entries: journal, guide: sampleGuide(seedDate(seed) ?? getUtcDate()), flair });
+      if (path === '/api/flair' && method === 'POST') {
+        flair = typeof input === 'object' && input !== null && Reflect.get(input, 'on') === true;
+        return ok({ flair });
+      }
       if (path === '/api/subscribe' && method === 'POST') {
         joined = true;
         return ok({ ok: true });
