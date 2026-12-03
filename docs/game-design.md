@@ -121,3 +121,7 @@ Home lists every nookling the sub has named, newest first, with who named it and
 
 Before your first offer, two glowing eyes watch from the hole, on the feed card too. As you get closer it leans out and its colors show.
 
+
+## The dish keeps its places
+
+Removing a lure empties only its own spot. After each offer, lures that got a heart stay put in the next dish (marked ♥), so you only move the rest. Tap a spot to take its lure out.

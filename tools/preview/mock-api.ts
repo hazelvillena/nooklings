@@ -241,6 +241,9 @@ export function createMockApi(initialSeed = getUtcDate()) {
         const name = typeof raw === 'string' ? parseNameSuggestion(`Name: ${raw.trim()}`) : undefined;
         if (!name) return fail(400, 'One word, letters only, 2 to 14 long.');
         if (!game.finished) return fail(400, 'Meet today’s nookling first.');
+        if (sampleGuide(seedDate(seed) ?? getUtcDate()).some((page) => page.name.toLowerCase() === name.toLowerCase())) {
+          return fail(400, `An earlier nookling is already called ${name}. Try another.`);
+        }
         if (myName) return ok({ ok: true, name: myName });
         myName = name;
         const existing = topNames.find((entry) => entry.name === name);

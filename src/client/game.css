@@ -1184,3 +1184,52 @@ button.guide-row:focus-visible {
 #intro .step-row {
   padding-inline: var(--space-2);
 }
+
+/* A heart carried over from your last offer: the lure stays in its spot. */
+.slot {
+  position: relative;
+}
+
+.slot-kept {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  font-size: var(--text-2xs);
+  pointer-events: none;
+}
+
+/* Tile badges sit inside the tile's corners, so neighbors never collide. */
+.tile .tile-known {
+  top: 2px;
+  left: 2px;
+}
+
+.tile .tile-order {
+  top: 2px;
+  right: 2px;
+}
+
+/* Wide screens: tips sit flat, one per row, so tilted strips never overlap. */
+@media (min-width: 860px) {
+  .notes .sticky {
+    --tilt: 0deg !important;
+  }
+}
+
+/* The reward card fades into its buttons, so a short screen shows it scrolls. */
+#reveal .reveal-actions::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--space-6) * -1.5);
+  height: calc(var(--space-6) * 1.5);
+  background: linear-gradient(to bottom, transparent, var(--color-paper));
+  pointer-events: none;
+}
+
+.slot.is-nudge {
+  animation: nudge var(--duration-slow) var(--ease-pop);
+}

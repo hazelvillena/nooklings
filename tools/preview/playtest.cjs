@@ -63,6 +63,15 @@ async function openGame(page, seed, { skipIntro = true } = {}) {
   }
 }
 
+async function clearDish(page) {
+  for (let guard = 0; guard < 4; guard += 1) {
+    const filled = page.locator('#dish .slot.is-filled');
+    if ((await filled.count()) === 0) return;
+    await filled.first().click();
+    await sleep(page, 80);
+  }
+}
+
 async function pick(page, lures) {
   for (const lure of lures) {
     await page
@@ -74,6 +83,8 @@ async function pick(page, lures) {
 }
 
 async function offer(page, lures) {
+  // Hearts carry over into the next dish; clear it so the offer is exactly `lures`.
+  await clearDish(page);
   await pick(page, lures);
   await page.click('#offer-button');
   // Wait for the reactions to finish playing.

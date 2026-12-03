@@ -146,7 +146,10 @@ let puzzle: PuzzleResponse;
 let game: PlayerGame;
 let today: Day;
 let scene: Scene;
-let picks: Lure[] = [];
+/** Your dish, spot by spot: null is an empty spot. Removing a lure never moves the others. */
+let picks: (Lure | null)[] = [];
+/** Spots whose lure got a heart last offer, carried over so you don't have to re-place them. */
+let kept = new Set<number>();
 let busy = false;
 
 /* ------------------------------------------------------------------ */
@@ -433,23 +436,25 @@ function renderBasket(): void {
 
   els.dish.replaceChildren(
     ...Array.from({ length: slots() }, (_, index) => {
-      const lure = picks[index];
+      const lure = picks[index] ?? null;
       const slot = h('button', {
-        className: `slot${lure ? ' is-filled' : ''}${!lure && index === picks.length ? ' is-next' : ''}`,
+        className: `slot${lure ? ' is-filled' : ''}${lure && kept.has(index) ? ' is-kept' : ''}${!lure && index === nextSpot() ? ' is-next' : ''}`,
         attrs: { type: 'button', 'aria-label': lure ? `${LURE_LABELS[lure]}, tap to remove` : `Spot ${index + 1}` },
-        ...(lure ? { on: { click: () => toggleLure(lure) } } : {}),
+        ...(lure ? { on: { click: () => toggleLure(lure, true) } } : {}),
       });
       slot.append(lure ? gridCanvas(lureGrid(lure), 3, LURE_LABELS[lure]) : String(index + 1));
+      if (lure && kept.has(index)) slot.append(h('span', { className: 'slot-kept mark mark-loves', text: '♥', attrs: { 'aria-hidden': 'true' } }));
       slot.disabled = !lure || busy;
       return slot;
     })
   );
 
-  const repeat = alreadyTried(picks);
-  const ready = picks.length === slots() && !busy && !game.finished && !repeat;
+  const dish = fullDish();
+  const repeat = dish ? alreadyTried(dish) : false;
+  const ready = Boolean(dish) && !busy && !game.finished && !repeat;
   if (ready && els.offerButton.disabled) replay(els.offerButton, 'is-ready');
   els.offerButton.disabled = !ready;
-  els.offerButton.textContent = busy ? '...' : repeat ? 'Tried that' : ready ? 'Offer!' : `Pick ${slots() - picks.length}`;
+  els.offerButton.textContent = busy ? '...' : repeat ? 'Tried that' : ready ? 'Offer!' : `Pick ${slots() - filledCount()}`;
   els.offerButton.title = repeat ? 'You already offered exactly this. Change one lure or its spot.' : '';
 }
 
@@ -873,15 +878,45 @@ function closeIntro(): void {
 /* Play                                                                */
 /* ------------------------------------------------------------------ */
 
-function toggleLure(lure: Lure): void {
+function toggleLure(lure: Lure, fromSpot = false): void {
   if (game.finished || busy) return;
-  const removing = picks.includes(lure);
-  if (!removing && picks.length >= slots()) return;
-  picks = removing ? picks.filter((item) => item !== lure) : [...picks, lure];
+  const at = picks.indexOf(lure);
+  // A carried heart is already in its spot: picking it again keeps it there.
+  // Tap the spot itself to take it out.
+  if (at >= 0 && kept.has(at) && !fromSpot) {
+    replay(els.dish.children[at] as HTMLElement, 'is-nudge');
+    return;
+  }
+  if (at >= 0) {
+    // Removing empties only that spot, so lures already in place stay put.
+    picks[at] = null;
+    kept.delete(at);
+  } else {
+    const spot = nextSpot();
+    if (spot < 0) return;
+    picks[spot] = lure;
+  }
+  picks = [...picks];
   els.status.querySelector('.coach-line')?.remove();
   haptic(6);
   sound.tap();
   renderBasket();
+}
+
+/** The first empty spot, or -1 when the dish is full. */
+function nextSpot(): number {
+  for (let index = 0; index < slots(); index += 1) if (!picks[index]) return index;
+  return -1;
+}
+
+function filledCount(): number {
+  return picks.filter(Boolean).length;
+}
+
+/** The dish as an offer, once every spot is filled. */
+function fullDish(): Lure[] | undefined {
+  const dish = Array.from({ length: slots() }, (_, index) => picks[index] ?? null);
+  return dish.every((lure): lure is Lure => lure !== null) ? dish : undefined;
 }
 
 /** True when this exact offer was already made today: it would only waste a try. */
@@ -890,9 +925,9 @@ function alreadyTried(lures: readonly Lure[]): boolean {
 }
 
 async function offer(): Promise<void> {
-  if (picks.length !== slots() || busy || alreadyTried(picks)) return;
+  const offered = fullDish();
+  if (!offered || busy || alreadyTried(offered)) return;
   busy = true;
-  const offered = picks;
   renderBasket();
   setStatus('You hold out your offering...');
   try {
@@ -906,6 +941,7 @@ async function offer(): Promise<void> {
     const row = historyRow(result, game.rows.length, true);
     els.history.append(row);
     picks = [];
+    kept = new Set();
     renderBasket();
     let liveWarmth = trustLevel();
     await scene.playOffer(result.offer, result.reactions, (index) => {
@@ -930,6 +966,11 @@ async function offer(): Promise<void> {
 
     game = reply.game;
     puzzle.game = game;
+    // Hearts stay in their spots for the next offer; the rest of the dish clears.
+    if (!game.finished) {
+      picks = result.offer.map((lure, index) => (result.reactions[index] === 'loves' ? lure : null));
+      kept = new Set(picks.flatMap((lure, index) => (lure ? [index] : [])));
+    }
     puzzle.stats = reply.stats;
     if (isSubGoal(reply.goal)) puzzle.goal = reply.goal;
     puzzle.hedge = reply.hedge;
@@ -974,13 +1015,13 @@ async function offer(): Promise<void> {
                   : result.reactions.includes('hush')
                     ? 'Not a single heart. Try moving things around.'
                     : 'It watches you warily.';
-      setStatus(`${mood} ${left} ${left === 1 ? 'offer' : 'offers'} left.`);
+      setStatus(`${mood} ${left} ${left === 1 ? 'offer' : 'offers'} left.${kept.size ? ` Your ${kept.size === 1 ? 'heart stays' : 'hearts stay'} in place.` : ''}`);
       if (game.rows.length === 1) coachFirstOffer(result);
       if (game.rows.length === 3) void loadNotes(true);
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Could not offer that.';
-    setStatus(picks.length === slots() ? `${message} Your lures are still picked; tap Offer to try again.` : message);
+    setStatus(fullDish() ? `${message} Your lures are still picked; tap Offer to try again.` : message);
   } finally {
     busy = false;
     renderAll();
@@ -1562,12 +1603,12 @@ function onKey(event: KeyboardEvent): void {
     event.preventDefault();
     toggleLure(lure);
   } else if (event.key === 'Backspace') {
-    const last = picks[picks.length - 1];
+    const last = [...picks].reverse().find((lure): lure is Lure => Boolean(lure));
     if (last) {
       event.preventDefault();
-      toggleLure(last);
+      toggleLure(last, true);
     }
-  } else if (event.key === 'Enter' && picks.length === slots() && !(event.target instanceof HTMLButtonElement)) {
+  } else if (event.key === 'Enter' && fullDish() && !(event.target instanceof HTMLButtonElement)) {
     event.preventDefault();
     void offer();
   }
