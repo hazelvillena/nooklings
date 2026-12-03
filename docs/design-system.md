@@ -26,6 +26,7 @@
 | Overlay | `--color-scrim` (dialog backdrop), `--color-sheen` (legendary card shine) |
 | Type | `--font-family` (Pixelify Sans, OFL), `--text-xs` 11 to `--text-2xl` 26, `--weight-regular`, `--weight-bold` |
 | Space | `--space-1` 2px to `--space-6` 16px, on a 2px pixel grid |
+| Corners | `--radius` 0: square everywhere, no exceptions (also resets iOS rounded buttons and selects) |
 | Border, shadow | `--border` 2px ink; `--shadow-sm/md/lg` 2/3/4px hard offsets, never blurred |
 | Motion | `--duration-instant` 80, `fast` 140, `base` 240, `slow` 420 ms; `--stagger` 90 ms; `--ease-out`, `--ease-pop` (overshoot) |
 

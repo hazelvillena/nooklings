@@ -10,6 +10,16 @@
   box-sizing: border-box;
 }
 
+/* One corner style everywhere: square. Also resets browser defaults
+   (iOS Safari rounds buttons and selects). */
+button,
+select,
+input,
+dialog,
+img {
+  border-radius: var(--radius);
+}
+
 /* The hidden attribute always wins over a component's display. */
 [hidden] {
   display: none !important;

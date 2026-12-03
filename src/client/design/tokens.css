@@ -66,6 +66,9 @@
   --space-7: 24px;
   --space-8: 48px;
 
+  /* Corners: square everywhere, like pixels. One value for the whole UI. */
+  --radius: 0;
+
   /* Borders and shadows: hard, flat, offset. Never blurred. */
   --border-width: 2px;
   --border: var(--border-width) solid var(--color-ink);
