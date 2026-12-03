@@ -4,7 +4,7 @@
  * browser and the server.
  */
 
-export const LURES = ['berry', 'acorn', 'bell', 'feather', 'honey', 'lamp'] as const;
+export const LURES = ['berry', 'acorn', 'bell', 'feather', 'honey', 'lamp', 'ribbon'] as const;
 export type Lure = (typeof LURES)[number];
 
 export const LURE_LABELS: Record<Lure, string> = {
@@ -14,6 +14,7 @@ export const LURE_LABELS: Record<Lure, string> = {
   feather: 'Feather',
   honey: 'Honey',
   lamp: 'Lamp',
+  ribbon: 'Ribbon',
 };
 
 export const SLOTS = 3;

@@ -29,11 +29,30 @@ It plays every path on a phone (390 x 844) and a desktop window (1280 x 800), st
 
 ## Against the judging criteria
 
-Scores are our own honest read, out of 5, before real players.
+A stricter second read, out of 5, before real players: **Delightful UX 3.5, Polish 4, Reddit-y 3, Daily content 4.**
 
-| Criterion | Score | Why | What would raise it |
+### Path to 5
+
+| # | Item | Criterion | Status |
 | --- | --- | --- | --- |
-| Delightful UX | 4 | One tap per lure, instant number badges, reactions that play one by one, a reward card, friends that move into your home. Three-line onboarding | Sound (a soft pop per reaction, off by default), and watching first-time players: is 5 offers the right difficulty? |
-| Polish | 4.5 | One design system, square corners everywhere, the world fills any screen, no errors on any path, keyboard and reduced motion work, friendly error copy | Real-device check inside the Reddit app (iOS and Android) and the desktop modal |
-| Reddit-y | 4 | Tips from earlier visitors with likes, shared results under one pinned comment, the hedge shows everyone's misses, today's stats, Join for tomorrow | Bring the comments back into the game, such as the top-voted name suggestion becoming the nookling's nickname the next day |
-| Daily content | 4.5 | A new nookling every day at 7 PM ET (scheduler), 7 places x 3 hideouts, rarities, streaks, a home and a places atlas to fill | More postcards from Hazel's sketches for the 4 places without art |
+| 1 | Community naming: the top-voted `Name:` reply becomes the nookling's name (ADR 0014). The pinned comment already promised it | Reddit-y | Done |
+| 2 | Play it inside Reddit: iOS app, Android app, desktop web modal | Polish | Needs Hazel: upload, then about an hour |
+| 3 | Seventh lure so scores spread over offers 3 to 5 (ADR 0013) | Delightful UX | Done |
+| 4 | One-time coaching line after the first offer, using the player's own result | Delightful UX | Done |
+| 5 | Soft sounds (pick, reactions, befriend) with a mute toggle | Delightful UX | To do |
+| 6 | Feed card reacts to a tap on the hideout | Delightful UX | To do |
+| 7 | Identical tips merge into one, with a like from each player | Polish | Done |
+| 8 | Devpost video and screenshots | Polish | Hazel records; storyboard to do |
+| 9 | 320 px phones fit without scrolling | Polish | Better: basket wraps 4 + 3; still scrolls about 70 px at 320 x 568 |
+| 10 | Credit the first player to befriend each day | Reddit-y | To do |
+| 11 | Daily community goal with a shared reward | Reddit-y | To do |
+| 12 | Yesterday's visitor, its community name and a link back, on today's result | Daily content | To do |
+| 13 | Postcards for Meadow, Pine ridge, Autumn lane, Mossy ruins | Daily content | Needs Hazel's sketches |
+| 14 | Weekly rhythm, such as rarer nooklings on Sundays | Daily content | To do |
+
+### Difficulty simulation (all 120 or 210 answers)
+
+| Lures | Careful player (best guess) | Careful player (any guess that fits) | Ignores "?" |
+| --- | --- | --- | --- |
+| 6 | wins 100%: 77% on offer 3, never needs offer 5 | wins 100%: 60% on 3, 20% on 4 | wins 85% |
+| 7 | wins 100%: 58% on 3, 36% on 4 | wins 100%: 44% on 3, 35% on 4, 9% on 5 | wins 82% |

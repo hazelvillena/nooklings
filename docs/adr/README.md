@@ -16,3 +16,5 @@ One file per decision, numbered, never rewritten; supersede with a new ADR inste
 | [0010](0010-home-for-friends.md) | A home where befriended nooklings live, in one simple tab | Accepted |
 | [0011](0011-responsive-desktop-and-mobile.md) | One responsive layout for Reddit on phones and desktop | Accepted, layout superseded by 0012 |
 | [0012](0012-toolbar-below-the-scene.md) | Scene on top, toolbar below, on every screen | Accepted |
+| [0013](0013-seven-lures.md) | Seven lures instead of six, from a difficulty simulation | Accepted |
+| [0014](0014-community-naming.md) | The community names each nookling in the comments | Accepted |

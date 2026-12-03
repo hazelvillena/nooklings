@@ -24,10 +24,11 @@ import {
   type OfferResult,
   type PlayerGame,
   type PublicNote,
+  type Nickname,
   type PuzzleResponse,
   type Reaction,
 } from '../shared/nooklings';
-import { exitExpandedMode } from '@devvit/web/client';
+import { exitExpandedMode, navigateTo } from '@devvit/web/client';
 import { creatureGrid, gridCanvas, lureGrid, silhouette } from './pixels';
 import { Scene } from './scene';
 import { atlasSummary, renderAtlas } from './atlas';
@@ -56,6 +57,7 @@ const els = {
   offerButton: $<HTMLButtonElement>('#offer-button'),
   playArea: $<HTMLDivElement>('#play-area'),
   legend: $<HTMLParagraphElement>('#legend'),
+  coach: $<HTMLParagraphElement>('#coach'),
   history: $<HTMLOListElement>('#history'),
   result: $<HTMLDivElement>('#result'),
   resultTitle: $<HTMLHeadingElement>('#result-title'),
@@ -91,6 +93,8 @@ const els = {
   home: $<HTMLCanvasElement>('#home'),
   homeCaption: $<HTMLParagraphElement>('#home-caption'),
   homeButton: $<HTMLButtonElement>('#home-button'),
+  namingCopy: $<HTMLParagraphElement>('#naming-copy'),
+  nameButton: $<HTMLButtonElement>('#name-button'),
   countNooklings: $<HTMLSpanElement>('#count-nooklings'),
   countPlaces: $<HTMLSpanElement>('#count-places'),
   atlas: $<HTMLDivElement>('#atlas'),
@@ -98,6 +102,7 @@ const els = {
 };
 
 const INTRO_SEEN_KEY = 'nooklings:intro-seen';
+const COACH_SEEN_KEY = 'nooklings:coach-seen';
 const INTRO_LURES: readonly Lure[] = ['berry', 'bell', 'honey'];
 
 let puzzle: PuzzleResponse;
@@ -185,8 +190,29 @@ function isPuzzle(value: unknown): value is PuzzleResponse {
     typeof value.streak === 'number' &&
     typeof value.noteLeft === 'boolean' &&
     typeof value.subreddit === 'string' &&
-    typeof value.joined === 'boolean'
+    typeof value.joined === 'boolean' &&
+    (value.nickname === null || isNickname(value.nickname)) &&
+    typeof value.namingUrl === 'string'
   );
+}
+
+function isNickname(value: unknown): value is Nickname {
+  return (
+    isRecord(value) &&
+    typeof value.name === 'string' &&
+    typeof value.by === 'string' &&
+    typeof value.votes === 'number' &&
+    typeof value.final === 'boolean'
+  );
+}
+
+/**
+ * Today's nookling's name as players see it: the community's name once the
+ * vote is closed, its field name before. (The field name also seeds its art,
+ * so the creature itself is never renamed.)
+ */
+function todayName(): string {
+  return puzzle.nickname?.final ? puzzle.nickname.name : today.creature.name;
 }
 
 function isNote(value: unknown): value is PublicNote {
@@ -311,16 +337,15 @@ function renderResult(): void {
   els.result.hidden = !game.finished;
   els.playArea.hidden = game.finished;
   if (!game.finished) return;
-  const { creature } = today;
   const stats = puzzle.stats;
   const percent = stats.players ? Math.round((stats.befriended / stats.players) * 100) : 100;
   if (game.befriended) {
-    els.resultTitle.textContent = `${creature.name} trusts you!`;
+    els.resultTitle.textContent = `${todayName()} trusts you!`;
     els.resultCopy.textContent =
       `${game.rows.length}/${MAX_TRIES} offers. ${percent}% of today's ${stats.players} visitors made friends with it.` +
       (puzzle.streak > 1 ? ` ${puzzle.streak}-day streak!` : '');
   } else {
-    els.resultTitle.textContent = `You spotted ${creature.name}`;
+    els.resultTitle.textContent = `You spotted ${todayName()}`;
     els.resultCopy.textContent = `It slipped back inside, but it's saved as spotted under Home. ${percent}% of visitors befriended it today.`;
   }
 
@@ -341,10 +366,29 @@ function renderResult(): void {
   );
   els.noteButton.disabled = puzzle.noteLeft;
   if (puzzle.noteLeft) els.noteButton.textContent = 'Tip pinned';
+  renderNaming();
   renderNextStep();
 }
 
 /** The one next step after a game: join the subreddit so tomorrow shows up. */
+/** The community names today's nookling in the comments; show the vote. */
+function renderNaming(): void {
+  const nickname = puzzle.nickname;
+  const species = today.creature.name;
+  if (nickname?.final) {
+    els.namingCopy.replaceChildren(`The sub named it `, h('strong', { text: nickname.name }), `, suggested by u/${nickname.by}.`);
+  } else if (nickname) {
+    els.namingCopy.replaceChildren(
+      `Name it! The sub's favorite so far is `,
+      h('strong', { text: nickname.name }),
+      ` (${nickname.votes} ${nickname.votes === 1 ? 'vote' : 'votes'}). The top name at 7 PM ET sticks.`
+    );
+  } else {
+    els.namingCopy.replaceChildren(`${species} is only a field name. Suggest a real one in the comments; the top-voted name sticks.`);
+  }
+  els.nameButton.hidden = Boolean(nickname?.final) || puzzle.namingUrl === '';
+}
+
 function renderNextStep(): void {
   const canJoin = puzzle.subreddit !== '' && !puzzle.joined;
   els.joinButton.hidden = !canJoin;
@@ -396,6 +440,32 @@ function showIntro(): void {
   els.intro.showModal();
 }
 
+/**
+ * After the very first offer, explain the marks using what just happened,
+ * once. Players who ignore "?" are the ones who run out of offers.
+ */
+function coachFirstOffer(result: OfferResult): void {
+  try {
+    if (window.localStorage.getItem(COACH_SEEN_KEY) === '1') return;
+    window.localStorage.setItem(COACH_SEEN_KEY, '1');
+  } catch {
+    return;
+  }
+  const at = (reaction: Reaction) => result.reactions.indexOf(reaction);
+  const curious = at('curious');
+  const loved = at('loves');
+  const lure = (index: number) => LURE_LABELS[result.offer[index] ?? 'berry'];
+  const tip =
+    curious >= 0
+      ? [h('span', { className: 'mark mark-curious', text: '?' }), ` on the ${lure(curious)}: it wants it, just in another spot. Try moving it.`]
+      : loved >= 0
+        ? [h('span', { className: 'mark mark-loves', text: '♥' }), ` on the ${lure(loved)}: right lure, right spot. Keep it there.`]
+        : [h('span', { className: 'mark mark-ignores', text: 'z' }), ` means it doesn't want that lure at all. Try the others.`];
+  els.coach.replaceChildren(...tip);
+  els.coach.hidden = false;
+  replay(els.coach, 'is-new');
+}
+
 function closeIntro(): void {
   els.intro.close();
   try {
@@ -414,6 +484,7 @@ function toggleLure(lure: Lure): void {
   const removing = picks.includes(lure);
   if (!removing && picks.length >= SLOTS) return;
   picks = removing ? picks.filter((item) => item !== lure) : [...picks, lure];
+  els.coach.hidden = true;
   haptic(6);
   renderBasket();
 }
@@ -463,16 +534,15 @@ async function offer(): Promise<void> {
     scene.setReveal(trustLevel());
     journeys.offerCommitted(game.rows.length);
 
-    const { creature } = today;
     if (game.befriended) {
       scene.setBefriended(true);
-      setStatus(`${creature.name} hops out and sniffs your hand!`);
+      setStatus(`${todayName()} hops out and sniffs your hand!`);
       journeys.finish(true, game.rows.length);
       await wait(motion.hop + 500);
       showReveal(true);
     } else if (game.finished) {
       scene.setReveal(3);
-      setStatus(`${creature.name} takes one long look at you, then slips back inside.`);
+      setStatus(`${todayName()} takes one long look at you, then slips back inside.`);
       journeys.finish(false, game.rows.length);
       await wait(900);
       showReveal(false);
@@ -482,6 +552,7 @@ async function offer(): Promise<void> {
       const mood =
         loved === 2 ? 'So close! It is almost out.' : loved === 1 ? 'It edges a little closer.' : result.reactions.includes('curious') ? 'It sniffs the air, curious.' : 'It watches you warily.';
       setStatus(`${mood} ${left} ${left === 1 ? 'offer' : 'offers'} left.`);
+      if (game.rows.length === 1) coachFirstOffer(result);
       if (game.rows.length === 2) void loadNotes(true);
     }
   } catch (error) {
@@ -524,7 +595,7 @@ function showReveal(befriended: boolean): void {
   els.revealKicker.textContent = befriended ? 'NEW FRIEND!' : 'SPOTTED!';
   els.revealStamp.textContent = befriended ? 'FRIEND' : 'SPOTTED';
   els.revealArt.replaceChildren(gridCanvas(creatureGrid(creature, befriended ? 'loves' : 'idle'), 5, creature.name));
-  els.revealTitle.textContent = creature.name;
+  els.revealTitle.textContent = todayName();
   els.revealRarity.textContent = RARITY_LABELS[creature.rarity];
   const stats = puzzle.stats;
   const percent = stats.players ? Math.round((stats.befriended / stats.players) * 100) : 100;
@@ -545,7 +616,7 @@ function closeReveal(): void {
   if (game.befriended) {
     // "Take it home" does what it says: the new friend walks into your home.
     newFriendSeed = puzzle.seed;
-    setStatus(`${today.creature.name} moved in! Your result and tips are under Play.`);
+    setStatus(`${todayName()} moved in! Your result and tips are under Play.`);
     showTab('journal');
     window.scrollTo({ top: 0, behavior: 'smooth' });
     return;
@@ -631,7 +702,7 @@ let newFriendSeed: string | undefined;
 
 function friendLine(friend: Friend): string {
   const met = new Date(`${friend.met}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-  return `${friend.creature.name}, ${friend.creature.temperament}. Met ${met} in ${friend.place.toLowerCase()}.`;
+  return `${friend.name}, ${friend.creature.temperament}. Met ${met} in ${friend.place.toLowerCase()}.`;
 }
 
 /** Your home: every befriended nookling lives here, keepsakes from places you've visited. */
@@ -640,7 +711,14 @@ function renderHome(entries: readonly JournalEntry[]): void {
     .filter((entry) => entry.befriended)
     .map((entry) => {
       const day = generateDay(entry.seed);
-      return { seed: entry.seed, creature: day.creature, met: entry.date, place: day.place.name, isNew: entry.seed === newFriendSeed };
+      return {
+        seed: entry.seed,
+        creature: day.creature,
+        name: entry.nickname ?? day.creature.name,
+        met: entry.date,
+        place: day.place.name,
+        isNew: entry.seed === newFriendSeed,
+      };
     });
   const visited = atlasProgress(entries.map((entry) => entry.seed))
     .filter((progress) => progress.visits > 0)
@@ -653,7 +731,7 @@ function renderHome(entries: readonly JournalEntry[]): void {
   homeScene.start();
   const arrived = friends.find((friend) => friend.isNew);
   newFriendSeed = undefined;
-  if (arrived) els.homeCaption.textContent = `${arrived.creature.name} moved in! Tap a friend to say hi.`;
+  if (arrived) els.homeCaption.textContent = `${arrived.name} moved in! Tap a friend to say hi.`;
   else if (friends.length === 0) els.homeCaption.textContent = 'No one lives here yet. Befriend today’s nookling and it moves in.';
   else {
     const extra = friends.length > HOME_CAPACITY ? ` (${HOME_CAPACITY} are out in the yard today.)` : '';
@@ -688,8 +766,8 @@ async function loadJournal(): Promise<void> {
             style: { '--card-ground': place.ground, 'animation-delay': `${index * motion.stagger}ms` },
           },
           [
-            gridCanvas(creatureGrid(creature, 'idle'), 2, creature.name),
-            h('span', { className: 'card-name', text: creature.name }),
+            gridCanvas(creatureGrid(creature, 'idle'), 2, entry.nickname ?? creature.name),
+            h('span', { className: 'card-name', text: entry.nickname ?? creature.name }),
             h('span', { className: 'card-meta', text: `${RARITY_LABELS[creature.rarity]} · ${entry.date.slice(5)}` }),
             h('span', {
               className: 'stamp',
@@ -740,10 +818,14 @@ function setupNoteForm(): void {
   els.noteForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     try {
-      await api('/notes', { method: 'POST', body: JSON.stringify(readNoteDraft()) });
+      const reply = await api('/notes', { method: 'POST', body: JSON.stringify(readNoteDraft()) });
       puzzle.noteLeft = true;
       els.noteForm.hidden = true;
-      setStatus('Your tip is pinned for the next visitor.');
+      setStatus(
+        isRecord(reply) && reply.merged === true
+          ? 'Someone already left that tip, so you gave it a ♥. It rises for the next visitor.'
+          : 'Your tip is pinned for the next visitor.'
+      );
       renderResult();
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Could not pin that note.');
@@ -793,7 +875,7 @@ function showTab(name: TabName): void {
   else homeScene?.stop();
 }
 
-/** Desktop shortcuts: 1-6 pick lures, Backspace takes the last one back, Enter offers. */
+/** Desktop shortcuts: 1-7 pick lures, Backspace takes the last one back, Enter offers. */
 function onKey(event: KeyboardEvent): void {
   if (event.metaKey || event.ctrlKey || event.altKey) return;
   if (els.intro.open || els.reveal.open || $('#panel-play').hidden) return;
@@ -835,6 +917,9 @@ function bindControls(): void {
   els.offerButton.addEventListener('click', () => void offer());
   els.shareButton.addEventListener('click', () => void share());
   els.joinButton.addEventListener('click', () => void join());
+  els.nameButton.addEventListener('click', () => {
+    if (puzzle.namingUrl) navigateTo(puzzle.namingUrl);
+  });
   els.homeButton.addEventListener('click', () => {
     showTab('journal');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -872,9 +957,9 @@ async function start(): Promise<void> {
     renderAll();
 
     const visitors = puzzle.stats.players;
-    if (game.befriended) setStatus(`${creature.name} is your friend. A new nookling comes tomorrow.`);
-    else if (game.finished) setStatus(`${creature.name} is hiding again. A new nookling comes tomorrow.`);
-    else if (game.rows.length) setStatus(`${creature.name} is still watching you. ${MAX_TRIES - game.rows.length} offers left.`);
+    if (game.befriended) setStatus(`${todayName()} is your friend. A new nookling comes tomorrow.`);
+    else if (game.finished) setStatus(`${todayName()} is hiding again. A new nookling comes tomorrow.`);
+    else if (game.rows.length) setStatus(`${todayName()} is still watching you. ${MAX_TRIES - game.rows.length} offers left.`);
     else
       setStatus(
         `Something is hiding in ${HIDEOUT_LABELS[hideout]}. ${visitors ? `${visitors} visitors so far today.` : 'You are the first visitor today!'}`

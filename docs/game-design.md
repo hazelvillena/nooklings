@@ -4,8 +4,8 @@
 
 1. **Feed card:** today's place and hiding spot (already ringed with other players' dropped lures) and a nookling's shadow inside. One button: *Coax it out*.
 2. **First visit only:** a three-line how-to card (*A nookling is hiding. Offer 3 lures in order. Read its reaction.*). The **?** button reopens it.
-3. **Offer:** tap 3 of 6 lures (berry, acorn, bell, feather, honey, lamp) in order. Picks show 1-2-3 badges and the next slot breathes; the button counts down *Pick 3, Pick 2, Pick 1, Offer!*
-4. **React:** each lure floats up, the nookling reacts, and only then does that lure's mark flip in: ♥ right spot, ? wrong spot, z not wanted. The legend stays on screen.
+3. **Offer:** tap 3 of 7 lures (berry, acorn, bell, feather, honey, lamp, ribbon) in order. Picks show 1-2-3 badges and the next slot breathes; the button counts down *Pick 3, Pick 2, Pick 1, Offer!*
+4. **React:** each lure floats up, the nookling reacts, and only then does that lure's mark flip in: ♥ right spot, ? wrong spot, z not wanted. The legend stays on screen. After your very first offer, a one-time line explains a mark you just got, using your own lure ("? on the Bell: it wants it, just in another spot").
 5. **Trust:** the HUD shows Trust (3 hearts, the most ♥ in one offer so far) and Offers left (5 pips). The first heart brings the nookling out of shadow; each heart lifts it higher.
 6. **Befriend** within 5 offers: it hops out with hearts, then a **reward card** shows its name, rarity and field facts. **Take it home** walks it into your home. A miss gives a **Spotted** card instead, saved under Home.
 7. **Result:** offers used, % of today's visitors who befriended it, streak, everyone's tries; share to comments, leave a tip. The next step is **Join r/…** so tomorrow's nookling shows up in your feed.
@@ -45,11 +45,12 @@ Three tabs, no menus inside them: **Play** (the puzzle and your result), **Tips*
 - **Growing hedge:** lures a nookling ignores fall into the hedge and stay for everyone. Bare at midnight, full by evening.
 - **Field notes (Tips tab):** after finishing, leave one note from fixed phrases ("The honey goes first."). Notes unlock for others after 2 offers; likes rank them.
 - **Score replies:** results post as the player's reply under the post's one pinned comment, so the thread is a conversation, not spam.
-- **Crowd naming:** the pinned comment invites name suggestions; the top-voted name becomes canon (planned: shown on journal cards).
+- **Crowd naming:** players reply to the pinned comment with `Name: Something`. The result screen shows the current favorite and a **Suggest a name** button. When the next nookling arrives, the top-voted name is locked in: it replaces the field name in Home and on cards, is announced on that post's pinned comment, and is credited in the next day's post. Suggestions are one word, letters only, with a small blocklist; Reddit's own moderation removes the rest.
+- **Tips merge:** tips are fixed phrases, so the same tip from a second player becomes a ♥ on the first instead of a copy.
 
 ## Rules
 
-- Answer: 3 different lures in order out of 6 (120 possibilities). Same for everyone that day.
+- Answer: 3 different lures in order out of 7 (210 possibilities). Same for everyone that day. See ADR 0013 for why 7.
 - 5 offers. Each offer is 3 different lures.
 - Reactions per spot: right lure right spot = loves; wanted lure wrong spot = curious; not wanted = ignores.
 - Demo ("practice") posts use a random seed and never touch streaks.

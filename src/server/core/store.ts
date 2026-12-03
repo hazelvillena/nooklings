@@ -22,6 +22,7 @@ export const keys = {
   hedge: (postId: string) => `nk:hedge:${postId}`,
   notes: (postId: string) => `nk:notes:${postId}`,
   noteBodies: (postId: string) => `nk:note-bodies:${postId}`,
+  noteByText: (postId: string) => `nk:note-by-text:${postId}`,
   noteLikes: (postId: string, noteId: string) => `nk:note-likes:${postId}:${noteId}`,
   noteLeft: (postId: string, userId: string) => `nk:note-left:${postId}:${userId}`,
   shared: (postId: string, userId: string) => `nk:shared:${postId}:${userId}`,
@@ -154,12 +155,21 @@ export async function getStreak(userId: string, today: string): Promise<number> 
  * Notes are ranked in a sorted set by likes. The text is rendered from fixed
  * phrases on write, so the stored body is already safe to show.
  */
-export async function addNote(postId: string, userId: string, text: string): Promise<string> {
+export async function addNote(postId: string, userId: string, text: string): Promise<{ id: string; merged: boolean }> {
+  // Tips are fixed phrases, so many players write the same one. The same
+  // text becomes one tip with a like from each of them, not a pile of copies.
+  const existing = await redis.hGet(keys.noteByText(postId), text);
+  if (existing && (await redis.zScore(keys.notes(postId), existing)) !== undefined) {
+    await likeNote(postId, userId, existing);
+    await redis.set(keys.noteLeft(postId, userId), existing);
+    return { id: existing, merged: true };
+  }
   const noteId = `${Date.now().toString(36)}-${userId.slice(-6)}`;
   await redis.hSet(keys.noteBodies(postId), { [noteId]: text });
+  await redis.hSet(keys.noteByText(postId), { [text]: noteId });
   await redis.zAdd(keys.notes(postId), { member: noteId, score: 0 });
   await redis.set(keys.noteLeft(postId, userId), noteId);
-  return noteId;
+  return { id: noteId, merged: false };
 }
 
 export async function hasLeftNote(postId: string, userId: string): Promise<boolean> {

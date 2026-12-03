@@ -61,7 +61,7 @@
 .basket {
   container-type: inline-size;
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: var(--space-3);
 }
 
@@ -174,6 +174,30 @@
   gap: var(--space-5);
 }
 
+.coach {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-4) 0 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-highlight);
+  border: var(--border);
+  font-size: var(--text-sm);
+}
+
+.coach.is-new {
+  animation: rise var(--duration-base) var(--ease-out);
+}
+
+.naming-copy {
+  margin: 0;
+}
+
+.naming-copy strong {
+  font-family: var(--font-display);
+}
+
 .tomorrow {
   margin: 0;
   font-size: var(--text-sm);
@@ -214,6 +238,11 @@
 .shell {
   --history-rows: 0;
   --history-row: 30px;
+  --coach-height: 0px;
+}
+
+.shell:has(#coach:not([hidden])) {
+  --coach-height: 60px;
 }
 
 .shell:has(#history > li:nth-child(1)) {
@@ -242,7 +271,8 @@
     height: clamp(
       calc(100cqw * 128 / 200),
       calc(
-        100dvh - var(--play-chrome) - var(--history-rows) * var(--history-row)
+        100dvh - var(--play-chrome) - var(--history-rows) * var(--history-row) -
+          var(--coach-height)
       ),
       calc(100cqw * 128 / 136)
     );
@@ -258,6 +288,30 @@
   #scene {
     --scene-fit: cover;
     height: 100%;
+  }
+}
+
+/* Small phones: seven lures in one row would clip their names, so the
+   basket wraps to two rows (4 + 3), and the world may crop a little off its
+   top and bottom so the toolbar still fits without scrolling. */
+@media (max-width: 389px) {
+  .basket {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .shell {
+    --play-chrome: 470px;
+  }
+
+  .scene-frame {
+    height: clamp(
+      calc(100cqw / 2),
+      calc(
+        100dvh - var(--play-chrome) - var(--history-rows) * var(--history-row) -
+          var(--coach-height)
+      ),
+      calc(100cqw * 128 / 136)
+    );
   }
 }
 
@@ -287,7 +341,8 @@
     height: max(
       320px,
       calc(
-        100dvh - var(--play-chrome) - var(--history-rows) * var(--history-row)
+        100dvh - var(--play-chrome) - var(--history-rows) * var(--history-row) -
+          var(--coach-height)
       )
     );
   }

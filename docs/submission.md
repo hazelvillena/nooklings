@@ -76,6 +76,6 @@ Every day a new nookling hides somewhere new: in a hedge, a stump, a fallen log,
 
 Every friend moves into your **home**, a little meadow where they wander about; tap one to say hi. Each place you visit leaves a keepsake there, and finding every nook in a place earns its hand-drawn postcard.
 
-It gets better with more people. Lures a nookling ignores stay in the scene, so the hedge fills up through the day. Finishers leave a one-line tip for the next visitor, and the most-liked rise to the top. Scores go under one pinned comment, where the community also names each day's species. A streak and a Join button bring you back tomorrow.
+It gets better with more people. Lures a nookling ignores stay in the scene, so the hedge fills up through the day. Finishers leave a one-line tip for the next visitor, and the most-liked rise to the top. Scores go under one pinned comment, where the community also names each day's nookling: the top-voted name is locked in when the next one arrives and replaces its field name in everyone's Home. A streak and a Join button bring you back tomorrow.
 
 Built with Devvit Web: a plain TypeScript client with pixel art drawn in code, a Hono server, and Redis. No game engine and no image files except the postcards; the feed card loads in about 50 KB.

@@ -14,3 +14,4 @@ export * from './palettes';
 export * from './random';
 export * from './api';
 export * from './atlas';
+export * from './naming';

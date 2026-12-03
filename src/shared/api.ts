@@ -1,3 +1,4 @@
+import type { Nickname } from './naming';
 import type { Lure, OfferResult, Reaction } from './rules';
 
 /** Request and response shapes shared by client and server. */
@@ -17,7 +18,15 @@ export type Hedge = Record<Lure, number>;
 export type PublicNote = { id: string; text: string; likes: number; likedByMe: boolean };
 
 /** A journal page entry. Missed nooklings are kept as "spotted". */
-export type JournalEntry = { seed: string; date: string; tries: number; befriended: boolean };
+export type JournalEntry = {
+  seed: string;
+  date: string;
+  tries: number;
+  befriended: boolean;
+  /** The name the community chose for this nookling, once the day is over. */
+  nickname?: string;
+  nicknameBy?: string;
+};
 
 export type PuzzleResponse = {
   date: string;
@@ -31,10 +40,14 @@ export type PuzzleResponse = {
   subreddit: string;
   /** True once the player pressed Join from the game. */
   joined: boolean;
+  /** The community's name for today's nookling: the leader while voting is open. */
+  nickname: Nickname | null;
+  /** Link to the pinned comment where names are suggested and voted on. */
+  namingUrl: string;
 };
 
 export function emptyHedge(): Hedge {
-  return { berry: 0, acorn: 0, bell: 0, feather: 0, honey: 0, lamp: 0 };
+  return { berry: 0, acorn: 0, bell: 0, feather: 0, honey: 0, lamp: 0, ribbon: 0 };
 }
 
 /** Spoiler-free result line for sharing: one symbol per reaction. */

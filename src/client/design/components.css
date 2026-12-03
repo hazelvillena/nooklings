@@ -215,18 +215,10 @@ button.window-close:hover {
 }
 
 /* Narrow baskets (small phones, the desktop toolbar): smaller tile labels
-   so six lures fit in one row. */
+   so seven lures fit in one row. */
 @container (max-width: 400px) {
   .tile {
     font-size: var(--text-2xs);
-  }
-}
-
-/* The smallest phones (320 px): tighter still, so "Feather" isn't clipped. */
-@container (max-width: 300px) {
-  .tile {
-    font-size: var(--text-3xs);
-    letter-spacing: -0.02em;
   }
 }
 

@@ -14,6 +14,7 @@ import {
 } from '../../shared/nooklings';
 import { getAnswer } from '../core/puzzle';
 import { getPostDate, getPostSeed, getRootCommentId, isDemoPost } from '../core/post';
+import { finalNames, namingUrl, nicknameFor } from '../core/naming';
 import {
   addNote,
   addToJournal,
@@ -66,8 +67,25 @@ api.get('/puzzle', async (c) => {
     hasLeftNote(postId, userId),
   ]);
   const subreddit = context.subredditName ?? '';
-  const [streak, joined] = await Promise.all([getStreak(userId, date), redis.get(keys.joined(subreddit, userId))]);
-  const response: PuzzleResponse = { date, seed, game, stats, hedge, streak, noteLeft, subreddit, joined: Boolean(joined) };
+  const [streak, joined, nickname, url] = await Promise.all([
+    getStreak(userId, date),
+    redis.get(keys.joined(subreddit, userId)),
+    nicknameFor(postId, seed),
+    namingUrl(postId),
+  ]);
+  const response: PuzzleResponse = {
+    date,
+    seed,
+    game,
+    stats,
+    hedge,
+    streak,
+    noteLeft,
+    subreddit,
+    joined: Boolean(joined),
+    nickname,
+    namingUrl: url,
+  };
   return c.json(response);
 });
 
@@ -124,8 +142,8 @@ api.post('/notes', async (c) => {
 
   const draft: unknown = await c.req.json();
   if (!isValidNote(draft)) return c.json({ error: 'That note is not valid.' }, 400);
-  const id = await addNote(ids.postId, ids.userId, renderNote(draft));
-  return c.json({ ok: true, id });
+  const { id, merged } = await addNote(ids.postId, ids.userId, renderNote(draft));
+  return c.json({ ok: true, id, merged });
 });
 
 api.post('/notes/:id/like', async (c) => {
@@ -149,7 +167,13 @@ api.post('/subscribe', async (c) => {
 api.get('/journal', async (c) => {
   const userId = context.userId;
   if (!userId) return c.json({ error: 'Sign in to see your journal.' }, 401);
-  return c.json({ entries: await getJournal(userId) });
+  const [entries, names] = await Promise.all([getJournal(userId), finalNames()]);
+  return c.json({
+    entries: entries.map((entry) => {
+      const nickname = names[entry.seed];
+      return nickname ? { ...entry, nickname: nickname.name, nicknameBy: nickname.by } : entry;
+    }),
+  });
 });
 
 /**

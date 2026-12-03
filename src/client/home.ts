@@ -10,7 +10,7 @@ import { buildHome, WORLD_HEIGHT, WORLD_WIDTH } from './world';
  * Same rendering approach as Scene: art pixels snapped to device pixels,
  * static ground cached once, sprites cached per scale.
  */
-export type Friend = { seed: string; creature: Creature; met: string; place: string; isNew: boolean };
+export type Friend = { seed: string; creature: Creature; name: string; met: string; place: string; isNew: boolean };
 
 /** Most friends shown at once; the rest are in the journal. */
 export const HOME_CAPACITY = 12;

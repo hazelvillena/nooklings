@@ -88,7 +88,7 @@ if (mode === '--places') {
   await shot('02-start');
 
   const answer = (await (await fetch(`${base}/api/answer`)).json()).answer;
-  const all = ['berry', 'acorn', 'bell', 'feather', 'honey', 'lamp'];
+  const all = ['berry', 'acorn', 'bell', 'feather', 'honey', 'lamp', 'ribbon'];
   const wrong = all.filter((l) => !answer.includes(l));
   const offers = [[wrong[0], answer[1], wrong[1]], [answer[0], answer[2], answer[1]], answer];
   const pickAndOffer = async (offer, name) => {

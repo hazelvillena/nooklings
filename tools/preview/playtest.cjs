@@ -15,7 +15,7 @@ const fs = require('node:fs');
 const base = 'http://localhost:5178';
 const out = process.argv[2] ?? '/tmp/playtest';
 fs.mkdirSync(out, { recursive: true });
-const LURES = ['berry', 'acorn', 'bell', 'feather', 'honey', 'lamp'];
+const LURES = ['berry', 'acorn', 'bell', 'feather', 'honey', 'lamp', 'ribbon'];
 const report = [];
 const note = (line) => {
   report.push(line);

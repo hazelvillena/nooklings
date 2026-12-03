@@ -10,6 +10,8 @@ import {
   HIDEOUTS,
   isValidNote,
   isValidOffer,
+  parseNameSuggestion,
+  tallyNames,
   LURES,
   PLACES,
   renderNote,
@@ -154,5 +156,33 @@ void describe('places atlas', () => {
     assert.equal(next.nooksFound, 2);
     assert.equal(discoveriesFor(third, [first, second]).explored, true);
     assert.equal(discoveriesFor(third, [first, second, third]).explored, true);
+  });
+});
+
+void describe('community naming', () => {
+  void it('reads one-word names from a "Name:" line', () => {
+    assert.equal(parseNameSuggestion('Name: mossbun'), 'Mossbun');
+    assert.equal(parseNameSuggestion('Got it in 3!\n**Name:** Toffee'), 'Toffee');
+    assert.equal(parseNameSuggestion('name - wisp because it floats'), 'Wisp');
+    assert.equal(parseNameSuggestion('I think it should be named Bob'), undefined);
+    assert.equal(parseNameSuggestion('Name: x'), undefined);
+    assert.equal(parseNameSuggestion('Name: Supercalifragilistic'), undefined);
+    assert.equal(parseNameSuggestion('Name: R2D2'), undefined);
+  });
+
+  void it('never picks a blocked word', () => {
+    assert.equal(parseNameSuggestion('Name: Shitbird'), undefined);
+  });
+
+  void it('adds up votes for the same name and breaks ties by who came first', () => {
+    const winner = tallyNames([
+      { body: 'Name: Toffee', author: 'a', score: 3 },
+      { body: 'Name: Wisp', author: 'b', score: 4 },
+      { body: 'name: toffee', author: 'c', score: 2 },
+      { body: 'no name here', author: 'd', score: 50 },
+    ]);
+    assert.deepEqual(winner, { name: 'Toffee', by: 'a', votes: 5 });
+    assert.equal(tallyNames([{ body: 'Name: Pip', author: 'a', score: 1 }, { body: 'Name: Bo', author: 'b', score: 1 }])?.name, 'Pip');
+    assert.equal(tallyNames([]), undefined);
   });
 });

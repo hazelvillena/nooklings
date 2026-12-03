@@ -346,6 +346,20 @@ const LURE_ART: Record<Lure, { art: string[]; colors: Record<string, string> }> 
       '............',
     ],
   },
+  ribbon: {
+    colors: { p: '#8a5cd6', l: '#c9b0f2', d: '#4f3390' },
+    art: [
+      '.ppp....ppp.',
+      'pllpp..ppllp',
+      'plllpddplllp',
+      'pllppddppllp',
+      '.ppp.dd.ppp.',
+      '....pddp....',
+      '...pp..pp...',
+      '..pp....pp..',
+      '............',
+    ],
+  },
 };
 
 export function lureGrid(lure: Lure): Grid {

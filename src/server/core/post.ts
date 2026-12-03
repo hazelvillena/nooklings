@@ -1,5 +1,6 @@
 import { redis, reddit } from '@devvit/web/server';
 import { generateDay, getUtcDate } from '../../shared/nooklings';
+import { finalizeName } from './naming';
 import { keys } from './store';
 
 /**
@@ -19,6 +20,35 @@ function isPostId(id: string): id is `t3_${string}` {
   return id.startsWith('t3_');
 }
 
+function isCommentId(id: string): id is `t1_${string}` {
+  return id.startsWith('t1_');
+}
+
+/**
+ * Lock in the name for the post that is ending, announce it on that post's
+ * pinned comment, and return a line for today's pinned comment.
+ */
+async function closeNaming(): Promise<string> {
+  const previous = await redis.get(CURRENT_DAILY_POST);
+  if (!previous || !isPostId(previous)) return '';
+  try {
+    const nickname = await finalizeName(previous);
+    if (!nickname) return '';
+    const species = generateDay(await getPostSeed(previous)).creature.name;
+    const rootId = await getRootCommentId(previous);
+    if (rootId && isCommentId(rootId)) {
+      const root = await reddit.getCommentById(rootId);
+      await root.edit({
+        text: `${root.body}\n\n---\n\n**Named!** ${species} is now **${nickname.name}**, suggested by u/${nickname.by} (${nickname.votes} votes).`,
+      });
+    }
+    return `\n\n*Yesterday's ${species} is now called **${nickname.name}**, named by u/${nickname.by}.*`;
+  } catch (error) {
+    console.warn('Could not close the naming vote:', error);
+    return '';
+  }
+}
+
 /**
  * Create today's post (idempotent per date) or an extra demo post.
  * The scheduler, install trigger and moderator menu all call this.
@@ -31,6 +61,9 @@ export async function createDailyPost(date = getUtcDate(), options: CreateOption
 
   const seed = options.demo ? `demo-${Date.now().toString(36)}` : date;
   const { creature, place } = generateDay(seed);
+
+  // Close yesterday's naming vote before today's post goes up.
+  const yesterday = options.demo ? '' : await closeNaming();
 
   const post = await reddit.submitCustomPost({
     title: options.demo
@@ -45,8 +78,10 @@ export async function createDailyPost(date = getUtcDate(), options: CreateOption
     id: post.id,
     text:
       `**Share your result as a reply to this comment.**\n\n` +
-      `Field researchers call today's visitor *${creature.name}* for now. ` +
-      `Got a better name? Suggest it in your reply. The top-voted name goes in the journal.`,
+      `**Name today's visitor.** Field researchers call it *${creature.name}* for now. ` +
+      `Reply with \`Name: Something\` (one word) and upvote the names you like. ` +
+      `When the next nookling arrives, the top name becomes its name in everyone's Home.` +
+      yesterday,
   });
   await root.distinguish(true);
 

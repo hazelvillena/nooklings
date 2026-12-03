@@ -39,7 +39,15 @@ function sampleJournal(today: string): JournalEntry[] {
     const completesRiverbank = place.name === 'Riverbank' && !riverbankNooks.has(hideout);
     if (!recent && !completesRiverbank) continue;
     if (place.name === 'Riverbank') riverbankNooks.add(hideout);
-    entries.push({ seed: date, date, tries: 2 + (days % 4), befriended: days % 5 !== 2 });
+    const nicknames = ['Puddlewick', 'Bramble', 'Toffee', 'Wisp'];
+    const nickname = days <= nicknames.length ? nicknames[days - 1] : undefined;
+    entries.push({
+      seed: date,
+      date,
+      tries: 2 + (days % 4),
+      befriended: days % 5 !== 2,
+      ...(nickname ? { nickname, nicknameBy: 'quiet_fern' } : {}),
+    });
     if (!recent && riverbankNooks.size === place.hideouts.length) break;
   }
   return entries;
@@ -52,7 +60,7 @@ export function createMockApi(initialSeed = getUtcDate()) {
   let joined = false;
   let streak = 4;
   const stats = { players: 41, befriended: 29, distribution: [1, 4, 11, 9, 4] };
-  const hedge = { ...emptyHedge(), berry: 7, acorn: 3, bell: 5, feather: 2, honey: 4, lamp: 6 };
+  const hedge = { ...emptyHedge(), berry: 7, acorn: 3, bell: 5, feather: 2, honey: 4, lamp: 6, ribbon: 3 };
   const notes: PublicNote[] = [
     { id: 'a', text: 'It perked up at the bell.', likes: 12, likedByMe: false },
     { id: 'b', text: 'Be patient. It is shy.', likes: 5, likedByMe: false },
@@ -78,7 +86,7 @@ export function createMockApi(initialSeed = getUtcDate()) {
     answer,
     handle(method: string, path: string, input: unknown): MockReply {
       if (path.startsWith('/api/telemetry')) return ok({});
-      if (path === '/api/puzzle') return ok({ date: seed, seed, game, stats, hedge, streak, noteLeft, subreddit: 'nooklings', joined });
+      if (path === '/api/puzzle') return ok({ date: seed, seed, game, stats, hedge, streak, noteLeft, subreddit: 'nooklings', joined, nickname: { name: 'Mossbun', by: 'quiet_fern', votes: 14, final: false }, namingUrl: 'https://www.reddit.com/r/nooklings/' });
       if (path === '/api/offer' && method === 'POST') {
         const offer = typeof input === 'object' && input !== null ? Reflect.get(input, 'offer') : undefined;
         if (!isValidOffer(offer)) return fail(400, 'Offer three different lures.');
@@ -109,9 +117,16 @@ export function createMockApi(initialSeed = getUtcDate()) {
       }
       if (path === '/api/notes' && method === 'POST') {
         if (!isValidNote(input)) return fail(400, 'That note is not valid.');
-        notes.push({ id: String(notes.length), text: renderNote(input), likes: 0, likedByMe: false });
+        const text = renderNote(input);
+        const same = notes.find((note) => note.text === text);
         noteLeft = true;
-        return ok({ ok: true });
+        if (same) {
+          if (!same.likedByMe) same.likes += 1;
+          same.likedByMe = true;
+          return ok({ ok: true, id: same.id, merged: true });
+        }
+        notes.push({ id: String(notes.length), text, likes: 0, likedByMe: false });
+        return ok({ ok: true, id: String(notes.length - 1), merged: false });
       }
       if (path.startsWith('/api/notes/') && method === 'POST') {
         const note = notes.find((item) => path === `/api/notes/${item.id}/like`);
