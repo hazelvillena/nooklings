@@ -12,6 +12,8 @@ import {
   isValidOffer,
   parseNameSuggestion,
   topNamers,
+  nameRefusal,
+  specialPhrase,
   luresFor,
   BASKET,
   getUtcDate as utcDate,
@@ -563,5 +565,19 @@ void describe('Wild Saturday', () => {
     }
     assert.ok(wins / all.length >= 0.9 && wins / all.length < 1);
     assert.ok(offers / wins > 3.5);
+  });
+});
+
+void describe('name refusals and holiday wording', () => {
+  void it('says why a name was refused', () => {
+    assert.equal(nameRefusal('two words'), 'One word, letters only, 2 to 14 long.');
+    assert.match(nameRefusal('bramble'), /^Bramble is a field-guide name/);
+    assert.equal(nameRefusal('Pip'), 'That name can’t be used here. Try another.');
+  });
+
+  void it('reads naturally mid-sentence', () => {
+    assert.equal(specialPhrase('2026-12-24'), 'winter eve visitor');
+    assert.equal(specialPhrase('2026-12-31'), 'last visitor of the year');
+    assert.equal(specialPhrase('2026-10-31'), 'Halloween visitor');
   });
 });

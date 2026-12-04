@@ -337,7 +337,7 @@ function renderTwist(): void {
   badge.title = rule;
   note.hidden = false;
   note.replaceChildren(h('strong', { text: `Today is ${name}. ` }), rule);
-  if (twist === 'four') $<HTMLSpanElement>('#intro-order').textContent = 'It wants a secret 4 lures today, each in its own spot: 1st to 4th.';
+  if (twist === 'four') $<HTMLSpanElement>('#intro-order').textContent = 'Today it wants 4 secret lures, each in its own spot: 1st to 4th.';
   if (twist === 'wild') {
     $<HTMLSpanElement>('#intro-hiding').textContent = 'A new one every day. Today it left no field note.';
     $<HTMLElement>('#intro-last-key').textContent = '8';

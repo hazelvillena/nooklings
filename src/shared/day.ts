@@ -102,7 +102,8 @@ function snowedIn(place: Place): Place {
 /** "a Halloween visitor", "a winter eve visitor": the special visitor mid-sentence. */
 export function specialPhrase(seed: string): string | undefined {
   const name = specialDay(seed);
-  return name?.replace(/^(Winter|Last)\b/, (word) => word.toLowerCase());
+  // "Winter Eve visitor" reads "a winter eve visitor" mid-sentence.
+  return name?.replace(/^(Winter Eve|Winter|Last)\b/, (words) => words.toLowerCase());
 }
 
 /** The special visitor for a daily seed, if today is one of those dates. */

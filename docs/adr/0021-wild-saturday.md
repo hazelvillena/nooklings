@@ -29,3 +29,9 @@ Saturday is **Wild Saturday**, the hard one. A pinecone joins the basket, so the
 - **Stats bars** use a mid ink fill, so the biggest bar reads at a glance.
 - **Every twist day's feed card** leads with its twist ("Sunday Stumper: one offer fewer today.").
 - **Phones show the thread's top 2 comments** on the result, not 3.
+
+## Addendum: judge 19 follow-ups
+
+- A refused name says why (`nameRefusal`): not one word, a field-guide name for another nookling, or a word that can't be used.
+- "Winter Eve visitor" reads "a winter eve visitor" mid-sentence.
+- Friday's how-to reads "Today it wants 4 secret lures".

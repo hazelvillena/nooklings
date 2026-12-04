@@ -21,6 +21,7 @@ import {
   type PuzzleResponse,
   flairText,
   inBasket,
+  nameRefusal,
 } from '../../shared/nooklings';
 import { getAnswer, getClue } from '../core/puzzle';
 import { getPostDate, getPostSeed, getRootCommentId, isDemoPost, previousDailySeed } from '../core/post';
@@ -341,7 +342,7 @@ api.post('/name', async (c) => {
   const raw = typeof body === 'object' && body !== null && 'name' in body && typeof body.name === 'string' ? body.name : '';
   const name = parseNameSuggestion(`Name: ${raw.trim()}`);
   if (!name || name.toLowerCase() !== raw.trim().toLowerCase()) {
-    return c.json({ error: 'One word, letters only, 2 to 14 long.' }, 400);
+    return c.json({ error: nameRefusal(raw) }, 400);
   }
   const game = await getGame(postId, userId);
   if (!game.finished) return c.json({ error: 'Meet today’s nookling first.' }, 400);

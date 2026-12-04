@@ -37,6 +37,14 @@ export function parseNameSuggestion(body: string): string | undefined {
   return lower.charAt(0).toUpperCase() + lower.slice(1);
 }
 
+/** Why a name was refused, in words that are true for that name. */
+export function nameRefusal(raw: string): string {
+  const word = raw.trim();
+  if (!/^[A-Za-z]{2,14}$/.test(word)) return 'One word, letters only, 2 to 14 long.';
+  if (isFieldName(word.toLowerCase())) return `${word.charAt(0).toUpperCase()}${word.slice(1).toLowerCase()} is a field-guide name for another nookling. Try another.`;
+  return 'That name can’t be used here. Try another.';
+}
+
 export type Suggestion = { body: string; author: string; score: number };
 
 /** One name in today's running, for the result screen. */

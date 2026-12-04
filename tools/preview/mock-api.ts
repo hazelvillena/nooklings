@@ -19,6 +19,7 @@ import {
   renderNote,
   placeChoices,
   clueText,
+  nameRefusal,
   luresFor,
   inBasket,
   cluesFor,
@@ -104,7 +105,7 @@ export function createMockApi(initialSeed = getUtcDate()) {
   let myNameBacked = false;
   let flair = false;
   /** A plausible naming race for the day, different per seed. */
-  const IDEAS = ['Bramble', 'Pip', 'Sorrel', 'Tansy', 'Quince', 'Dumpling', 'Kipper', 'Lumen', 'Bun', 'Thimble', 'Saffron', 'Mallow'];
+  const IDEAS = ['Bracken', 'Pip', 'Sorrel', 'Tansy', 'Quince', 'Dumpling', 'Kipper', 'Lumen', 'Bun', 'Thimble', 'Saffron', 'Mallow'];
   const raceFor = (day: string) => {
     const picks = shuffled(createRandom(hashString(`preview-names:${day}`)), IDEAS).slice(0, 3);
     return picks.map((name, index) => ({ name, votes: [14, 9, 4][index] ?? 1 }));
@@ -253,7 +254,7 @@ export function createMockApi(initialSeed = getUtcDate()) {
       if (path === '/api/name' && method === 'POST') {
         const raw = typeof input === 'object' && input !== null ? Reflect.get(input, 'name') : undefined;
         const name = typeof raw === 'string' ? parseNameSuggestion(`Name: ${raw.trim()}`) : undefined;
-        if (!name) return fail(400, 'One word, letters only, 2 to 14 long.');
+        if (!name) return fail(400, nameRefusal(typeof raw === 'string' ? raw : ''));
         if (!game.finished) return fail(400, 'Meet today’s nookling first.');
         if (sampleGuide(seedDate(seed) ?? getUtcDate()).some((page) => page.name.toLowerCase() === name.toLowerCase())) {
           return fail(400, `An earlier nookling is already called ${name}. Try another.`);
