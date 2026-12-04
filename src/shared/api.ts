@@ -97,7 +97,7 @@ export type PuzzleResponse = {
 export type PlaceVote = { choices: NameCount[]; mine: string | null };
 
 export function emptyHedge(): Hedge {
-  return { berry: 0, acorn: 0, bell: 0, feather: 0, honey: 0, lamp: 0, ribbon: 0 };
+  return { berry: 0, acorn: 0, bell: 0, feather: 0, honey: 0, lamp: 0, ribbon: 0, pinecone: 0 };
 }
 
 /** Spoiler-free result line for sharing: one symbol per reaction. */

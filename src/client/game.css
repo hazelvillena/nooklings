@@ -1328,3 +1328,33 @@ button.guide-row:focus-visible {
     padding-inline: var(--space-2);
   }
 }
+
+/* Wild Saturday: 8 lures. Wide screens fit them in one row; phones get a
+   tidy 4 + 4. */
+.basket.is-eight {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+
+/* The torn-out field note: a ragged bottom edge and no hint. */
+.field-note.is-torn {
+  color: var(--color-ink-soft);
+  background: var(--color-paper);
+  clip-path: polygon(0 0, 100% 0, 100% 82%, 94% 100%, 86% 84%, 76% 100%, 66% 86%, 55% 100%, 44% 84%, 33% 100%, 22% 86%, 12% 100%, 4% 84%, 0 92%);
+  padding-bottom: var(--space-3);
+}
+
+@media (max-width: 599px) {
+  .basket.is-eight {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Eight tiles in one toolbar row: "Pinecone" needs the label a touch smaller. */
+@media (min-width: 600px) {
+  @container (max-width: 480px) {
+    .basket.is-eight .tile {
+      font-size: 10px;
+      letter-spacing: -0.06em;
+    }
+  }
+}

@@ -15,6 +15,7 @@ Built on Devvit Web for Reddit's Game of the Day Hackathon 2026.
 4. Get its card (name, rarity, field facts) for your journal. Missed it? It's still logged as *spotted*.
 5. Friends move into your Home and wander about. Every place you visit leaves a keepsake there and a postcard to earn: find all 3 nooks in a place.
 6. Share your result to the comments, leave a tip, and suggest a name: the top-voted one becomes the nookling's name for everyone. A new nookling arrives at 00:00 UTC.
+7. Some days change a rule: Sunday Stumper (4 offers), Wednesday Whisper (only hearts show, 6 offers), Four-spot Friday (4 lures in 4 spots), and Wild Saturday, the hard one (a pinecone makes 8 lures, and no field note).
 
 ## Why it's fun together
 

@@ -39,6 +39,7 @@
 | `.tabs`, `.tab`, `.tab-end` | Folder tabs above a window; `aria-selected` drives the look |
 | `.button`, `.button-primary`, `.is-ready` | Chunky button that presses into its shadow; `is-ready` nudges once |
 | `.tile` | Pickable square (lure); `aria-pressed` = picked |
+| `.field-note.is-torn` | Wild Saturday's empty field note: muted, with a ragged bottom edge |
 | `.slot`, `.is-filled` | Empty place for a tile; content drops in |
 | `.mark`, `.mark-loves/-curious/-ignores` | Reaction chip; flips in inside `.is-revealing` |
 | `.meter`, `.meter-track`, `.meter-fill`, `.is-mine` | Bar with label; width via `--value` |
@@ -85,8 +86,8 @@ Hierarchy, top to bottom: the world (largest, the thing you look at), then the t
 | Where | Size | Layout |
 | --- | --- | --- |
 | Feed card (inline) | Phone or desktop width; 320 to 512 px tall | Scene fills the space and crops around the hideout; the bar keeps its size. Under 360 px tall the description lines hide |
-| Game on phones | Full screen, 320 px and up | One column: world (about two thirds of the screen while you play), tabs, panel. The world fills its frame and crops off the sides (never narrower than 120 of its 200 art pixels, so every hideout shows whole); the place carries on past the crop. Seven lures in one row from 390 px; narrower phones wrap them 4 + 3 |
-| Game in a desktop modal or wide window | 860 px and up | One centered game, never stretched: its width is capped so world plus tools keep a calm shape of about 1.9 : 1 on any window (`--tools-height` is what the tools need). The world is shown whole and the place carries on around it (more grass, river, paddies, sparser props, never a hideout). The Play tab is one toolbar row under the world, the same width: lures, then the 3 spots (4 on Four-spot Friday) and Offer, legend below |
+| Game on phones | Full screen, 320 px and up | One column: world (about two thirds of the screen while you play), tabs, panel. The world fills its frame and crops off the sides (never narrower than 120 of its 200 art pixels, so every hideout shows whole); the place carries on past the crop. Seven lures in one row from 390 px; narrower phones wrap them 4 + 3. Wild Saturday's 8 lures are always 4 + 4 on phones (`.basket.is-eight`) |
+| Game in a desktop modal or wide window | 860 px and up | One centered game, never stretched: its width is capped so world plus tools keep a calm shape of about 1.9 : 1 on any window (`--tools-height` is what the tools need). The world is shown whole and the place carries on around it (more grass, river, paddies, sparser props, never a hideout). The Play tab is one toolbar row under the world, the same width: lures (8 on Wild Saturday, with smaller labels), then the 3 spots (4 on Four-spot Friday) and Offer, legend below |
 | On Home, or once today is done | Every size | The world steps back to a banner and the open panel fills the rest of the screen. Tips is short, so the world stays big there |
 | Desktop keyboards | Any width | `1`-`7` pick, `Backspace` undo, `Enter` offer; the hint shows only with a precise pointer |
 

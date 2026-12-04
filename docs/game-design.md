@@ -75,7 +75,7 @@ Daily posts rotate place, body and crown: every run of 13 days visits all 13 pla
 
 ## Weekly twist
 
-Sunday Stumper gives 4 offers. Wednesday Whisper shows only hearts (anything else is a quiet ·) and gives 6. Four-spot Friday wants 4 lures in 4 spots, with the usual 5 offers. A careful player still wins about 9 days in 10 on the first two and every time on Friday (simulated in the unit tests). See ADR 0017 and ADR 0020.
+Sunday Stumper gives 4 offers. Wednesday Whisper shows only hearts (anything else is a quiet ·) and gives 6. Four-spot Friday wants 4 lures in 4 spots, with the usual 5 offers. Wild Saturday is the hard one: a pinecone joins the basket (8 lures) and there is no field note, with 5 offers. A careful player still wins about 9 days in 10 on Sunday and Wednesday, every time on Friday, and about 95% on Saturday, mostly in 4 offers (simulated in the unit tests). See ADR 0017, ADR 0020 and ADR 0021.
 
 ## Sound and tips
 

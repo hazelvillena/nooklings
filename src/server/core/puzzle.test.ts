@@ -12,6 +12,9 @@ import {
   isValidOffer,
   parseNameSuggestion,
   topNamers,
+  luresFor,
+  BASKET,
+  getUtcDate as utcDate,
   fieldRank,
   flairText,
   weeklyRecap,
@@ -290,7 +293,7 @@ void describe('weekly twists', () => {
   // rest most evenly. Twist days must stay winnable for that player.
   void it('stays winnable about 9 times in 10 for a careful player', () => {
     const all: Lure[][] = [];
-    for (const a of LURES) for (const b of LURES) for (const c of LURES) {
+    for (const a of BASKET) for (const b of BASKET) for (const c of BASKET) {
       if (a !== b && b !== c && a !== c) all.push([a, b, c]);
     }
     const key = (offer: Lure[], answer: Lure[], twist: 'none' | 'stumper' | 'whisper') =>
@@ -390,7 +393,7 @@ void describe('field notes', () => {
       const options = cluesFor(answer);
       assert.ok(options.length > 0);
       assert.ok(options.every((clue) => clueHolds(clue, answer)));
-      assert.ok(getClue(seed).length > 0);
+      assert.ok(getClue(seed).length > 0 || twistFor(seed) === 'wild');
     }
   });
 });
@@ -417,7 +420,8 @@ void describe('Four-spot Friday', () => {
 
   void it('stays winnable in 5 offers for a careful player', () => {
     const all: Lure[][] = [];
-    for (const a of LURES) for (const b of LURES) for (const c of LURES) for (const d of LURES) {
+    const basket = luresFor('2026-12-11');
+    for (const a of basket) for (const b of basket) for (const c of basket) for (const d of basket) {
       if (new Set([a, b, c, d]).size === 4) all.push([a, b, c, d]);
     }
     const key = (offer: Lure[], answer: Lure[]) => evaluateOffer(offer, answer).reactions.join();
@@ -504,5 +508,60 @@ void describe('field rank flair', () => {
     assert.equal(flairText(1), '🌿 Nooklings Seedling · 1 friend');
     assert.equal(flairText(9), '🌿 Nooklings Tracker · 9 friends');
     assert.ok(flairText(999).length <= 64);
+  });
+});
+
+void describe('Wild Saturday', () => {
+  void it('adds the pinecone and drops the field note on Saturdays only', () => {
+    assert.equal(twistFor('2026-12-12'), 'wild');
+    assert.equal(luresFor('2026-12-12').length, 8);
+    assert.deepEqual(luresFor('2026-12-10'), BASKET);
+    assert.equal(getClue('2026-12-12'), '');
+    assert.notEqual(getClue('2026-12-10'), '');
+    assert.equal(triesFor('2026-12-12'), 5);
+  });
+
+  void it('never asks for the pinecone on other days', () => {
+    const start = Date.parse('2026-01-01T00:00:00Z');
+    let pinecones = 0;
+    for (let day = 0; day < 365; day++) {
+      const seed = utcDate(new Date(start + day * 86_400_000));
+      const answer = getAnswer(seed);
+      assert.ok(answer.every((lure) => luresFor(seed).includes(lure)));
+      if (answer.includes('pinecone')) {
+        pinecones++;
+        assert.equal(twistFor(seed), 'wild');
+      }
+    }
+    assert.ok(pinecones > 0);
+  });
+
+  void it('is harder but a careful player still usually wins in 5', () => {
+    const basket = luresFor('2026-12-12');
+    const all: Lure[][] = [];
+    for (const a of basket) for (const b of basket) for (const c of basket) if (new Set([a, b, c]).size === 3) all.push([a, b, c]);
+    const key = (offer: Lure[], answer: Lure[]) => evaluateOffer(offer, answer).reactions.join();
+    let wins = 0;
+    let offers = 0;
+    for (const answer of all) {
+      let left = all;
+      for (let turn = 0; turn < TWISTS.wild.tries; turn++) {
+        let best = left[0]!;
+        if (turn > 0) {
+          let bestWorst = Infinity;
+          for (const guess of left) {
+            const groups = new Map<string, number>();
+            for (const maybe of left) groups.set(key(guess, maybe), (groups.get(key(guess, maybe)) ?? 0) + 1);
+            const worst = Math.max(...groups.values());
+            if (worst < bestWorst) [best, bestWorst] = [guess, worst];
+          }
+        }
+        if (best.join() === answer.join()) { wins++; offers += turn + 1; break; }
+        const seen = key(best, answer);
+        left = left.filter((maybe) => key(best, maybe) === seen);
+      }
+    }
+    assert.ok(wins / all.length >= 0.9 && wins / all.length < 1);
+    assert.ok(offers / wins > 3.5);
   });
 });

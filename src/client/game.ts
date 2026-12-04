@@ -12,6 +12,7 @@ import {
   isValidOffer,
   LURE_LABELS,
   LURES,
+  luresFor,
   triesFor,
   twistFor,
   TWISTS,
@@ -337,6 +338,11 @@ function renderTwist(): void {
   note.hidden = false;
   note.replaceChildren(h('strong', { text: `Today is ${name}. ` }), rule);
   if (twist === 'four') $<HTMLSpanElement>('#intro-order').textContent = 'It wants a secret 4 lures today, each in its own spot: 1st to 4th.';
+  if (twist === 'wild') {
+    $<HTMLSpanElement>('#intro-hiding').textContent = 'A new one every day. Today it left no field note.';
+    $<HTMLElement>('#intro-last-key').textContent = '8';
+  }
+  if (twist === 'wild') $<HTMLSpanElement>('#intro-order').textContent = 'It wants a secret 3 of today’s 8 lures, each in its own spot: 1st, 2nd and 3rd.';
   if (twist === 'whisper') {
     els.legend.replaceChildren(
       h('span', { className: 'legend-item' }, [h('span', { className: 'mark mark-loves', text: '♥' }), ' right spot']),
@@ -349,8 +355,14 @@ function renderTwist(): void {
 function renderFieldNote(): void {
   const note = $<HTMLParagraphElement>('#field-note');
   const clue = typeof puzzle.clue === 'string' ? puzzle.clue : '';
-  note.hidden = !clue;
-  note.replaceChildren(h('span', { className: 'field-note-label', text: 'Field note' }), ` ${todayName()}: ${clue}`);
+  // Wild Saturday tears the note out; saying so is part of the challenge.
+  const wild = twistFor(puzzle.seed) === 'wild';
+  note.hidden = !clue && !wild;
+  note.classList.toggle('is-torn', wild && !clue);
+  note.replaceChildren(
+    h('span', { className: 'field-note-label', text: 'Field note' }),
+    clue ? ` ${todayName()}: ${clue}` : ' Torn out. No hints on Wild Saturday: you and the marks only.'
+  );
 }
 
 /** Offers allowed today (4 on Sunday Stumper, 6 on Wednesday Whisper, else 5). */
@@ -411,8 +423,9 @@ function lureKnowledge(lure: Lure): Exclude<Reaction, 'hush'> | undefined {
 const KNOWN_LABEL = { loves: 'got a heart before', curious: 'wanted, in another spot', ignores: 'not wanted' } as const;
 
 function renderBasket(): void {
+  els.basket.classList.toggle('is-eight', luresFor(puzzle.seed).length === 8);
   els.basket.replaceChildren(
-    ...LURES.map((lure) => {
+    ...luresFor(puzzle.seed).map((lure) => {
       const order = picks.indexOf(lure);
       const known = lureKnowledge(lure);
       const button = h(
@@ -1076,6 +1089,8 @@ async function renderRibbons(): Promise<void> {
   const rank = game.befriended ? FIELD_RANKS.find((step) => step.at === friends) : undefined;
   if (rank) ribbons.push(['ribbon-rank', `New field rank: ${rank.title} 🌿`]);
   // A fast read earns its own moment.
+  // The hard day earns its own ribbon.
+  if (game.befriended && twistFor(puzzle.seed) === 'wild') ribbons.unshift(['ribbon-sharp', 'Tamed a Wild Saturday ★']);
   if (game.befriended && game.rows.length <= 2) ribbons.unshift(['ribbon-sharp', game.rows.length === 1 ? 'First try! Sharp eye ★' : 'Sharp eye ★ 2 offers']);
   els.revealRibbons.replaceChildren(
     ...ribbons.map(([kind, text], index) =>
@@ -1596,7 +1611,8 @@ function updateNoteForm(): void {
   const template = Number(els.noteTemplate.value) || 0;
   for (const option of els.noteLure.options) {
     const lure = LURES.find((item) => item === option.value);
-    option.disabled = !lure || !noteSlots(slots()).some((_, slot) => noteIsBacked({ template, lure, slot }, rows));
+    option.hidden = !lure || !luresFor(puzzle.seed).includes(lure);
+    option.disabled = option.hidden || !lure || !noteSlots(slots()).some((_, slot) => noteIsBacked({ template, lure, slot }, rows));
   }
   fix(els.noteLure);
   const lure = LURES.find((item) => item === els.noteLure.value);
@@ -1671,13 +1687,13 @@ function showTab(name: TabName): void {
   else homeScene?.stop();
 }
 
-/** Desktop shortcuts: 1-7 pick lures, Backspace takes the last one back, Enter offers. */
+/** Desktop shortcuts: 1-7 (1-8 on Wild Saturday) pick lures, Backspace takes the last one back, Enter offers. */
 function onKey(event: KeyboardEvent): void {
   if (event.metaKey || event.ctrlKey || event.altKey) return;
   if (els.intro.open || els.reveal.open || $('#panel-play').hidden) return;
   if (event.target instanceof HTMLSelectElement || event.target instanceof HTMLInputElement) return;
   const index = Number(event.key) - 1;
-  const lure = LURES[index];
+  const lure = luresFor(puzzle.seed)[index];
   if (lure && Number.isInteger(index)) {
     event.preventDefault();
     toggleLure(lure);

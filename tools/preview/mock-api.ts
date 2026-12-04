@@ -13,13 +13,14 @@ import {
   isValidNote,
   noteIsBacked,
   isValidOffer,
-  LURES,
   triesFor,
   twistFor,
   parseNameSuggestion,
   renderNote,
   placeChoices,
   clueText,
+  luresFor,
+  inBasket,
   cluesFor,
   seedDate,
   shuffled,
@@ -142,7 +143,7 @@ export function createMockApi(initialSeed = getUtcDate()) {
   const dayStats = () => ({ ...stats, distribution: stats.distribution.slice(0, triesFor(seed)) });
   const GOAL = 60;
   const goal = () => ({ target: GOAL, met: stats.befriended >= GOAL });
-  const answer = () => shuffled(createRandom(hashString(`preview-answer:${seed}`)), LURES).slice(0, slotsFor(seed));
+  const answer = () => shuffled(createRandom(hashString(`preview-answer:${seed}`)), luresFor(seed)).slice(0, slotsFor(seed));
   const ok = (body: unknown): MockReply => ({ status: 200, body });
   const fail = (status: number, error: string): MockReply => ({ status, body: { error } });
 
@@ -166,10 +167,11 @@ export function createMockApi(initialSeed = getUtcDate()) {
     answer,
     handle(method: string, path: string, input: unknown): MockReply {
       if (path.startsWith('/api/telemetry')) return ok({});
-      if (path === '/api/puzzle') return ok({ date: seedDate(seed) ?? seed, seed, placeVote, yesterday: yesterdayFor(seed), clue: clueText(cluesFor(answer())[Math.abs(hashString(seed)) % Math.max(1, cluesFor(answer()).length)] ?? { type: 'fond', kind: 'sweet' }), game, stats: dayStats(), hedge, streak, noteLeft, subreddit: 'nooklings', joined, nickname: topNames[0] ? { ...topNames[0], by: 'quiet_fern', final: false } : null, namingUrl: 'https://www.reddit.com/r/nooklings/', topNames, myName, ...(myName && myNameBacked ? { myNameBacked: true } : {}), shared, goal: goal(), friendsToday: [{ user: 'quiet_fern', tries: 2 }, { user: 'mosslight', tries: 3 }, { user: 'kettle_kip', tries: 4 }], ...(game.finished ? { quotes: quotesFor(seed) } : {}), ...(game.finished && !game.befriended ? { answer: answer() } : {}) });
+      if (path === '/api/puzzle') return ok({ date: seedDate(seed) ?? seed, seed, placeVote, yesterday: yesterdayFor(seed), clue: twistFor(seed) === 'wild' ? '' : clueText(cluesFor(answer())[Math.abs(hashString(seed)) % Math.max(1, cluesFor(answer()).length)] ?? { type: 'fond', kind: 'sweet' }), game, stats: dayStats(), hedge, streak, noteLeft, subreddit: 'nooklings', joined, nickname: topNames[0] ? { ...topNames[0], by: 'quiet_fern', final: false } : null, namingUrl: 'https://www.reddit.com/r/nooklings/', topNames, myName, ...(myName && myNameBacked ? { myNameBacked: true } : {}), shared, goal: goal(), friendsToday: [{ user: 'quiet_fern', tries: 2 }, { user: 'mosslight', tries: 3 }, { user: 'kettle_kip', tries: 4 }], ...(game.finished ? { quotes: quotesFor(seed) } : {}), ...(game.finished && !game.befriended ? { answer: answer() } : {}) });
       if (path === '/api/offer' && method === 'POST') {
         const offer = typeof input === 'object' && input !== null ? Reflect.get(input, 'offer') : undefined;
         if (!isValidOffer(offer, slotsFor(seed))) return fail(400, `Offer ${slotsFor(seed)} different lures.`);
+        if (!inBasket(offer, seed)) return fail(400, 'That lure isn’t in today’s basket.');
         if (game.finished) return fail(409, 'You already finished today.');
         if (game.rows.some((row) => row.offer.every((lure, index) => lure === offer[index]))) return fail(409, 'You already tried exactly that. Change one lure or its spot.');
         const result = evaluateOffer(offer, answer(), twistFor(seed));

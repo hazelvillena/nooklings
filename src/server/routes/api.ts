@@ -20,6 +20,7 @@ import {
   type PlayerGame,
   type PuzzleResponse,
   flairText,
+  inBasket,
 } from '../../shared/nooklings';
 import { getAnswer, getClue } from '../core/puzzle';
 import { getPostDate, getPostSeed, getRootCommentId, isDemoPost, previousDailySeed } from '../core/post';
@@ -142,6 +143,7 @@ api.post('/offer', async (c) => {
   const offer: unknown = typeof body === 'object' && body !== null ? Reflect.get(body, 'offer') : undefined;
   const [seed, date, game] = await Promise.all([getPostSeed(postId), getPostDate(postId), getGame(postId, userId)]);
   if (!isValidOffer(offer, slotsFor(seed))) return c.json({ error: `Offer ${slotsFor(seed)} different lures.` }, 400);
+  if (!inBasket(offer, seed)) return c.json({ error: 'That lure isn’t in today’s basket.' }, 400);
   if (game.finished) return c.json({ error: 'You already finished today.' }, 409);
   if (game.rows.some((row) => row.offer.every((lure, index) => lure === offer[index]))) {
     return c.json({ error: 'You already tried exactly that. Change one lure or its spot.' }, 409);

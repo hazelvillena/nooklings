@@ -26,7 +26,7 @@ Rules: [redditgameofday2026.devpost.com/rules](https://redditgameofday2026.devpo
 | --- | --- |
 | Intuitive onboarding, contextual hints, no walls of text | Three-line first-visit card; legend always on screen; tips unlock after 3 offers |
 | Visual craft: identity, contrast, legible text, uncluttered controls, responsive feedback | One pixel font, ink on cream, coral/yellow/grey feedback; every tap reacts |
-| Calibrated daily content, fair and solvable | 210 answers (7 lures), 5 offers, Wordle-style feedback; simulated: careful players always win, scores spread over offers 3 to 5 |
+| Calibrated daily content, fair and solvable | 210 answers (7 lures), 5 offers, Wordle-style feedback; simulated: careful players always win, scores spread over offers 3 to 5. Wild Saturday is the weekly peak: 336 answers (8 lures), no field note, about 95% for careful players |
 | Minimal start screen: name, description, date, attribution, stats | Feed card: date and place, name, one-line description, visitors and % befriended |
 | One clear end state with a meaningful next step | Reward card, then result with share, tip, and **Join r/…** |
 | No AI slop, fits the viewport, accessible | Hand-tuned pixel art in code plus Hazel's postcards; reduced motion honored; ARIA labels |

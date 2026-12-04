@@ -514,6 +514,20 @@ const LURE_ART: Record<Lure, { art: string[]; colors: Record<string, string> }> 
       '............',
     ],
   },
+  pinecone: {
+    colors: { g: '#4f9a3a', d: '#5a3a20', b: '#94602f', l: '#d09a5c' },
+    art: [
+      '.....gg.....',
+      '....dbbd....',
+      '...blbblb...',
+      '..dlbdlbdb..',
+      '..blbblbbd..',
+      '..dlbdlbdb..',
+      '...blbblb...',
+      '....dlbd....',
+      '.....dd.....',
+    ],
+  },
 };
 
 export function lureGrid(lure: Lure): Grid {

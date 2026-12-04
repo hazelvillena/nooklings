@@ -4,8 +4,11 @@
  * browser and the server.
  */
 
-export const LURES = ['berry', 'acorn', 'bell', 'feather', 'honey', 'lamp', 'ribbon'] as const;
+/** Every lure in the game. The pinecone only joins the basket on Wild Saturday. */
+export const LURES = ['berry', 'acorn', 'bell', 'feather', 'honey', 'lamp', 'ribbon', 'pinecone'] as const;
 export type Lure = (typeof LURES)[number];
+/** The everyday basket: 7 lures. */
+export const BASKET: readonly Lure[] = LURES.slice(0, 7);
 
 export const LURE_LABELS: Record<Lure, string> = {
   berry: 'Berry',
@@ -15,6 +18,7 @@ export const LURE_LABELS: Record<Lure, string> = {
   honey: 'Honey',
   lamp: 'Lamp',
   ribbon: 'Ribbon',
+  pinecone: 'Pinecone',
 };
 
 export const SLOTS = 3;
@@ -37,14 +41,17 @@ export type Reaction = 'loves' | 'curious' | 'ignores' | 'hush';
  *   Wednesday Whisper: only hearts show, 6 offers (careful players: 91% by 6).
  *   Four-spot Friday: it wants 4 lures in 4 spots, 5 offers. A careful
  *   solver still wins every time, but there is more to keep track of.
+ *   Wild Saturday, the hard one: 8 lures (the pinecone joins) and no field
+ *   note, 5 offers. A careful solver wins about 95% of games, most in 4.
  */
-export type Twist = 'none' | 'stumper' | 'whisper' | 'four';
+export type Twist = 'none' | 'stumper' | 'whisper' | 'four' | 'wild';
 
 /** `rule` is the full explanation (intro, pinned comment); `short` fits the status line. */
 export const TWISTS: Record<Exclude<Twist, 'none'>, { name: string; tag: string; rule: string; short: string; tries: number }> = {
   stumper: { name: 'Sunday Stumper', tag: 'Stumper', rule: 'One offer fewer than usual. Make each one count.', short: 'One offer fewer today.', tries: 4 },
   whisper: { name: 'Wednesday Whisper', tag: 'Whisper', rule: 'It only shows hearts; anything else is a quiet ·. You get one extra offer. Tip: keep the hearts where they are and move one lure at a time.', short: 'Only hearts show today, and you get one extra offer.', tries: 6 },
   four: { name: 'Four-spot Friday', tag: '4 spots', rule: 'It wants 4 lures today, in 4 spots, so only 3 lures are wrong. Same 5 offers.', short: 'It wants 4 lures today, in 4 spots.', tries: 5 },
+  wild: { name: 'Wild Saturday', tag: 'Wild', rule: 'The hard one. A pinecone joins the basket, so there are 8 lures to choose from, and no field note to lean on. Same 5 offers.', short: '8 lures today, and no field note. The hard one.', tries: 5 },
 };
 
 /** Daily posts (YYYY-MM-DD seeds) get the weekday's twist; practice posts never do. */
@@ -52,7 +59,18 @@ export function twistFor(seed: string): Twist {
   const date = /^(\d{4}-\d{2}-\d{2})(@[a-z-]+)?$/.exec(seed)?.[1];
   if (!date) return 'none';
   const weekday = new Date(`${date}T12:00:00Z`).getUTCDay();
-  return weekday === 0 ? 'stumper' : weekday === 3 ? 'whisper' : weekday === 5 ? 'four' : 'none';
+  return weekday === 0 ? 'stumper' : weekday === 3 ? 'whisper' : weekday === 5 ? 'four' : weekday === 6 ? 'wild' : 'none';
+}
+
+/** Today's basket: 8 lures on Wild Saturday, the usual 7 otherwise. */
+export function luresFor(seed: string): readonly Lure[] {
+  return twistFor(seed) === 'wild' ? LURES : BASKET;
+}
+
+/** True when every lure in the offer is in today's basket. */
+export function inBasket(offer: readonly Lure[], seed: string): boolean {
+  const basket = luresFor(seed);
+  return offer.every((lure) => basket.includes(lure));
 }
 
 /** How many spots the dish has today: 4 on Four-spot Friday, else 3. */
