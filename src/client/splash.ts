@@ -86,7 +86,15 @@ async function start(): Promise<void> {
   }
   const twist = twistFor(seed);
   const tagline = document.querySelector<HTMLParagraphElement>('.feed-bar .muted');
-  if (tagline) tagline.textContent = twist === 'wild' ? 'The hard one: 8 lures, no field note. Offer 3, win its trust.' : `A daily creature puzzle. Offer ${slotsFor(seed)} lures, win its trust.`;
+  if (tagline) {
+    // Twist days lead with what's different; plain days say what the game is.
+    tagline.textContent =
+      twist === 'wild'
+        ? 'The hard one: 8 lures, no field note. Offer 3, win its trust.'
+        : twist === 'none'
+          ? `A daily creature puzzle. Offer ${slotsFor(seed)} lures, win its trust.`
+          : `${TWISTS[twist].name}: ${TWISTS[twist].short.charAt(0).toLowerCase()}${TWISTS[twist].short.slice(1)}`;
+  }
   const run = streak > 1 ? ` Keep your ${streak}-day streak going!` : '';
   if (dateLine) dateLine.textContent = `${formatDate(date)} · ${place.name}${pickedPlace(seed) ? " (the sub's pick)" : ''}${twist === 'none' ? '' : ` · ${TWISTS[twist].name}`}`;
   if (line) {

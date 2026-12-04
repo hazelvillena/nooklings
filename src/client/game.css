@@ -1358,3 +1358,20 @@ button.guide-row:focus-visible {
     }
   }
 }
+
+/* Short phones: a slimmer field note, so the basket and dish come up sooner. */
+@media (max-height: 640px) and (max-width: 600px) {
+  .field-note {
+    margin-bottom: var(--space-3);
+    padding: var(--space-1) var(--space-3);
+    font-size: var(--text-xs);
+  }
+}
+
+/* Phones: two comments are enough to show the thread is alive; the rest is
+   a tap away on Reddit. Keeps the result from becoming a wall. */
+@media (max-width: 859px) {
+  .quotes > li:nth-child(n + 3) {
+    display: none;
+  }
+}

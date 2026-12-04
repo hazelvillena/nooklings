@@ -322,7 +322,8 @@ button.window-close:hover {
 .meter-fill {
   height: 100%;
   width: var(--value, 0%);
-  background: var(--color-ignores);
+  /* Mid ink, not the pale "z" tone: the bars must read against the track. */
+  background: #7a705e;
   transform-origin: left;
   animation: grow var(--duration-slow) var(--ease-out) both;
 }

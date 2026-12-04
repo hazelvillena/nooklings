@@ -21,3 +21,11 @@ Saturday is **Wild Saturday**, the hard one. A pinecone joins the basket, so the
 - Four of seven days now change a rule; Monday, Tuesday and Thursday stay the plain cozy game.
 - Saturday is the day to brag about, so the shared grid matters more there.
 - Hedges count 8 lures; the pinecone stays 0 on other days.
+
+## Addendum: judge 18 follow-ups
+
+- **Tap fix on short phones.** Picking a lure no longer removes the coach line under the world (it goes with the next offer), so nothing shifts under a finger that is still down. A spot ignores a click that arrives within 600 ms of a basket press, so a release that lands on a spot can't take a kept heart out.
+- **Short screens after an offer** scroll just enough to show the dish and Offer once the reactions and caption are done. The field note is slimmer there.
+- **Stats bars** use a mid ink fill, so the biggest bar reads at a glance.
+- **Every twist day's feed card** leads with its twist ("Sunday Stumper: one offer fewer today.").
+- **Phones show the thread's top 2 comments** on the result, not 3.

@@ -422,6 +422,9 @@ function lureKnowledge(lure: Lure): Exclude<Reaction, 'hush'> | undefined {
 
 const KNOWN_LABEL = { loves: 'got a heart before', curious: 'wanted, in another spot', ignores: 'not wanted' } as const;
 
+/** When a basket tile was last pressed, so its release can't count as a spot tap. */
+let lastTilePress = 0;
+
 function renderBasket(): void {
   els.basket.classList.toggle('is-eight', luresFor(puzzle.seed).length === 8);
   els.basket.replaceChildren(
@@ -439,7 +442,10 @@ function renderBasket(): void {
           },
           on: {
             // Pointer picks on press for speed; keyboard (Enter/Space) arrives as a click with detail 0.
-            pointerdown: () => toggleLure(lure),
+            pointerdown: () => {
+              lastTilePress = performance.now();
+              toggleLure(lure);
+            },
             click: (event) => {
               if (event instanceof MouseEvent && event.detail === 0) toggleLure(lure);
             },
@@ -461,7 +467,18 @@ function renderBasket(): void {
       const slot = h('button', {
         className: `slot${lure ? ' is-filled' : ''}${lure && kept.has(index) ? ' is-kept' : ''}${!lure && index === nextSpot() ? ' is-next' : ''}`,
         attrs: { type: 'button', 'aria-label': lure ? `${LURE_LABELS[lure]}, tap to remove` : `Spot ${index + 1}` },
-        ...(lure ? { on: { click: () => toggleLure(lure, true) } } : {}),
+        ...(lure
+          ? {
+              on: {
+                click: () => {
+                  // A basket pick lands on press; if anything moved, its release can
+                  // fall on a spot. Only a fresh tap on a spot takes a lure out.
+                  if (performance.now() - lastTilePress < 600) return;
+                  toggleLure(lure, true);
+                },
+              },
+            }
+          : {}),
       });
       slot.append(lure ? gridCanvas(lureGrid(lure), 3, LURE_LABELS[lure]) : String(index + 1));
       if (lure && kept.has(index)) slot.append(h('span', { className: 'slot-kept mark mark-loves', text: '♥', attrs: { 'aria-hidden': 'true' } }));
@@ -936,7 +953,8 @@ function toggleLure(lure: Lure, fromSpot = false): void {
     picks[spot] = lure;
   }
   picks = [...picks];
-  els.status.querySelector('.coach-line')?.remove();
+  // The coach line stays until the next offer: removing it here would shrink
+  // the status and shift the page under a finger that is still down.
   haptic(6);
   sound.tap();
   renderBasket();
@@ -998,10 +1016,10 @@ async function offer(): Promise<void> {
         scene.setReveal(liveWarmth);
       }
     });
-    // Small phones: once the reactions have played, bring the new row into view.
-    // Short screens keep the scene and dish in view instead; the tiles carry the marks.
+    // Tall phones: once the reactions have played, bring the new row into view.
+    const behavior: ScrollBehavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
     if (window.innerHeight >= 700 && row.getBoundingClientRect().bottom > window.innerHeight) {
-      row.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      row.scrollIntoView({ block: 'nearest', behavior });
     }
 
     game = reply.game;
@@ -1058,6 +1076,14 @@ async function offer(): Promise<void> {
       setStatus(`${mood} ${left} ${left === 1 ? 'offer' : 'offers'} left.${kept.size ? ` Your ${kept.size === 1 ? 'heart stays' : 'hearts stay'} in place.` : ''}`);
       if (game.rows.length === 1) coachFirstOffer(result);
       if (game.rows.length === tipsUnlockAfter(puzzle.seed)) void loadNotes(true);
+      // Short screens: the reactions have played and the caption may have grown,
+      // so bring the dish and Offer up just enough to see them.
+      if (window.innerHeight < 700) {
+        requestAnimationFrame(() => {
+          const below = els.offerButton.getBoundingClientRect().bottom - window.innerHeight;
+          if (below > 0) window.scrollBy({ top: below + 12, behavior });
+        });
+      }
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Could not offer that.';
