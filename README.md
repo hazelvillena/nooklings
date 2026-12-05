@@ -8,8 +8,9 @@ Built with Devvit Web for Reddit's [Game of the Day Hackathon 2026](https://redd
 
 ## Play it
 
+- **Test subreddit:** [r/nooklings_game_dev2](https://www.reddit.com/r/nooklings_game_dev2)
 - **Demo post:** _link added at submission_
-- **App listing:** _link added at submission_
+- **App listing:** [developers.reddit.com/apps/nooklings-game](https://developers.reddit.com/apps/nooklings-game)
 
 Open the post and tap **Coax it out**. On a phone the game opens full screen; on desktop it opens in a window over the feed. A new nookling arrives every day at 00:00 UTC (7 PM in New York).
 
