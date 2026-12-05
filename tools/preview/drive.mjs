@@ -114,7 +114,7 @@ if (mode === '--places') {
   await pickAndOffer(offers[2], '06-offer3');
   await sleep(1200);
   await shot('07-reveal');
-  await click('#reveal-close');
+  await click('#tab-journal');
   await sleep(1600);
   await shot('08-home-arrival');
   await click('#tab-play');

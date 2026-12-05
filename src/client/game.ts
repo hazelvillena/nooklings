@@ -103,14 +103,13 @@ const els = {
   intro: $<HTMLDialogElement>('#intro'),
   introCreature: $<HTMLSpanElement>('#intro-creature'),
   introLures: $<HTMLSpanElement>('#intro-lures'),
-  reveal: $<HTMLDialogElement>('#reveal'),
+  reveal: $<HTMLElement>('#reveal'),
   revealKicker: $<HTMLHeadingElement>('#reveal-kicker'),
   revealArt: $<HTMLDivElement>('#reveal-art'),
   revealTitle: $<HTMLHeadingElement>('#reveal-title'),
   revealRarity: $<HTMLParagraphElement>('#reveal-rarity'),
   revealFacts: $<HTMLElement>('#reveal-facts'),
   revealStamp: $<HTMLSpanElement>('#reveal-stamp'),
-  revealClose: $<HTMLButtonElement>('#reveal-close'),
   revealRibbons: $<HTMLUListElement>('#reveal-ribbons'),
   tomorrow: $<HTMLParagraphElement>('#tomorrow'),
   joinButton: $<HTMLButtonElement>('#join-button'),
@@ -530,10 +529,11 @@ function renderShare(): void {
   );
 }
 
-function renderResult(): void {
+function renderResult(celebrate = false): void {
   els.result.hidden = !game.finished;
   els.playArea.hidden = game.finished;
   if (!game.finished) return;
+  renderReward(celebrate);
   els.notesBadge.hidden = true; // Tips were for getting there; once done they're no longer news.
 
   const answer = puzzle.answer;
@@ -542,14 +542,13 @@ function renderResult(): void {
   renderShare();
   const stats = puzzle.stats;
   const percent = stats.players ? Math.round((stats.befriended / stats.players) * 100) : 100;
+  const streak = puzzle.streak > 1 ? ` ${puzzle.streak}-day streak!` : '';
   if (game.befriended) {
-    els.resultTitle.textContent = `${todayName()} trusts you!`;
-    els.resultCopy.textContent =
-      `${game.rows.length}/${maxTries()} offers. ${percent}% of today's ${stats.players} visitors made friends with it.` +
-      (puzzle.streak > 1 ? ` ${puzzle.streak}-day streak!` : '');
+    els.resultTitle.textContent = `It trusts you! ${game.rows.length} of ${maxTries()} offers`;
+    els.resultCopy.textContent = `${percent}% of today's ${stats.players} visitors made friends with it.${streak}`;
   } else {
-    els.resultTitle.textContent = `You spotted ${todayName()}`;
-    els.resultCopy.textContent = `It slipped back inside, but it's saved as spotted under Home. ${percent}% of visitors befriended it today.`;
+    els.resultTitle.textContent = `It slipped back inside`;
+    els.resultCopy.textContent = `It's saved as spotted under Home. ${percent}% of visitors befriended it today.`;
   }
 
   // One row per offer count, then X for visitors it never trusted.
@@ -1045,14 +1044,14 @@ async function offer(): Promise<void> {
       setStatus(`${todayName()} hops out and sniffs your hand!`);
       journeys.finish(true, game.rows.length);
       await wait(motion.hop + 500);
-      showReveal(true);
+      finishDay(true);
     } else if (game.finished) {
       scene.setReveal(3);
       sound.spotted();
       setStatus(`${todayName()} takes one long look at you, then slips back inside.`);
       journeys.finish(false, game.rows.length);
       await wait(900);
-      showReveal(false);
+      finishDay(false);
     } else {
       const left = maxTries() - game.rows.length;
       const hearts = (row: OfferResult) => row.reactions.filter((r) => r === 'loves').length;
@@ -1126,53 +1125,49 @@ async function renderRibbons(): Promise<void> {
   els.revealRibbons.hidden = ribbons.length === 0;
 }
 
-function showReveal(befriended: boolean): void {
+/**
+ * The reward card leads the result: the one end screen. `celebrate` is the
+ * moment of a fresh finish (hop-in, stamp, collection ribbons); a return
+ * visit shows the same card, quietly.
+ */
+function renderReward(celebrate: boolean): void {
+  const befriended = game.befriended;
   const { creature, place, hideout } = today;
-  void renderRibbons();
+  if (celebrate) void renderRibbons();
+  else {
+    els.revealRibbons.replaceChildren();
+    els.revealRibbons.hidden = true;
+  }
   els.reveal.classList.toggle('is-spotted', !befriended);
+  els.reveal.classList.toggle('is-new', celebrate);
   els.reveal.dataset.rarity = creature.rarity;
   els.revealKicker.textContent = befriended ? 'NEW FRIEND!' : 'SPOTTED!';
   els.revealStamp.textContent = befriended ? 'FRIEND' : 'SPOTTED';
   els.revealArt.replaceChildren(gridCanvas(creatureGrid(creature, befriended ? 'loves' : 'idle'), 5, creature.name));
   els.revealTitle.textContent = todayName();
   els.revealRarity.textContent = RARITY_LABELS[creature.rarity];
-  const stats = puzzle.stats;
-  const percent = stats.players ? Math.round((stats.befriended / stats.players) * 100) : 100;
   const facts: [string, string][] = [
     ['Found', `${HIDEOUT_LABELS[hideout]}, ${place.name}`],
     ['Size', `${creature.size} cm`],
     ['Nature', creature.temperament],
     ...(puzzle.clue ? ([['Field note', puzzle.clue]] as [string, string][]) : []),
-    ['Today', `${percent}% befriended it`],
   ];
   els.revealFacts.replaceChildren(...facts.flatMap(([term, value]) => [h('dt', { text: term }), h('dd', { text: value })]));
-  if (!befriended && puzzle.answer) {
-    els.revealFacts.append(h('dt', { text: 'Wanted' }), h('dd', { className: 'answer-line' }, lureRow(puzzle.answer)));
-  }
-  els.revealClose.textContent = 'Help name it';
-  renderRevealShare();
-  els.reveal.showModal();
-  haptic(befriended ? [20, 40, 20, 40, 60] : 15);
 }
 
-/** The reward card can share straight away, so the moment of the win reaches the thread. */
-function renderRevealShare(): void {
-  const button = $<HTMLButtonElement>('#reveal-share');
-  button.disabled = puzzle.shared;
-  button.textContent = puzzle.shared ? 'Shared ✓' : 'Share to comments';
-}
-
-function closeReveal(): void {
-  els.reveal.close();
-  // The sub's part comes next: land on "Help the sub" (name it, pick a place,
-  // leave a tip). The friend is already home; Home's badge says so.
+/** A fresh finish: the result opens on the reward card, and the friend is already home. */
+function finishDay(befriended: boolean): void {
   newFriendSeed = puzzle.seed;
-  setStatus(game.befriended ? `${todayName()} moved into your Home! Now help the sub name it.` : `${todayName()} went in your journal. Help the sub name it.`);
+  setStatus(befriended ? `${todayName()} moved into your Home!` : `${todayName()} went in your journal as spotted.`);
   els.journalBadge.textContent = '+1';
   els.journalBadge.hidden = false;
   replay(els.journalBadge, 'is-new');
   showTab('play');
-  requestAnimationFrame(() => els.naming.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
+  renderResult(true);
+  // Offer is gone; the next step is sharing, so keyboard focus lands there.
+  els.shareButton.focus({ preventScroll: true });
+  haptic(befriended ? [20, 40, 20, 40, 60] : 15);
+  requestAnimationFrame(() => els.result.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
 }
 
 /* ------------------------------------------------------------------ */
@@ -1716,7 +1711,7 @@ function showTab(name: TabName): void {
 /** Desktop shortcuts: 1-7 (1-8 on Wild Saturday) pick lures, Backspace takes the last one back, Enter offers. */
 function onKey(event: KeyboardEvent): void {
   if (event.metaKey || event.ctrlKey || event.altKey) return;
-  if (els.intro.open || els.reveal.open || $('#panel-play').hidden) return;
+  if (els.intro.open || $('#panel-play').hidden) return;
   if (event.target instanceof HTMLSelectElement || event.target instanceof HTMLInputElement) return;
   const index = Number(event.key) - 1;
   const lure = luresFor(puzzle.seed)[index];
@@ -1751,7 +1746,6 @@ function bindControls(): void {
     }
   });
   $('#intro-close').addEventListener('click', closeIntro);
-  $('#reveal-x').addEventListener('click', closeReveal);
   const detail = $<HTMLDialogElement>('#detail');
   for (const id of ['#detail-x', '#detail-close']) $(id).addEventListener('click', () => detail.close());
   // A tap on the dimmed backdrop closes it too.
@@ -1809,9 +1803,6 @@ function bindControls(): void {
   });
   $('#intro-start').addEventListener('click', closeIntro);
   els.intro.addEventListener('cancel', closeIntro);
-  els.revealClose.addEventListener('click', closeReveal);
-  $('#reveal-share').addEventListener('click', () => void share().then(renderRevealShare));
-  els.reveal.addEventListener('cancel', closeReveal);
   for (const tab of TABS) $(`#tab-${tab}`).addEventListener('click', () => showTab(tab));
   setupNoteForm();
 }

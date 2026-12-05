@@ -899,7 +899,15 @@ button.sticky-text > * {
   border: var(--border);
 }
 
-.reveal[open] .reveal-art canvas {
+/* The reward card leads the result (one end screen), in the page flow. */
+.reward {
+  position: relative;
+  margin: 0 0 var(--space-5);
+  padding-bottom: var(--space-6);
+}
+
+.reveal[open] .reveal-art canvas,
+.reward.is-new .reveal-art canvas {
   animation: reveal-hop var(--duration-slow) var(--ease-pop) both;
   animation-delay: var(--duration-fast);
 }

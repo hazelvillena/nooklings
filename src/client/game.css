@@ -221,7 +221,7 @@
   border-top: var(--border);
 }
 
-.result h2 {
+#result-title {
   font-size: var(--text-xl);
 }
 
@@ -881,7 +881,8 @@
     display: contents;
   }
 
-  .result h2 { order: 1; }
+  .reward { order: 0; }
+  #result-title { order: 1; }
   #result-copy { order: 2; }
   .answer-line { order: 3; }
   .share-box { order: 4; }
@@ -1116,16 +1117,6 @@ button.guide-row:focus-visible {
   color: var(--color-highlight);
 }
 
-/* The reward card's two buttons stay in reach on short screens. */
-#reveal .reveal-actions {
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
-  margin: var(--space-6) 0 0;
-  padding: var(--space-4) var(--space-6) var(--space-6);
-  background: var(--color-paper);
-}
-
 /* Short phones: a shorter world, so the basket and Offer start on screen. */
 @media (max-height: 640px) {
   .shell {
@@ -1248,17 +1239,6 @@ button.guide-row:focus-visible {
   }
 }
 
-/* The reward card fades into its buttons, so a short screen shows it scrolls. */
-#reveal .reveal-actions::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: calc(var(--space-6) * -1.5);
-  height: calc(var(--space-6) * 1.5);
-  background: linear-gradient(to bottom, transparent, var(--color-paper));
-  pointer-events: none;
-}
 
 .slot.is-nudge {
   animation: nudge var(--duration-slow) var(--ease-pop);

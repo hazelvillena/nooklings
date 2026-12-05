@@ -194,7 +194,6 @@ async function winPath(browser, device) {
   await sleep(p, 1200);
   await shot(p, `${device}-08-reveal`);
   await layoutCheck(p, 'reveal');
-  await p.click('#reveal-close');
   await sleep(p, 1200);
   await shot(p, `${device}-09a-help-the-sub`);
   await p.click('#tab-journal');
@@ -295,7 +294,6 @@ async function losePath(browser, device) {
   }
   await sleep(p, 1200);
   await shot(p, `${device}-21-lost-reveal`);
-  await p.evaluate(() => document.querySelector('#reveal-close')?.click());
   await sleep(p, 1200);
   await shot(p, `${device}-22-lost-result`);
   await layoutCheck(p, 'lost');
@@ -362,7 +360,7 @@ async function stressScreensAndInput(browser) {
     await p.keyboard.press('Enter');
     await sleep(p, 6000);
     note(
-      `  keys 1-6 + Enter win: reveal open = ${(await p.locator('#reveal[open], dialog[open]').count()) > 0}`
+      `  keys 1-6 + Enter win: reward card shown = ${await p.locator('#reveal').isVisible()}`
     );
     await p.keyboard.press('Tab');
     const focus = await p.evaluate(
@@ -370,9 +368,8 @@ async function stressScreensAndInput(browser) {
         document.activeElement?.id ||
         document.activeElement?.textContent?.trim().slice(0, 20)
     );
-    note(`  first Tab in the reveal lands on: ${focus}`);
-    await p.keyboard.press('Escape');
-    await sleep(p, 500);
+    note(`  first Tab after the win lands on: ${focus}`);
+    await sleep(p, 300);
     flush(p, 'keyboard');
     await p.context().close();
   }
@@ -415,7 +412,7 @@ async function stressScreensAndInput(browser) {
     const started = Date.now();
     await pick(p, right);
     await p.click('#offer-button');
-    await p.waitForSelector('dialog[open]', { timeout: 10000 }).catch(() => {});
+    await p.waitForSelector('#reveal', { state: 'visible', timeout: 10000 }).catch(() => {});
     note(
       `  win to reward card: ${Date.now() - started} ms with reduced motion`
     );

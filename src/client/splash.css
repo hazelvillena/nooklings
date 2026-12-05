@@ -43,6 +43,13 @@ body {
   letter-spacing: var(--tracking-title);
 }
 
+.feed-bar .byline {
+  font-size: var(--text-xs);
+  letter-spacing: normal;
+  color: var(--color-ink-soft);
+  white-space: nowrap;
+}
+
 .feed-bar p {
   margin: var(--space-1) 0 0;
   font-size: var(--text-sm);

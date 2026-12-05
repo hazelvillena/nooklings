@@ -56,7 +56,19 @@
         <ol class="history" id="history" aria-label="Your offers so far"></ol>
         <div class="result" id="result" hidden>
           <div class="result-main">
-          <h2 id="result-title"></h2>
+          <!-- The one end screen: the reward card (a new friend, or a spotted one after a miss) leads the result. -->
+          <section class="window reveal reward" id="reveal" aria-labelledby="result-title">
+            <header class="window-titlebar">
+              <h2 class="window-title" id="reveal-kicker">NEW FRIEND!</h2>
+            </header>
+            <div class="reveal-art" id="reveal-art"></div>
+            <h3 class="reveal-name" id="reveal-title"></h3>
+            <p class="rarity" id="reveal-rarity"></p>
+            <ul class="ribbons" id="reveal-ribbons" aria-label="New in your collection"></ul>
+            <dl class="facts" id="reveal-facts"></dl>
+            <span class="stamp stamp-big" id="reveal-stamp">FRIEND</span>
+          </section>
+          <h2 class="result-title" id="result-title"></h2>
           <p id="result-copy"></p>
           <p class="answer-line" id="answer-line" hidden></p>
           <div class="share-box">
@@ -178,24 +190,6 @@
       <p class="modal-note intro-twist" id="intro-twist" hidden></p>
       <p class="keys-hint modal-note">On a keyboard: <kbd class="key">1</kbd>-<kbd class="key" id="intro-last-key">7</kbd> to pick, <kbd class="key">Enter</kbd> to offer.</p>
       <button class="button button-primary button-big modal-cta" id="intro-start" type="button">Let's go</button>
-    </dialog>
-
-    <!-- Reward card: shown after a befriend, or a "spotted" card after a miss. -->
-    <dialog class="window modal reveal" id="reveal" aria-labelledby="reveal-title">
-      <header class="window-titlebar">
-        <button class="window-close" id="reveal-x" type="button" aria-label="Close"></button>
-        <h2 class="window-title" id="reveal-kicker">NEW FRIEND!</h2>
-      </header>
-      <div class="reveal-art" id="reveal-art"></div>
-      <h3 class="reveal-name" id="reveal-title"></h3>
-      <p class="rarity" id="reveal-rarity"></p>
-      <ul class="ribbons" id="reveal-ribbons" aria-label="New in your collection"></ul>
-      <dl class="facts" id="reveal-facts"></dl>
-      <span class="stamp stamp-big" id="reveal-stamp">FRIEND</span>
-      <div class="reveal-actions">
-        <button class="button button-primary button-big" id="reveal-share" type="button">Share to comments</button>
-        <button class="button button-big" id="reveal-close" type="button">Help name it</button>
-      </div>
     </dialog>
 
     <!-- Home: a closer look at a journal card or a place. -->
