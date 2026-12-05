@@ -558,7 +558,7 @@ function renderResult(celebrate = false): void {
   // Open on desktop, where there's room; one tap away on phones.
   const everyone = $<HTMLDetailsElement>('#everyone');
   if (!everyone.dataset.set) {
-    everyone.open = window.matchMedia('(min-width: 860px)').matches;
+    everyone.open = false;
     everyone.dataset.set = '1';
   }
   els.bars.replaceChildren(
