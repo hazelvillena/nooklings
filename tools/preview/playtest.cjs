@@ -184,10 +184,10 @@ async function winPath(browser, device) {
   await shot(p, `${device}-06-after-offer-2`);
   await layoutCheck(p, 'after 2 offers');
 
-  await p.click('#tab-notes');
+  await p.click('#tips summary');
   await sleep(p, 700);
   await shot(p, `${device}-07-tips`);
-  await p.click('#tab-play');
+  await p.click('#tips summary');
   await sleep(p, 300);
 
   await offer(p, right);
@@ -200,7 +200,8 @@ async function winPath(browser, device) {
   await sleep(p, 1600);
   await shot(p, `${device}-09-home-arrival`);
   await layoutCheck(p, 'home');
-  await p.evaluate(() => document.querySelector('#atlas')?.scrollIntoView());
+  await p.click('#seg-places');
+  await sleep(p, 300);
   await sleep(p, 600);
   await shot(p, `${device}-10-places`);
 
@@ -452,7 +453,7 @@ async function stressNetwork(browser) {
       await sleep(p, 800);
     }
     if (label === 'notes 500') {
-      await p.click('#tab-notes').catch(() => {});
+      await p.click('#tips summary').catch(() => {});
       await sleep(p, 800);
     }
     const seen = await p.evaluate(() =>

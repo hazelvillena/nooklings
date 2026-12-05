@@ -206,8 +206,8 @@ export function fieldRank(friends: number): { title: string; next?: { title: str
   return { title: FIELD_RANKS[index]!.title, ...(next ? { next: { title: next.title, at: next.at } } : {}) };
 }
 
-/** The flair text, e.g. "🌿 Nooklings Tracker · 9 friends". */
+/** The flair text, e.g. "Nooklings Tracker · 9 friends". */
 export function flairText(friends: number): string {
   const rank = fieldRank(friends);
-  return `🌿 Nooklings ${rank?.title ?? 'Visitor'} · ${friends} ${friends === 1 ? 'friend' : 'friends'}`;
+  return `Nooklings ${rank?.title ?? 'Visitor'} · ${friends} ${friends === 1 ? 'friend' : 'friends'}`;
 }

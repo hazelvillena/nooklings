@@ -1,66 +1,50 @@
-/* Game screen layout. Looks come from design/components.css. */
+/*
+ * Game screen layout. Looks come from design/components.css.
+ *
+ * Two windows on every screen: the stage (today's place and the nookling)
+ * and the board (what you do: Play and Home). Phones stack them, with the
+ * stage on top; wide windows put them side by side and fit the window, with
+ * only the board scrolling. The stage is the biggest thing on screen.
+ */
 @import './design/components.css';
 
+/* ------------------------------------------------------------------ */
+/* Shell                                                               */
+/* ------------------------------------------------------------------ */
+
 .shell {
-  /* Smallest the world gets while playing; the banner height off Play. */
-  --frame-min: calc(100cqw * 128 / 200);
-  --frame-banner: calc(100cqw * 128 / 200);
-  max-width: 520px;
+  --gap: var(--space-6);
+  --pad: var(--space-6);
+  --stage-height: clamp(260px, 50dvh, 540px);
+  max-width: 560px;
   min-height: 100dvh;
   margin: 0 auto;
-  padding: var(--space-6);
+  padding: var(--pad);
   display: flex;
   flex-direction: column;
-  gap: var(--space-6);
-  container-type: inline-size;
+  gap: var(--gap);
 }
 
-/* The screen is always full: while playing, the world takes whatever height
-   the toolbar and your offers don't need, on any phone or window. The status
-   line and the trust/offers meters float on the world like a game's overlay,
-   so the world gets that room too. */
-.scene-window {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto 1fr;
-  flex: 1 0 auto;
+/* ------------------------------------------------------------------ */
+/* Stage: title bar, the scene, and one status line under it           */
+/* ------------------------------------------------------------------ */
+
+.stage {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 
 .scene-frame {
-  grid-area: 2 / 1;
   position: relative;
-  min-height: var(--frame-min);
+  height: var(--stage-height);
   background: var(--place-ground);
   overflow: hidden;
 }
 
-.scene-window .hud,
-.scene-window .status {
-  grid-area: 2 / 1;
-  z-index: 1;
-  margin: var(--space-4);
-  background: var(--color-paper);
-  border: var(--border);
-  box-shadow: var(--shadow-sm);
-}
-
-.scene-window .hud {
-  align-self: start;
-  justify-self: end;
-  gap: var(--space-5);
-  padding: var(--space-2) var(--space-4);
-}
-
-.scene-window .status {
-  align-self: end;
-  justify-self: start;
-  max-width: min(36em, calc(100% - 2 * var(--space-4)));
-  min-height: 0;
-  padding: var(--space-3) var(--space-4);
-}
-
 #scene {
   --scene-fit: cover;
+  --scene-zoom: 1.15;
   position: absolute;
   inset: 0;
   display: block;
@@ -68,55 +52,116 @@
   height: 100%;
 }
 
-/* On Home, or on Play once today is done, the world steps back to a banner
-   and that panel fills the rest of the screen instead. Tips is short, so the
-   world stays big there. */
-.shell:has(#panel-journal:not([hidden])) .scene-window,
-.shell:has(#panel-play:not([hidden]) #result:not([hidden])) .scene-window {
-  flex: none;
+.stage .hud {
+  position: absolute;
+  top: var(--space-5);
+  right: var(--space-5);
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-paper);
+  border: var(--border);
+  box-shadow: var(--shadow-sm);
 }
 
-.shell:has(#panel-journal:not([hidden])) .scene-frame,
-.shell:has(#panel-play:not([hidden]) #result:not([hidden])) .scene-frame {
-  height: var(--frame-banner);
-  min-height: 0;
-}
-
-/* Once today is done, offers left is history: the caption moves to the top
-   so the nookling (out on the path, or hiding) is never covered. */
-.shell:has(#result:not([hidden])) .scene-window .hud {
-  display: none;
-}
-
-.shell:has(#result:not([hidden])) .scene-window .status {
-  align-self: start;
-}
-
-/* Home has its own scene, so today's world steps aside entirely there and
-   the yard and collection get the screen. */
-.shell:has(#panel-journal:not([hidden])) .scene-frame,
-.shell:has(#panel-journal:not([hidden])) .status,
-.shell:has(#panel-journal:not([hidden])) .hud {
-  display: none;
-}
-
-.shell:has(#panel-journal:not([hidden])) #panel-journal,
-.shell:has(#panel-play:not([hidden]) #result:not([hidden])) #panel-play {
-  flex: 1 0 auto;
+.hud-label {
+  font-size: var(--text-xs);
+  white-space: nowrap;
 }
 
 .status {
   margin: 0;
-  padding: var(--space-3) var(--space-5);
-  min-height: 2.4em;
+  padding: var(--space-5) var(--space-6);
+  min-height: calc(2 * 1.4em + 2 * var(--space-5));
+  font-size: var(--text-md);
+  line-height: 1.4;
+  border-top: var(--border);
 }
 
 .status.is-new {
   animation: rise var(--duration-base) var(--ease-out);
 }
 
+.status .button {
+  margin-top: var(--space-4);
+}
+
+/* First-offer coaching rides along in the status line. */
+.coach-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--color-ink-soft);
+}
+
+#place-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.twist-badge {
+  padding: 0 var(--space-3);
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  background: var(--color-curious);
+  border: var(--border);
+  white-space: nowrap;
+}
+
+.twist-tag {
+  display: none;
+}
+
+/* Once today is done, offers left is history. */
+.shell:has(#result:not([hidden])) .stage .hud {
+  display: none;
+}
+
+/* ------------------------------------------------------------------ */
+/* Board: two tabs, then the panel                                      */
+/* ------------------------------------------------------------------ */
+
+.board {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.board .tabs {
+  margin: 0;
+  padding: 0;
+  gap: 0;
+  border-bottom: var(--border);
+  background: var(--color-paper-deep);
+}
+
+.board .tab {
+  flex: 1;
+  padding: var(--space-4) var(--space-6);
+  border: 0;
+  background: transparent;
+  font-size: var(--text-md);
+  letter-spacing: 1px;
+}
+
+.board .tab + .tab {
+  border-left: var(--border);
+}
+
+.board .tab[aria-selected='true'] {
+  padding-bottom: var(--space-4);
+  background: var(--color-paper);
+  box-shadow: inset 0 -4px 0 var(--accent);
+}
+
 .panel {
-  padding: var(--space-5);
+  padding: var(--space-7) var(--space-6);
 }
 
 .panel[hidden] {
@@ -127,15 +172,39 @@
   animation: rise var(--duration-base) var(--ease-out);
 }
 
-.panel h2:not(.section-title) {
-  margin: 0 0 var(--space-3);
-  font-size: var(--text-lg);
+.hint {
+  margin: 0 0 var(--space-6);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  color: var(--color-ink-soft);
 }
 
-.hint {
-  margin: 0 0 var(--space-4);
+.section-label {
+  margin: 0 0 var(--space-5);
+  font-size: var(--text-md);
+  letter-spacing: 1px;
+}
+
+/* ------------------------------------------------------------------ */
+/* Play                                                                */
+/* ------------------------------------------------------------------ */
+
+/* The field note: one quiet line, not a box. */
+.field-note {
+  margin: 0 0 var(--space-6);
   font-size: var(--text-sm);
+  line-height: 1.45;
   color: var(--color-ink-soft);
+}
+
+.field-note-label {
+  margin-right: var(--space-2);
+  font-family: var(--font-display);
+  color: var(--color-ink);
+}
+
+.field-note.is-torn {
+  font-style: italic;
 }
 
 .basket {
@@ -145,11 +214,15 @@
   gap: var(--space-3);
 }
 
+.basket.is-eight {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
 .dish-row {
   display: flex;
   align-items: stretch;
-  gap: var(--space-4);
-  margin-top: var(--space-5);
+  gap: var(--space-5);
+  margin-top: var(--space-6);
 }
 
 .dish {
@@ -160,25 +233,72 @@
   gap: var(--space-3);
 }
 
+.slot {
+  position: relative;
+}
+
+.slot-kept {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  font-size: var(--text-2xs);
+  pointer-events: none;
+}
+
+.slot.is-nudge {
+  animation: nudge var(--duration-slow) var(--ease-pop);
+}
+
+.slot.is-filled canvas {
+  animation: drop-in-quick var(--duration-fast) var(--ease-pop);
+}
+
+@keyframes drop-in-quick {
+  from {
+    opacity: 0.6;
+    transform: translateY(-4px) scale(0.9);
+  }
+}
+
+.tile .tile-known {
+  top: 2px;
+  left: 2px;
+}
+
+.tile .tile-order {
+  top: 2px;
+  right: 2px;
+}
+
+#play-area .legend-line {
+  margin-top: var(--space-5);
+}
+
 .history {
   list-style: none;
-  margin: var(--space-5) 0 0;
+  margin: var(--space-6) 0 0;
   padding: 0;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
 }
 
+.history:empty {
+  display: none;
+}
+
 .history li {
   display: flex;
   align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-1) var(--space-3);
+  gap: var(--space-5);
+  padding: var(--space-2) 0;
   border-top: 1px dashed var(--color-paper-line);
 }
 
 .history .try {
-  width: 22px;
+  width: 18px;
   font-size: var(--text-sm);
   color: var(--color-ink-soft);
 }
@@ -189,182 +309,161 @@
   gap: var(--space-1);
 }
 
-.result {
-  margin-top: var(--space-5);
-  padding-top: var(--space-5);
-  border-top: var(--border);
-  animation: rise var(--duration-slow) var(--ease-out);
-}
-
-/* Once today is done the outcome leads and the offer log follows it. */
-#panel-play:not([hidden]):has(#result:not([hidden])) {
-  display: flex;
-  flex-direction: column;
-}
-
-#panel-play:has(#result:not([hidden])) .result {
-  margin-top: 0;
-  padding-top: 0;
-  border-top: 0;
-}
-
-#panel-play:has(#result:not([hidden])) .history::before {
-  content: 'Your offers';
-  font-size: var(--text-xs);
-  color: var(--color-ink-soft);
-}
-
-#panel-play:has(#result:not([hidden])) .history {
-  order: 1;
-  margin-top: var(--space-5);
-  padding-top: var(--space-3);
-  border-top: var(--border);
-}
-
-#result-title {
-  font-size: var(--text-xl);
-}
-
-.result p {
-  margin: 0 0 var(--space-4);
-}
-
-.meters {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  max-width: 560px;
-  margin: var(--space-5) 0 var(--space-5);
-}
-
-/* The day's chart folds away on phones, where the result is long. */
+/* Tips: folded under the offers until you ask. */
+.tips,
 .everyone {
-  margin: var(--space-4) 0;
+  margin-top: var(--space-6);
+  border-top: var(--border);
 }
 
+.tips > summary,
 .everyone > summary {
-  min-height: var(--tap-target);
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-sm);
-  font-weight: 700;
+  gap: var(--space-3);
+  min-height: calc(var(--tap-target) + var(--space-4));
+  font-family: var(--font-display);
+  font-size: var(--text-md);
   cursor: pointer;
   list-style: none;
 }
 
+.tips > summary::-webkit-details-marker,
 .everyone > summary::-webkit-details-marker {
   display: none;
 }
 
-.everyone > summary::before {
-  content: '▸';
+.tips > summary::after,
+.everyone > summary::after {
+  content: '+';
+  margin-left: auto;
+  font-size: var(--text-lg);
 }
 
-.everyone[open] > summary::before {
-  content: '▾';
+.tips[open] > summary::after,
+.everyone[open] > summary::after {
+  content: '–';
 }
 
-.everyone .meters {
-  margin-top: var(--space-2);
+.tips .hint {
+  margin-bottom: var(--space-5);
 }
 
-.meters::before {
-  content: 'Offers each visitor needed today';
-  font-size: var(--text-xs);
-  color: var(--color-ink-soft);
-  margin-bottom: var(--space-1);
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4);
-}
-
-.note-form {
+.notes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  margin-top: var(--space-5);
-  padding: var(--space-4);
-  background: var(--color-highlight);
-  border: var(--border);
-}
-
-.note-preview {
-  margin: 0;
-}
-
-.result .note-hint {
-  margin: 0;
-  font-size: var(--text-xs);
-  color: var(--color-ink-soft);
-}
-
-.note-actions {
-  display: flex;
-  align-items: center;
   gap: var(--space-4);
 }
 
-.next-step {
+.notes .sticky {
+  --tilt: 0deg !important;
+}
+
+/* ------------------------------------------------------------------ */
+/* Result: the reward card, the outcome, Share, then the sub            */
+/* ------------------------------------------------------------------ */
+
+.result {
+  display: flex;
+  flex-direction: column;
+}
+
+.result[hidden] {
+  display: none;
+}
+
+/* The reward card: the creature beside who it is, then its field facts.
+   The stage already shows it big, so the card stays compact. */
+.reward {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0 var(--space-6);
+  margin: 0 0 var(--space-7);
+  padding: var(--space-6);
+  text-align: left;
+  background: var(--color-highlight);
+  border: var(--border);
+  box-shadow: var(--shadow-md);
+}
+
+.reward .reveal-art {
+  width: 112px;
+  height: 112px;
+  margin: 0;
+  padding: 0;
+  align-items: center;
+}
+
+.reward-body {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--space-4);
-  margin-top: var(--space-5);
-  padding-top: var(--space-5);
-  border-top: 1px dashed var(--color-paper-line);
+  min-width: 0;
 }
 
-#home {
-  display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 200 / 128;
-  cursor: pointer;
+.reward-kicker {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-title);
+  color: var(--color-ink-soft);
 }
 
-.atlas {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: var(--space-5);
+.reward .reveal-name {
+  margin: var(--space-2) 0 var(--space-3);
+  font-size: var(--text-xl);
 }
 
-/* First-offer coaching rides along in the status caption on the world. */
-.coach-line {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  margin-top: var(--space-3);
-  padding-top: var(--space-3);
-  border-top: 1px dashed var(--color-paper-line);
-  font-size: var(--text-sm);
+.reward .rarity {
+  margin: 0;
 }
 
-.status .button {
-  margin-top: var(--space-3);
+.reward .ribbons {
+  align-items: flex-start;
+  margin: var(--space-4) 0 0;
 }
 
-/* Result: one clear action (share), then everything else small. */
+.reward .stamp-big {
+  display: none;
+}
+
+.reward .ribbon {
+  font-size: var(--text-xs);
+}
+
+.reward .facts {
+  grid-column: 1 / -1;
+  margin: var(--space-6) 0 0;
+}
+
+.result-title {
+  margin: 0;
+  font-size: var(--text-xl);
+}
+
+.result-copy {
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-md);
+  line-height: 1.45;
+}
+
 .answer-line {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
-  margin: var(--space-4) 0 0;
+  margin: var(--space-5) 0 0;
 }
 
 .answer-label {
+  flex-basis: 100%;
   font-size: var(--text-sm);
   color: var(--color-ink-soft);
-}
-
-@container (max-width: 480px) {
-  .answer-label {
-    flex-basis: 100%;
-  }
 }
 
 .lure-chip {
@@ -383,72 +482,72 @@
 
 .share-box {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: 1fr auto;
   align-items: center;
-  gap: var(--space-5);
-  margin-top: var(--space-5);
+  gap: var(--space-3) var(--space-6);
+  margin-top: var(--space-6);
 }
 
-/* After sharing, the link to your reply sits right under the button. */
-.share-box:has(.share-link:not([hidden])) {
-  row-gap: var(--space-2);
-}
-
-.share-box:has(.share-link:not([hidden])) .share-main {
-  grid-column: 1;
-  grid-row: 1;
-  align-self: end;
-}
-
-.share-box:has(.share-link:not([hidden])) .share-preview {
-  grid-column: 2;
-  grid-row: 1 / span 2;
+.share-main {
+  width: 100%;
 }
 
 .share-box .share-link {
   grid-column: 1;
-  grid-row: 2;
-  align-self: start;
+  margin: 0;
   justify-self: start;
 }
 
-/* Desktop: the tip form opens above the naming card; keep them apart. */
-.result-side .note-form:not([hidden]) {
-  margin-bottom: var(--space-5);
-}
-
 .share-preview {
+  grid-column: 2;
+  grid-row: 1 / span 2;
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 3px;
   margin: 0;
-  font-size: var(--text-sm);
-  line-height: 1.1;
 }
 
 .share-label {
-  white-space: nowrap;
   font-size: var(--text-xs);
   color: var(--color-ink-soft);
-  margin-bottom: var(--space-2);
+  margin-bottom: var(--space-1);
 }
 
-.actions-compact {
-  margin-top: var(--space-4);
+.share-row {
+  display: flex;
+  gap: 3px;
 }
 
-.actions-compact .button {
+.share-row .mark {
+  width: 14px;
+  height: 14px;
+  font-size: 10px;
+}
+
+/* The sub's shared goal: one line and a bar. */
+.sub-goal {
+  margin-top: var(--space-6);
+}
+
+.sub-goal-copy {
+  margin: 0 0 var(--space-3);
   font-size: var(--text-sm);
-  padding: var(--space-3) var(--space-4);
+  line-height: 1.45;
 }
 
-/* Name it: the community part of the result, set apart like a card. */
+.sub-goal-track .meter-fill {
+  background: var(--color-curious);
+}
+
+.sub-goal.is-met .meter-fill {
+  background: var(--color-rarity-legendary);
+}
+
+/* Help the sub: three short rows. */
 .naming {
-  margin: var(--space-6) 0 var(--space-5);
-  padding: var(--space-5);
-  background: var(--color-highlight);
-  border: var(--border);
-  box-shadow: var(--shadow-md);
+  margin-top: var(--space-7);
+  padding-top: var(--space-7);
+  border-top: var(--border);
 }
 
 .naming[aria-busy='true'] {
@@ -456,46 +555,26 @@
   pointer-events: none;
 }
 
-.naming-title {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
+.help-row + .help-row {
+  margin-top: var(--space-6);
+  padding-top: var(--space-6);
+  border-top: 1px dashed var(--color-paper-line);
+}
+
+.help-row-title {
   margin: 0 0 var(--space-2);
   font-size: var(--text-md);
 }
 
-/* Help the sub: one card, three numbered steps. */
-.help-title {
-  margin: 0 0 var(--space-4);
-  font-size: var(--text-lg);
+.help-copy {
+  margin: 0 0 var(--space-5);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  color: var(--color-ink-soft);
 }
 
-.step-no {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  font-size: var(--text-xs);
-  color: var(--color-highlight);
-  background: var(--color-ink);
-}
-
-.tip-step {
-  margin-top: var(--space-5);
-  padding-top: var(--space-5);
-  border-top: 1px dashed var(--color-paper-line);
-}
-
-.naming .note-form {
-  margin-top: var(--space-2);
-  padding: 0;
-  background: none;
-  border: 0;
-}
-
-.result .naming-copy {
-  margin: 0 0 var(--space-4);
+.help-copy strong {
+  color: var(--color-ink);
 }
 
 .name-chips {
@@ -512,12 +591,13 @@
 .name-chip {
   display: inline-flex;
   align-items: baseline;
-  gap: var(--space-2);
+  gap: var(--space-3);
   min-height: var(--tap-target);
-  padding: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-5);
   font: inherit;
+  font-size: var(--text-sm);
   color: var(--color-ink);
-  background: var(--color-paper);
+  background: var(--color-highlight);
   border: var(--border);
   cursor: pointer;
 }
@@ -539,35 +619,27 @@
   opacity: 1;
   background: var(--color-loves);
   color: var(--color-highlight);
-  border-color: var(--color-ink);
-}
-
-.place-vote {
-  margin-top: var(--space-5);
-  padding-top: var(--space-5);
-  border-top: 1px dashed var(--color-paper-line);
 }
 
 .name-rank,
 .name-votes {
   font-size: var(--text-xs);
-  color: inherit;
-  opacity: 0.7;
+  opacity: 0.75;
 }
 
 .name-form {
   display: flex;
-  gap: var(--space-3);
+  gap: var(--space-4);
 }
 
 .name-input {
   flex: 1;
   min-width: 0;
   min-height: var(--tap-target);
-  padding: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-5);
   font: inherit;
   color: var(--color-ink);
-  background: var(--color-paper);
+  background: var(--color-highlight);
   border: var(--border);
 }
 
@@ -576,8 +648,50 @@
   outline-offset: 1px;
 }
 
-.link-button {
+.name-error {
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.name-error::before {
+  content: '! ';
+  color: var(--color-loves);
+}
+
+.note-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
   margin-top: var(--space-4);
+}
+
+.note-form[hidden] {
+  display: none;
+}
+
+.note-preview {
+  margin: 0;
+}
+
+.note-hint {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--color-ink-soft);
+}
+
+.note-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.note-actions .link-button {
+  margin: 0;
+}
+
+.link-button {
+  margin-top: var(--space-5);
   padding: var(--space-2) 0;
   font: inherit;
   font-size: var(--text-sm);
@@ -589,17 +703,48 @@
   cursor: pointer;
 }
 
-.naming-copy strong {
-  font-weight: 700;
+.link-button:hover {
+  color: var(--color-ink);
 }
 
-.result .tomorrow {
-  margin: var(--space-4) 0 0;
+/* How everyone did: folded; the numbers and the thread, one tap away. */
+.everyone {
+  margin-top: var(--space-7);
+}
+
+.everyone[open] {
+  padding-bottom: var(--space-5);
+}
+
+.meters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-6);
+}
+
+.meters::before {
+  content: 'Offers each visitor needed';
+  font-size: var(--text-xs);
+  color: var(--color-ink-soft);
+  margin-bottom: var(--space-2);
+}
+
+.friends-today {
+  margin: 0 0 var(--space-5);
   font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.friends-label {
   color: var(--color-ink-soft);
 }
 
-.notes {
+.thread-quotes[hidden] {
+  display: none;
+}
+
+.quotes {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -608,143 +753,47 @@
   gap: var(--space-4);
 }
 
-.journal {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
-  gap: var(--space-4);
-}
-
-.legend {
-  list-style: none;
-  padding: 0;
+.quote {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-4) var(--space-5);
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--color-ink);
+  text-align: left;
+  background: var(--color-highlight);
+  border: 0;
+  border-left: 4px solid var(--color-ink);
+  cursor: pointer;
 }
 
-.legend li {
-  display: flex;
-  gap: var(--space-4);
-  align-items: center;
+.quote:hover,
+.quote:focus-visible {
+  background: var(--color-sticky);
 }
 
-/* Small phones: seven lures in one row would clip their names, so the
-   basket wraps to two rows (4 + 3), and the world may be a little shorter. */
-@media (max-width: 389px) {
-  .shell {
-    --frame-min: calc(100cqw / 2);
-    padding: var(--space-5);
-    gap: var(--space-5);
-  }
-
-  .basket {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
+.quote-meta {
+  font-size: var(--text-xs);
+  color: var(--color-ink-soft);
 }
 
-/* Wide windows (desktop modal): a game screen. The world fills the window
-   above a compact toolbar; tools stay at the bottom, read left to right. */
-@media (min-width: 860px) {
-  #panel-journal .frame {
-    max-width: 640px;
-    margin-inline: auto;
-  }
+.quotes > li:nth-child(n + 4) {
+  display: none;
+}
 
-  .atlas {
-    grid-template-columns: repeat(4, 1fr);
-  }
+.result-footer {
+  margin-top: var(--space-6);
+  padding-top: var(--space-6);
+  border-top: var(--border);
+}
 
-  /* A finished day reads as one centered column, not a 1000 px line. */
-  #panel-play:not([hidden]):has(#result:not([hidden])) {
-    align-items: center;
-  }
-
-  #panel-play:has(#result:not([hidden])) > .result,
-  #panel-play:has(#result:not([hidden])) > .history {
-    width: min(100%, 1040px);
-  }
-
-  /* Desktop: your day on the left, the sub's naming and next steps on the right. */
-  .result:not([hidden]) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: var(--space-7);
-    align-items: start;
-  }
-
-  .result-side .naming {
-    margin-top: 0;
-  }
-
-  /* One centered game, as wide as the window allows while the world keeps a
-     calm shape (at most about 1.9 : 1); the rest is the place's color. */
-  .shell {
-    --frame-min: 320px;
-    --frame-banner: clamp(200px, 34dvh, 340px);
-    --tools-height: 260px; /* titlebar, tabs, toolbar and padding, for the width only */
-    max-width: min(1440px, calc((100dvh - var(--tools-height)) * 1.9 + 2 * var(--space-7)));
-    padding: var(--space-7);
-  }
-
-  #scene {
-    --scene-fit: contain;
-  }
-
-  /* Your home fits on screen with the Friends list starting below it. */
-  #panel-journal .frame {
-    max-width: calc(48dvh * 200 / 128);
-    margin-inline: auto;
-  }
-
-  /* One toolbar row: pick lures, then your 3 spots and Offer. */
-  #play-area {
-    display: grid;
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-    column-gap: var(--space-6);
-    align-items: stretch;
-  }
-
-  #play-area .dish-row {
-    grid-column: 1;
-    grid-row: 2;
-    margin-top: 0;
-  }
-
-  /* The field note is one slim line across the top, not a tall empty box. */
-  #play-area .field-note {
-    grid-column: 1 / -1;
-    grid-row: 1;
-    margin-bottom: var(--space-3);
-  }
-
-  #play-area .basket {
-    grid-column: 2;
-    grid-row: 2;
-  }
-
-  /* Spots as tall as the lure tiles, so the toolbar reads as one row. */
-  #play-area .dish {
-    grid-auto-rows: 1fr;
-  }
-
-  #play-area .slot {
-    height: 100%;
-  }
-
-  #play-area .slot.is-filled canvas {
-    width: 56px;
-    height: auto;
-    image-rendering: pixelated;
-  }
-
-  #play-area .legend-line {
-    grid-column: 1 / -1;
-    grid-row: 3;
-  }
-
-  .panel {
-    padding: var(--space-4) var(--space-5);
-  }
+.tomorrow {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  color: var(--color-ink-soft);
 }
 
 .countdown {
@@ -752,80 +801,118 @@
   font-variant-numeric: tabular-nums;
 }
 
-.result .name-error {
-  margin: var(--space-2) 0 0;
+.result-footer .actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-6);
+  margin-top: var(--space-5);
+}
+
+.result-footer .actions .link-button {
+  margin: 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* Home: the yard, then one collection at a time                        */
+/* ------------------------------------------------------------------ */
+
+#home {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 200 / 128;
+  cursor: pointer;
+}
+
+.yard {
+  box-shadow: none;
+}
+
+.segments {
+  display: flex;
+  margin: var(--space-7) 0 var(--space-6);
+  border: var(--border);
+}
+
+.segment {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  min-height: var(--tap-target);
+  padding: var(--space-3) var(--space-4);
+  font-family: var(--font-display);
   font-size: var(--text-sm);
-  font-weight: 700;
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border: 0;
+  cursor: pointer;
+}
+
+.segment + .segment {
+  border-left: var(--border);
+}
+
+.segment[aria-selected='true'] {
+  color: var(--color-highlight);
+  background: var(--color-ink);
+}
+
+.segment .count {
+  padding: 0;
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  background: none;
+  border: 0;
+  opacity: 0.75;
+}
+
+.view[hidden] {
+  display: none;
+}
+
+.rank {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-5);
+  margin: 0 0 var(--space-6);
+  font-size: var(--text-sm);
+}
+
+.rank[hidden] {
+  display: none;
+}
+
+.rank-text {
+  color: var(--color-ink-soft);
+}
+
+.rank-text strong {
   color: var(--color-ink);
 }
 
-.result .name-error::before {
-  content: '! ';
-  color: var(--color-loves);
+.rank .link-button {
+  margin: 0;
 }
 
-/* Short phones: the caption on the world stays small so the nook shows. */
-@media (max-height: 640px) {
-  .scene-window .status {
-    margin: var(--space-3);
-    padding: var(--space-1) var(--space-3);
-    font-size: var(--text-xs);
-  }
-
-  .scene-window .hud {
-    margin: var(--space-3);
-  }
+.journal {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: var(--space-5);
 }
 
-#place-name {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 0;
+.card .card-meta,
+.card .card-date {
+  color: inherit;
+  opacity: 1;
 }
 
-/* Small phones: a tighter wordmark so the place name fits in full. */
-@media (max-width: 430px) {
-  .scene-window .window-titlebar {
-    gap: var(--space-2);
-    padding-inline: var(--space-3);
-  }
-
-  .scene-window .window-title {
-    padding: 0 var(--space-2);
-    font-size: var(--text-md);
-    letter-spacing: 1px;
-  }
-
-  .scene-window .window-meta {
-    padding: 0 var(--space-2);
-    font-size: var(--text-xs);
-  }
-}
-
-/* The sub's shared goal: one gold bar everyone fills together. */
-.sub-goal {
-  margin: var(--space-4) 0 0;
-  padding: var(--space-3) var(--space-4);
-  background: var(--color-sticky);
-  border: 1px dashed var(--color-rarity-legendary);
-}
-
-.result .sub-goal-copy {
-  margin: 0 0 var(--space-2);
-  font-size: var(--text-sm);
-}
-
-.sub-goal-track .meter-fill {
-  background: var(--color-curious);
-}
-
-.sub-goal.is-met {
-  border-style: solid;
-}
-
-.sub-goal.is-met .meter-fill {
-  background: var(--color-rarity-legendary);
+.card.card-dark {
+  color: var(--color-highlight);
 }
 
 /* A day the sub reached its goal: the card is gold for everyone. */
@@ -834,239 +921,35 @@
   box-shadow: inset 0 0 0 2px var(--color-curious), var(--shadow-sm);
 }
 
-.card-gold::after {
-  content: '★';
-  position: absolute;
-  top: var(--space-2);
-  left: var(--space-3);
-  color: var(--color-rarity-legendary);
-  text-shadow: 1px 1px 0 var(--color-ink);
-}
-
-/* In the reveal card the wanted lures are icons only, so they fit one line. */
-.reveal dd.answer-line {
-  gap: var(--space-2);
-}
-
-.reveal dd.answer-line .lure-chip {
-  padding: var(--space-1);
-}
-
-.reveal dd.answer-line .lure-chip > span {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-
-/* The first load failed: the place and one retry, nothing to tap that can't work. */
-.is-offline .hud,
-.is-offline .tabs,
-.is-offline .panel {
-  display: none;
-}
-
-/* Phones and narrow windows: one column. The things to do come first (share,
-   the sub goal, Help the sub), then what others did: who befriended it, the
-   thread's top comments, and the day's numbers. */
-@media (max-width: 859px) {
-  .result:not([hidden]) {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .result-main,
-  .result-side {
-    display: contents;
-  }
-
-  .reward { order: 0; }
-  #result-title { order: 1; }
-  #result-copy { order: 2; }
-  .answer-line { order: 3; }
-  .share-box { order: 4; }
-  .sub-goal { order: 5; }
-  .naming { order: 6; }
-  .note-form { order: 7; }
-  .everyone { order: 8; }
-  .actions-compact { order: 9; }
-  .result .tomorrow { order: 10; }
-}
-
-.result .friends-today {
-  margin: var(--space-4) 0 0;
-  font-size: var(--text-sm);
-}
-
-.friends-label {
-  color: var(--color-ink-soft);
-}
-
-@media (max-width: 859px) {
-  .result .friends-today { order: 8; }
-}
-
-/* Twist days wear a small badge on the world, beside offers left. */
-.scene-window .hud {
-  display: flex;
-  align-items: center;
-}
-
-.twist-badge {
-  padding: 0 var(--space-3);
-  font-family: var(--font-display);
-  font-size: var(--text-xs);
-  color: var(--color-ink);
-  background: var(--color-curious);
-  border: var(--border);
-  white-space: nowrap;
-}
-
-.intro-twist {
-  padding: var(--space-3) var(--space-4);
-  margin-inline: var(--space-6);
-  background: var(--color-sticky);
-  border: 1px dashed var(--color-ink-soft);
-}
-
-/* The nookling's nature, as a field note above the basket. */
-.field-note {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-2);
-  margin: 0 0 var(--space-4);
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--text-sm);
-  background: var(--color-sticky);
-  border: 1px dashed var(--color-ink-soft);
-}
-
-.field-note-label {
-  padding: 0 var(--space-2);
-  font-family: var(--font-display);
-  font-size: var(--text-xs);
-  color: var(--color-highlight);
-  background: var(--color-ink);
-}
-
-
-/* Short phones: tighten the how-to-play card and keep "Let's go" in reach. */
-#intro[open] {
-  display: flex;
-  flex-direction: column;
-}
-
-#intro > * {
-  flex-shrink: 0;
-}
-
-#intro > .steps {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  padding-bottom: var(--space-2);
-}
-
-@media (max-height: 640px) {
-  #intro .steps {
-    gap: var(--space-3);
-    padding-top: var(--space-4);
-  }
-
-  #intro .steps li {
-    grid-template-columns: minmax(80px, max-content) 1fr;
-    gap: var(--space-3);
-    font-size: var(--text-sm);
-  }
-
-  #intro .modal-cta {
-    margin-block: var(--space-3) var(--space-4);
-  }
-}
-
-/* Phones: the caption docks under the world as a strip, so it never covers
-   the nook or the path. Wide screens keep it floating on the scene. */
-@media (max-width: 600px) {
-  .scene-window {
-    grid-template-rows: auto 1fr auto;
-  }
-
-  .scene-window .status,
-  .shell:has(#result:not([hidden])) .scene-window .status {
-    grid-area: 3 / 1;
-    align-self: stretch;
-    justify-self: stretch;
-    max-width: none;
-    margin: 0;
-    border: 0;
-    border-top: var(--border);
-    box-shadow: none;
-  }
-}
-
-/* The sub's field guide: one slim row per named nookling. */
-.rank {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  margin-bottom: var(--space-3);
-}
-
-.rank[hidden] {
-  display: none;
-}
-
-/* Preview of the user flair, shaped like a flair pill next to a username. */
-.rank-flair {
-  padding: 2px var(--space-3);
-  border-radius: 999px;
-  background: #46632f;
-  color: #f4f0e2;
-  font-size: var(--text-sm);
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.rank-next {
-  flex: 1 1 10rem;
-  color: var(--color-ink-soft);
-  font-size: var(--text-sm);
-}
-
 .guide {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-3);
 }
 
 .guide-row {
   display: flex;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-5);
   width: 100%;
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4);
   color: var(--color-ink);
   font: inherit;
   text-align: left;
-  background: var(--color-paper);
-  border: 1px dashed var(--color-paper-line);
+  background: var(--color-highlight);
+  border: 1px solid var(--color-paper-line);
 }
 
 button.guide-row {
-  border-style: solid;
-  border-color: var(--color-ink);
   cursor: pointer;
 }
 
 button.guide-row:hover,
 button.guide-row:focus-visible {
-  background: var(--color-highlight);
+  border-color: var(--color-ink);
 }
 
 .guide-row.is-gold {
@@ -1083,6 +966,7 @@ button.guide-row:focus-visible {
 .guide-text {
   display: flex;
   flex-direction: column;
+  gap: var(--space-1);
   min-width: 0;
   flex: 1;
 }
@@ -1099,105 +983,42 @@ button.guide-row:focus-visible {
 
 .guide-mine {
   flex: none;
-  padding: 0 var(--space-2);
-  font-family: var(--font-display);
-  font-size: var(--text-xs);
-  border: var(--border);
-  background: var(--color-highlight);
-}
-
-/* Journal card text reads in full ink on any ground; light ink on dark ones. */
-.card .card-meta,
-.card .card-date {
-  color: inherit;
-  opacity: 1;
-}
-
-.card.card-dark {
-  color: var(--color-highlight);
-}
-
-/* Short phones: a shorter world, so the basket and Offer start on screen. */
-@media (max-height: 640px) {
-  .shell {
-    --frame-min: calc(100cqw * 0.4);
-  }
-
-  #reveal .reveal-art {
-    padding-block: var(--space-2) 0;
-  }
-}
-
-/* Narrow phones: the twist badge shrinks to its tag, so the HUD keeps to
-   one line. */
-.twist-tag {
-  display: none;
-}
-
-@media (max-width: 360px) {
-  .scene-window .hud .twist-full {
-    display: none;
-  }
-
-  .scene-window .hud .twist-tag {
-    display: inline;
-  }
-}
-
-.scene-window .hud-label {
-  white-space: nowrap;
-}
-
-/* From the comments: the thread's top replies, each a tap back to Reddit. */
-.thread-quotes {
-  margin: var(--space-5) 0 0;
-}
-
-.thread-quotes-title {
-  margin: 0 0 var(--space-3);
-  font-size: var(--text-md);
-}
-
-.quotes {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.quote {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  width: 100%;
-  padding: var(--space-3) var(--space-4);
-  font: inherit;
-  font-size: var(--text-sm);
-  color: var(--color-ink);
-  text-align: left;
-  background: var(--color-highlight);
-  border: var(--border);
-  border-left-width: 6px;
-  cursor: pointer;
-}
-
-.quote:hover,
-.quote:focus-visible {
-  background: var(--color-sticky);
-}
-
-.quote-meta {
   font-size: var(--text-xs);
   color: var(--color-ink-soft);
 }
 
-@media (max-width: 859px) {
-  .result .thread-quotes { order: 8; }
+.atlas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
 }
 
-/* Four-spot Friday's example dish is wider: the icon column grows to fit it. */
+/* ------------------------------------------------------------------ */
+/* Dialogs and ribbons                                                 */
+/* ------------------------------------------------------------------ */
+
+.intro-twist {
+  padding: var(--space-4) var(--space-5);
+  margin-inline: var(--space-6);
+  background: var(--color-sticky);
+}
+
+#intro[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+#intro > * {
+  flex-shrink: 0;
+}
+
+#intro > .steps {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: var(--space-2);
+}
+
 #intro .steps li {
   grid-template-columns: minmax(84px, max-content) 1fr;
 }
@@ -1206,152 +1027,181 @@ button.guide-row:focus-visible {
   padding-inline: var(--space-2);
 }
 
-/* A heart carried over from your last offer: the lure stays in its spot. */
-.slot {
-  position: relative;
-}
-
-.slot-kept {
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 14px;
-  height: 14px;
-  font-size: var(--text-2xs);
-  pointer-events: none;
-}
-
-/* Tile badges sit inside the tile's corners, so neighbors never collide. */
-.tile .tile-known {
-  top: 2px;
-  left: 2px;
-}
-
-.tile .tile-order {
-  top: 2px;
-  right: 2px;
-}
-
-/* Wide screens: tips sit flat, one per row, so tilted strips never overlap. */
-@media (min-width: 860px) {
-  .notes .sticky {
-    --tilt: 0deg !important;
-  }
-}
-
-
-.slot.is-nudge {
-  animation: nudge var(--duration-slow) var(--ease-pop);
-}
-
-/* A fast solve gets its own ribbon. */
 .ribbon-sharp {
   color: var(--color-ink);
   background: var(--color-curious);
 }
 
-/* A new field rank, in the flair's own green. */
 .ribbon-rank {
-  color: #f4f0e2;
-  background: #46632f;
+  color: var(--color-highlight);
+  background: var(--color-rarity-uncommon);
 }
 
-/* A picked lure lands at once: no blank beat that reads as a missed tap. */
-.slot.is-filled canvas {
-  animation: drop-in-quick var(--duration-fast) var(--ease-pop);
+/* The first load failed: the place and one retry, nothing to tap that can't work. */
+.is-offline .hud,
+.is-offline .board {
+  display: none;
 }
 
-@keyframes drop-in-quick {
-  from {
-    opacity: 0.6;
-    transform: translateY(-4px) scale(0.9);
+/* ------------------------------------------------------------------ */
+/* Phones                                                              */
+/* ------------------------------------------------------------------ */
+
+@media (max-width: 859px) {
+  .shell {
+    --pad: var(--space-5);
+    --gap: var(--space-5);
+    --stage-height: clamp(220px, 40dvh, 460px);
+  }
+
+  .panel {
+    padding: var(--space-6) var(--space-5);
+  }
+
+  .basket {
+    gap: var(--space-2);
+  }
+
+  /* Once the day is done, the stage steps back a little for the card. */
+  .shell:has(#result:not([hidden])) {
+    --stage-height: clamp(200px, 34dvh, 360px);
+  }
+
+  /* Home has its own scene (the yard), so today's stage steps aside. */
+  .shell:has(#panel-journal:not([hidden])) .stage {
+    display: none;
   }
 }
 
-/* Short phones: the how-to's steps fade at the bottom, so it reads as scrollable. */
-@media (max-height: 640px) {
-  #intro > .steps {
-    padding-bottom: var(--space-7);
-    mask-image: linear-gradient(to bottom, #000 calc(100% - var(--space-7)), transparent);
+/* Small phones: seven lures wrap 4 + 3, and the stage gives a little. */
+@media (max-width: 389px) {
+  .shell {
+    --pad: var(--space-5);
+    --gap: var(--space-5);
+  }
+
+  .basket {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .panel {
+    padding: var(--space-6) var(--space-5);
   }
 }
 
-/* Short phones: offers left shrinks to its pips and sits on the ground at the
-   bottom corner, so it never covers the nook in the middle of the world. */
-@media (max-height: 640px) and (max-width: 600px) {
-  .scene-window .hud {
-    align-self: end;
-    gap: var(--space-3);
-    margin: var(--space-2);
-    padding: var(--space-1) var(--space-3);
+@media (max-width: 430px) {
+  .stage .window-titlebar {
+    gap: var(--space-2);
+    padding-inline: var(--space-3);
   }
 
-  .scene-window .hud-label {
+  .stage .window-title {
+    padding: 0 var(--space-2);
+    font-size: var(--text-md);
+    letter-spacing: 1px;
+  }
+
+  .stage .window-meta {
+    padding: 0 var(--space-2);
+    font-size: var(--text-xs);
+  }
+}
+
+@media (max-width: 360px) {
+  .stage .hud .twist-full {
+    display: none;
+  }
+
+  .stage .hud .twist-tag {
+    display: inline;
+  }
+}
+
+/* Short phones: the stage and status give way so the basket starts on screen. */
+@media (max-height: 700px) and (max-width: 859px) {
+  .shell {
+    --stage-height: clamp(200px, 40dvh, 400px);
+  }
+
+  .status {
+    padding: var(--space-4) var(--space-5);
+    min-height: 0;
+    font-size: var(--text-sm);
+  }
+
+  .stage .hud-label {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
-    white-space: nowrap;
   }
-}
 
-/* The smallest phones: the wordmark gives way so the place name fits whole. */
-@media (max-width: 340px) {
-  .scene-window .window-title {
-    letter-spacing: 0;
+  #intro .steps {
+    gap: var(--space-3);
+    padding-top: var(--space-4);
+  }
+
+  #intro .steps li {
+    grid-template-columns: minmax(80px, max-content) 1fr;
+    gap: var(--space-3);
     font-size: var(--text-sm);
   }
 
-  .scene-window .window-titlebar {
-    gap: var(--space-1);
-    padding-inline: var(--space-2);
+  #intro .modal-cta {
+    margin-block: var(--space-3) var(--space-4);
   }
 }
 
-/* Wild Saturday: 8 lures. Wide screens fit them in one row; phones get a
-   tidy 4 + 4. */
-.basket.is-eight {
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-}
+/* ------------------------------------------------------------------ */
+/* Wide windows (the desktop modal and fullscreen): side by side        */
+/* ------------------------------------------------------------------ */
 
-/* The torn-out field note: a ragged bottom edge and no hint. */
-.field-note.is-torn {
-  color: var(--color-ink-soft);
-  background: var(--color-paper);
-  clip-path: polygon(0 0, 100% 0, 100% 82%, 94% 100%, 86% 84%, 76% 100%, 66% 86%, 55% 100%, 44% 84%, 33% 100%, 22% 86%, 12% 100%, 4% 84%, 0 92%);
-  padding-bottom: var(--space-3);
-}
+@media (min-width: 860px) {
+  .shell {
+    --pad: var(--space-7);
+    --gap: var(--space-7);
+    max-width: 1480px;
+    height: 100dvh;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(380px, 1fr);
+  }
 
-@media (max-width: 599px) {
+  .stage .scene-frame {
+    flex: 1;
+    height: auto;
+  }
+
+  .board {
+    overflow: hidden;
+  }
+
+  .board .panel {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--space-7);
+  }
+
+  .stage .status {
+    min-height: calc(2 * 1.4em + 2 * var(--space-5));
+  }
+
+  .atlas {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* The board is narrow and tall: bigger lure tiles, four to a row. */
+  .basket,
   .basket.is-eight {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-4);
   }
 }
 
-/* Eight tiles in one toolbar row: "Pinecone" needs the label a touch smaller. */
-@media (min-width: 600px) {
-  @container (max-width: 480px) {
-    .basket.is-eight .tile {
-      font-size: 10px;
-      letter-spacing: -0.06em;
-    }
-  }
-}
-
-/* Short phones: a slimmer field note, so the basket and dish come up sooner. */
-@media (max-height: 640px) and (max-width: 600px) {
-  .field-note {
-    margin-bottom: var(--space-3);
-    padding: var(--space-1) var(--space-3);
-    font-size: var(--text-xs);
-  }
-}
-
-/* Phones: two comments are enough to show the thread is alive; the rest is
-   a tap away on Reddit. Keeps the result from becoming a wall. */
-@media (max-width: 859px) {
-  .quotes > li:nth-child(n + 3) {
-    display: none;
+@media (min-width: 1200px) {
+  .shell {
+    grid-template-columns: minmax(0, 1.6fr) minmax(420px, 1fr);
   }
 }

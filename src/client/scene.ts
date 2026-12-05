@@ -27,6 +27,24 @@ const EYE_ROW = 18;
 type Bubble = { reaction: Reaction; until: number };
 type Flying = { lure: Lure; start: number; duration: number };
 type Sparkle = { x: number; y: number; phase: number };
+/** Small living details that make a place feel inhabited. */
+type Critter = 'butterfly' | 'firefly' | 'leaf' | 'mote';
+type Ambient = { kind: Critter; x: number; y: number; phase: number; speed: number; color: string };
+
+const AMBIENT_BY_PLACE: Record<string, Critter> = {
+  Meadow: 'butterfly',
+  'Berry thicket': 'butterfly',
+  Riverbank: 'butterfly',
+  'Mushroom grove': 'firefly',
+  'Paddy at dusk': 'firefly',
+  'Lantern hollow': 'firefly',
+  'Crystal hollow': 'firefly',
+  'Mossy ruins': 'firefly',
+  'Autumn lane': 'leaf',
+  'Birch wood': 'leaf',
+};
+const BUTTERFLY_COLORS = ['#fffaf0', '#ffd23f', '#ff9db2', '#a9d8ff'];
+const LEAF_COLORS = ['#e8843a', '#d65a2c', '#f0b43c'];
 
 const BUBBLES: Record<Reaction, { art: string[]; color: string }> = {
   loves: { color: '#ff5a5f', art: ['.xx.xx.', 'xxxxxxx', 'xxxxxxx', '.xxxxx.', '..xxx..', '...x...'] },
@@ -82,6 +100,7 @@ export class Scene {
   private bubble: Bubble | undefined;
   private flying: Flying | undefined;
   private readonly sparkles: Sparkle[] = [];
+  private readonly ambient: Ambient[] = [];
   private readonly creatureCache = new Map<Expression, Grid>();
   private readonly silhouetteCache = new Map<Expression, Grid>();
 
@@ -100,6 +119,20 @@ export class Scene {
     const random = createRandom(hashString(`sparkle:${seed}`));
     for (let index = 0; index < (rare ? 7 : 0); index += 1) {
       this.sparkles.push({ x: random() * 40 - 4, y: random() * 30 - 6, phase: random() });
+    }
+    const kind = AMBIENT_BY_PLACE[day.place.name] ?? 'mote';
+    const life = createRandom(hashString(`ambient:${seed}`));
+    const count = kind === 'firefly' ? 9 : kind === 'mote' ? 7 : 4;
+    for (let index = 0; index < count; index += 1) {
+      const palette = kind === 'butterfly' ? BUTTERFLY_COLORS : kind === 'leaf' ? LEAF_COLORS : ['#fff3a8'];
+      this.ambient.push({
+        kind,
+        x: life(),
+        y: life(),
+        phase: life(),
+        speed: 0.6 + life() * 0.8,
+        color: palette[Math.floor(life() * palette.length)] ?? '#fffaf0',
+      });
     }
     this.resize();
     new ResizeObserver(() => this.resize()).observe(canvas);
@@ -127,7 +160,11 @@ export class Scene {
       // Cover crops the sides to fill a tall frame, but never below MIN_COLS
       // across; any height left over shows more of the place above and below.
       const cover = Math.min(Math.max(width / WORLD_WIDTH, height / WORLD_HEIGHT), width / MIN_COLS);
-      this.scale = fit === 'cover' ? Math.max(contain, cover) : contain;
+      // `--scene-zoom` brings the camera closer to the nook, so the nookling
+      // is the biggest thing on screen; it never shows fewer than
+      // MIN_COLS / zoom art pixels across.
+      const zoom = Math.max(1, Number.parseFloat(getComputedStyle(this.canvas).getPropertyValue('--scene-zoom')) || 1);
+      this.scale = fit === 'cover' ? Math.min(Math.max(contain, cover) * zoom, (width * zoom) / MIN_COLS) : contain;
     } else {
       this.scale = width / WORLD_WIDTH;
       height = Math.round(WORLD_HEIGHT * this.scale);
@@ -321,6 +358,8 @@ export class Scene {
       headTop = top;
     }
 
+    this.paintAmbient(time);
+
     // Rare nooklings twinkle once you can see their colors.
     if (this.sparkles.length && (this.befriended || this.reveal >= 0.5)) {
       ctx.fillStyle = this.day.creature.rarity === 'legendary' ? '#ffd23f' : '#fffaf0';
@@ -360,6 +399,71 @@ export class Scene {
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     requestAnimationFrame((next) => this.frame(next));
+  }
+
+  /**
+   * Butterflies, fireflies, falling leaves or drifting motes, in the part
+   * of the place that is on screen, kept clear of the nook.
+   */
+  private paintAmbient(time: number): void {
+    if (motion.reduced || !this.ambient.length) return;
+    const ctx = this.ctx;
+    const s = this.scale;
+    const x0 = -this.offsetX / s;
+    const y0 = -this.offsetY / s;
+    const w = this.canvas.width / s;
+    const h = this.canvas.height / s;
+    const px = (x: number, y: number) => ctx.fillRect(Math.round(x) * s, Math.round(y) * s, Math.ceil(s), Math.ceil(s));
+    for (const critter of this.ambient) {
+      const t = time / 1000;
+      let x: number;
+      let y: number;
+      if (critter.kind === 'leaf') {
+        const fall = (t * 0.06 * critter.speed + critter.phase) % 1;
+        x = x0 + critter.x * w + Math.sin(t * 1.3 + critter.phase * 9) * 6;
+        y = y0 - 4 + fall * (h + 8);
+      } else {
+        const drift = critter.kind === 'mote' ? 0.02 : 0.035;
+        x = x0 + (((critter.x + t * drift * critter.speed) % 1) + 1) % 1 * w;
+        y = y0 + critter.y * h * 0.9 + Math.sin(t * (critter.kind === 'butterfly' ? 2.2 : 0.9) * critter.speed + critter.phase * 7) * 6;
+      }
+      // Never over the nook, where the nookling's reactions play.
+      if (Math.abs(x - HOLE.x) < 30 && y > HOLE.y - 40 && y < HOLE_BOTTOM + 10) continue;
+      if (critter.kind === 'firefly') {
+        const glow = (Math.sin(t * 2 * critter.speed + critter.phase * 6) + 1) / 2;
+        if (glow < 0.35) continue;
+        ctx.globalAlpha = glow;
+        ctx.fillStyle = critter.color;
+        px(x, y);
+        ctx.globalAlpha = glow * 0.35;
+        for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) px(x + dx, y + dy);
+        ctx.globalAlpha = 1;
+      } else if (critter.kind === 'butterfly') {
+        const open = Math.floor(time / 140 + critter.phase * 10) % 2 === 0;
+        ctx.fillStyle = INK;
+        px(x, y);
+        ctx.fillStyle = critter.color;
+        if (open) {
+          px(x - 1, y - 1);
+          px(x + 1, y - 1);
+          px(x - 1, y);
+          px(x + 1, y);
+        } else {
+          px(x - 1, y - 1);
+          px(x + 1, y - 1);
+        }
+      } else if (critter.kind === 'leaf') {
+        ctx.fillStyle = critter.color;
+        px(x, y);
+        px(x + 1, y);
+        px(x + (Math.floor(time / 300 + critter.phase * 5) % 2), y + 1);
+      } else {
+        ctx.globalAlpha = 0.55;
+        ctx.fillStyle = critter.color;
+        px(x, y);
+        ctx.globalAlpha = 1;
+      }
+    }
   }
 
   /** Hop up for a heart, wiggle for a wrong spot, duck down for not wanted. */

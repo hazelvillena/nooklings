@@ -13,7 +13,7 @@
 
 ## Keep it simple
 
-Three tabs, no menus inside them: **Play** (the puzzle and your result), **Tips** (from other players), **Home** (your friends wandering about, then your Friends cards and Places postcards in one scroll). Every button says what it does.
+Two tabs: **Play** (the puzzle, tips from other players folded under your offers, then your result) and **Home** (your friends wandering about, then Friends, Guide and Places as three views). Every button says what it does. See ADR 0023.
 
 ## The reward loop
 

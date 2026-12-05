@@ -203,6 +203,112 @@ function paintGround(grid: Grid, place: Place, random: () => number): void {
   }
 }
 
+
+/* ------------------------------------------------------------------ */
+/* Light and texture: soft ground tones, flower clusters, shadows      */
+/* ------------------------------------------------------------------ */
+
+function hexMix(a: string, b: string, t: number): string {
+  const channel = (hex: string, at: number) => parseInt(hex.slice(at, at + 2), 16);
+  const mixed = [1, 3, 5].map((at) => Math.round(channel(a, at) + (channel(b, at) - channel(a, at)) * t));
+  return `#${mixed.map((value) => value.toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** Smooth value noise in [0, 1], in world coordinates, so the world and its backdrop meet seamlessly. */
+function valueNoise(seed: string, wx: number, wy: number, cell: number): number {
+  const at = (cx: number, cy: number) => (Math.abs(hashString(`${seed}:${cx}:${cy}:${cell}`)) % 1000) / 1000;
+  const gx = Math.floor(wx / cell);
+  const gy = Math.floor(wy / cell);
+  const fx = wx / cell - gx;
+  const fy = wy / cell - gy;
+  const sx = fx * fx * (3 - 2 * fx);
+  const sy = fy * fy * (3 - 2 * fy);
+  const top = at(gx, gy) + (at(gx + 1, gy) - at(gx, gy)) * sx;
+  const bottom = at(gx, gy + 1) + (at(gx + 1, gy + 1) - at(gx, gy + 1)) * sx;
+  return top + (bottom - top) * sy;
+}
+
+/**
+ * Give open ground depth: sunlit patches and shaded hollows in two or three
+ * tones, a soft clearing of light around the nook, the far edges a touch
+ * darker, and little clusters of flowers in the sunny spots. Only plain
+ * ground changes; paths, water and props keep their colors.
+ */
+function enrichGround(grid: Grid, seed: string, place: Place, left: number, top: number, cols: number, rows: number): void {
+  const light = hexMix(place.ground, '#fffaf0', 0.16);
+  const dark = hexMix(place.ground, place.groundDots, 0.5);
+  const deep = hexMix(place.groundDots, place.outline, 0.18);
+  const open = new Set([place.ground, place.groundDots]);
+  const tone = (wx: number, wy: number): number => {
+    const n = valueNoise(`tone:${seed}`, wx, wy, 26) * 0.7 + valueNoise(`tone2:${seed}`, wx, wy, 9) * 0.3;
+    const d = Math.hypot((wx - HOLE.x) / 1.5, wy - HOLE.y);
+    return n + Math.max(0, 1 - d / 60) * 0.28 - Math.min(1, Math.max(0, (d - 70) / 70)) * 0.3;
+  };
+  for (let y = 0; y < rows; y += 1) {
+    for (let x = 0; x < cols; x += 1) {
+      const color = get(grid, x, y);
+      if (color !== place.ground) continue;
+      const wx = left + x;
+      const wy = top + y;
+      const n = tone(wx, wy);
+      const checker = (wx + wy) % 2 === 0;
+      if (n > 0.66 || (n > 0.62 && checker)) set(grid, x, y, light);
+      else if (n < 0.24 || (n < 0.28 && checker)) set(grid, x, y, deep);
+      else if (n < 0.38 || (n < 0.42 && checker)) set(grid, x, y, dark);
+    }
+  }
+  // Flowers grow in little clusters where the light falls.
+  const random = createRandom(hashString(`flowers:${seed}:${left}:${top}`));
+  const clusters = Math.round((cols * rows) / 2600);
+  for (let index = 0; index < clusters; index += 1) {
+    const cx = Math.floor(random() * cols);
+    const cy = Math.floor(random() * rows);
+    if (tone(left + cx, top + cy) < 0.5) continue;
+    const count = 3 + Math.floor(random() * 4);
+    for (let flower = 0; flower < count; flower += 1) {
+      const fx = cx + Math.round((random() - 0.5) * 12);
+      const fy = cy + Math.round((random() - 0.5) * 6);
+      const here = get(grid, fx, fy);
+      const below = get(grid, fx, fy + 1);
+      if (!here || !below || (!open.has(here) && here !== light && here !== dark)) continue;
+      set(grid, fx, fy, place.flower);
+      set(grid, fx, fy + 1, place.flowerCenter);
+    }
+  }
+}
+
+/** A soft shadow under a prop, on the ground only, so props sit in the world instead of floating. */
+function propShadow(grid: Grid, prop: Grid, dx: number, dy: number, place: Place): void {
+  let bottom = -1;
+  prop.forEach((row, y) => {
+    if (row.some(Boolean)) bottom = y;
+  });
+  if (bottom < 0) return;
+  let minX = Infinity;
+  let maxX = -Infinity;
+  for (let y = Math.max(0, bottom - 2); y <= bottom; y += 1) {
+    prop[y]?.forEach((color, x) => {
+      if (color) {
+        minX = Math.min(minX, x);
+        maxX = Math.max(maxX, x);
+      }
+    });
+  }
+  const shade = hexMix(place.ground, place.outline, 0.28);
+  const cx = dx + (minX + maxX) / 2;
+  const cy = dy + bottom + 1;
+  const rx = (maxX - minX) / 2 + 3;
+  for (let y = Math.floor(cy - 2); y <= cy + 2; y += 1) {
+    for (let x = Math.floor(cx - rx); x <= cx + rx; x += 1) {
+      const ex = (x - cx) / rx;
+      const ey = (y - cy) / 2.2;
+      if (ex * ex + ey * ey > 1) continue;
+      const color = get(grid, x, y);
+      if (color && color !== place.path && color !== place.waterColor && !prop[y - dy]?.[x - dx]) set(grid, x, y, shade);
+    }
+  }
+}
+
 /* ------------------------------------------------------------------ */
 /* Props                                                               */
 /* ------------------------------------------------------------------ */
@@ -404,7 +510,13 @@ function paintProps(grid: Grid, place: Place, random: () => number): void {
     }
     for (const x of [6, WORLD_WIDTH - 34]) spots.push({ x, y: wireY(x + 14) - 3, prop: 'pole' });
   }
-  spots.sort((a, b) => a.y - b.y).forEach(({ x, y, prop }) => stamp(grid, propGrid(prop, place, random), x, y));
+  spots
+    .sort((a, b) => a.y - b.y)
+    .forEach(({ x, y, prop }) => {
+      const art = propGrid(prop, place, random);
+      propShadow(grid, art, x, y, place);
+      stamp(grid, art, x, y);
+    });
 }
 
 /* ------------------------------------------------------------------ */
@@ -522,6 +634,7 @@ export function buildWorld(seed: string, place: Place, hideout: Hideout): World 
   const random = createRandom(hashString(`world:${seed}`));
   const ground = emptyGrid(WORLD_WIDTH, WORLD_HEIGHT);
   paintGround(ground, place, random);
+  enrichGround(ground, seed, place, 0, 0, WORLD_WIDTH, WORLD_HEIGHT);
   paintProps(ground, place, random);
   const { body, rimMaterial } = hideoutGrid(hideout, place, random);
   const shell = hideout === 'rocks' ? body : outline(body, place.outline);
@@ -619,6 +732,8 @@ export function buildBackdrop(seed: string, place: Place, left: number, top: num
     }
   }
 
+  enrichGround(grid, seed, place, left, top, cols, rows);
+
   // Props, kept fully outside the world and off the path.
   const scattered = place.props.filter((prop) => prop !== 'pole');
   const spots: { x: number; y: number }[] = [];
@@ -636,7 +751,11 @@ export function buildBackdrop(seed: string, place: Place, left: number, top: num
   }
   spots
     .sort((a, b) => a.y - b.y)
-    .forEach(({ x, y }) => stamp(grid, propGrid(pick(random, scattered), place, random), x - left, y - top));
+    .forEach(({ x, y }) => {
+      const art = propGrid(pick(random, scattered), place, random);
+      propShadow(grid, art, x - left, y - top, place);
+      stamp(grid, art, x - left, y - top);
+    });
   if (isSnowDay(seed)) paintSnow(grid, seed, place, left, top, cols, rows);
   if (seedDate(seed)?.endsWith('-10-31')) paintHalloween(grid, seed, place, left, top, cols, rows);
   return grid;

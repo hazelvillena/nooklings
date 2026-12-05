@@ -106,7 +106,7 @@ if (mode === '--places') {
   };
   await pickAndOffer(offers[0], '03-offer1');
   await pickAndOffer(offers[1], '04-offer2');
-  await click('#tab-notes');
+  await click('#tips summary');
   await sleep(800);
   await shot('05-tips');
   await click('#tab-play');

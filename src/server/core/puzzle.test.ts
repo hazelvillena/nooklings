@@ -507,8 +507,8 @@ void describe('field rank flair', () => {
   });
 
   void it('fits in a flair', () => {
-    assert.equal(flairText(1), '🌿 Nooklings Seedling · 1 friend');
-    assert.equal(flairText(9), '🌿 Nooklings Tracker · 9 friends');
+    assert.equal(flairText(1), 'Nooklings Seedling · 1 friend');
+    assert.equal(flairText(9), 'Nooklings Tracker · 9 friends');
     assert.ok(flairText(999).length <= 64);
   });
 });

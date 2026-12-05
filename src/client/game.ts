@@ -4,7 +4,6 @@ import {
   emptyHedge,
   FIELD_RANKS,
   fieldRank,
-  flairText,
   generateDay,
   getUtcDate,
   HIDEOUT_LABELS,
@@ -21,7 +20,6 @@ import {
   seedDate,
   specialDay,
   specialPhrase,
-  shareGrid,
   NOOK_NAMES,
   noteSlots,
   noteIsBacked,
@@ -522,10 +520,11 @@ function renderShare(): void {
   els.shareButton.textContent = puzzle.shared ? 'Shared!' : 'Share to comments';
   const link = $<HTMLButtonElement>('#share-link');
   link.hidden = !puzzle.shared || !puzzle.sharedUrl;
-  const grid = shareGrid(game.rows).split('\n');
+  // The reply itself uses Reddit's familiar colored squares; in the game the
+  // same rows are drawn with the game's own marks.
   els.sharePreview.replaceChildren(
-    h('span', { className: 'share-label', text: puzzle.shared ? 'Your reply:' : 'No spoilers:' }),
-    ...grid.map((line) => h('span', { className: 'share-row', text: line }))
+    h('span', { className: 'share-label', text: puzzle.shared ? 'Your reply' : 'No spoilers' }),
+    ...game.rows.map((row) => h('span', { className: 'share-row' }, row.reactions.map((reaction) => reactionMark(reaction))))
   );
 }
 
@@ -577,7 +576,7 @@ function renderResult(celebrate = false): void {
     )
   );
   els.noteButton.disabled = puzzle.noteLeft;
-  if (puzzle.noteLeft) els.noteButton.textContent = myTip ? `Your tip: “${myTip}” ✓` : 'Tip left ✓';
+  if (puzzle.noteLeft) els.noteButton.textContent = myTip ? `Your tip: “${myTip}”` : 'Tip posted';
   renderNaming();
   renderSubGoal();
   renderFriendsToday();
@@ -1112,11 +1111,11 @@ async function renderRibbons(): Promise<void> {
   // A new field rank: the flair you can wear in the sub just grew.
   const friends = entries.filter((entry) => entry.befriended).length;
   const rank = game.befriended ? FIELD_RANKS.find((step) => step.at === friends) : undefined;
-  if (rank) ribbons.push(['ribbon-rank', `New field rank: ${rank.title} 🌿`]);
+  if (rank) ribbons.push(['ribbon-rank', `New field rank: ${rank.title}`]);
   // A fast read earns its own moment.
   // The hard day earns its own ribbon.
-  if (game.befriended && twistFor(puzzle.seed) === 'wild') ribbons.unshift(['ribbon-sharp', 'Tamed a Wild Saturday ★']);
-  if (game.befriended && game.rows.length <= 2) ribbons.unshift(['ribbon-sharp', game.rows.length === 1 ? 'First try! Sharp eye ★' : 'Sharp eye ★ 2 offers']);
+  if (game.befriended && twistFor(puzzle.seed) === 'wild') ribbons.unshift(['ribbon-sharp', 'Tamed a Wild Saturday']);
+  if (game.befriended && game.rows.length <= 2) ribbons.unshift(['ribbon-sharp', game.rows.length === 1 ? 'First try! Sharp eye' : 'Sharp eye: 2 offers']);
   els.revealRibbons.replaceChildren(
     ...ribbons.map(([kind, text], index) =>
       h('li', { className: `ribbon ${kind}`, text, style: { 'animation-delay': `${motion.base * 2 + index * motion.stagger}ms` } })
@@ -1143,7 +1142,7 @@ function renderReward(celebrate: boolean): void {
   els.reveal.dataset.rarity = creature.rarity;
   els.revealKicker.textContent = befriended ? 'NEW FRIEND!' : 'SPOTTED!';
   els.revealStamp.textContent = befriended ? 'FRIEND' : 'SPOTTED';
-  els.revealArt.replaceChildren(gridCanvas(creatureGrid(creature, befriended ? 'loves' : 'idle'), 5, creature.name));
+  els.revealArt.replaceChildren(gridCanvas(creatureGrid(creature, befriended ? 'loves' : 'idle'), 3, creature.name));
   els.revealTitle.textContent = todayName();
   els.revealRarity.textContent = RARITY_LABELS[creature.rarity];
   const facts: [string, string][] = [
@@ -1302,12 +1301,12 @@ function renderRank(friends: number): void {
   const rank = fieldRank(friends);
   els.rank.hidden = !rank;
   if (!rank) return;
-  els.rankFlair.textContent = flairText(friends);
+  els.rankFlair.textContent = `${rank.title}.`;
   els.rankNext.textContent = rank.next
     ? `${rank.next.at - friends} more ${rank.next.at - friends === 1 ? 'friend' : 'friends'} to ${rank.next.title}.`
     : 'The highest rank in the woods.';
   els.flairToggle.setAttribute('aria-pressed', String(wearingFlair));
-  els.flairToggle.textContent = wearingFlair ? 'Wearing it ✓' : 'Wear it as flair';
+  els.flairToggle.textContent = wearingFlair ? 'Take off flair' : 'Wear it as flair';
   els.flairToggle.title = wearingFlair ? 'Shown next to your name in this sub. Tap to take it off.' : 'Show your rank next to your name in this sub';
 }
 
@@ -1339,7 +1338,7 @@ async function fetchJournal(): Promise<JournalEntry[]> {
  * you met open their journal card; gold marks days the sub hit its goal.
  */
 function renderGuide(entries: readonly JournalEntry[]): void {
-  els.countGuide.textContent = subGuide.length ? `${subGuide.length} named` : '';
+  els.countGuide.textContent = subGuide.length ? String(subGuide.length) : '';
   // Naming is status: the sub's most prolific namers lead the guide.
   const namers = new Map<string, number>();
   for (const page of subGuide) namers.set(page.by, (namers.get(page.by) ?? 0) + 1);
@@ -1356,7 +1355,7 @@ function renderGuide(entries: readonly JournalEntry[]): void {
       const body = [
         gridCanvas(creatureGrid(creature, mine?.befriended ? 'loves' : 'idle'), 2, page.name),
         h('span', { className: 'guide-text' }, [
-          h('span', { className: 'guide-name', text: `${page.name}${page.gold ? ' ★' : ''}` }),
+          h('span', { className: 'guide-name', text: page.name }),
           h('span', { className: 'guide-meta', text: `${shortDate(seedDate(page.seed) ?? page.seed)} · ${place.name} · named by u/${page.by}` }),
         ]),
         ...(mine ? [h('span', { className: 'guide-mine', text: mine.befriended ? 'Friend' : 'Spotted' })] : []),
@@ -1434,7 +1433,7 @@ function aboutCard(entry: JournalEntry, creature: Creature, place: string): void
     ['Size', `${creature.size} cm`],
   ];
   if (entry.nickname && entry.nickname !== creature.name) facts.push(['Field name', creature.name]);
-  if (entry.gold) facts.push(['Sub goal', '★ reached together that day']);
+  if (entry.gold) facts.push(['Sub goal', 'reached together that day']);
   openDetail({
     kicker: entry.befriended ? 'FRIEND' : 'SPOTTED',
     title: name,
@@ -1452,7 +1451,7 @@ function openPlace(progress: PlaceProgress, entries: readonly JournalEntry[]): v
   const friends = met.filter((entry) => entry.befriended).map((entry) => entry.nickname ?? generateDay(entry.seed).creature.name);
   const facts: [string, string][] = [
     ['Visits', String(progress.visits)],
-    ['Nooks', `${progress.nooks.length} of ${progress.place.hideouts.length}: ${progress.place.hideouts.map((nook) => `${progress.nooks.includes(nook) ? '✓' : '·'} ${NOOK_NAMES[nook]}`).join(', ')}`],
+    ['Nooks', `${progress.nooks.length} of ${progress.place.hideouts.length}: ${progress.place.hideouts.filter((nook) => progress.nooks.includes(nook)).map((nook) => NOOK_NAMES[nook]).join(', ') || 'none yet'}`],
     ['Friends', friends.length ? friends.join(', ') : 'none yet'],
   ];
   openDetail({
@@ -1510,8 +1509,8 @@ async function loadJournal(): Promise<void> {
     const entries = await fetchJournal();
     const friends = entries.filter((entry) => entry.befriended).length;
     const atlas = atlasSummary(entries);
-    els.countPlaces.textContent = `${atlas.visited}/${atlas.total} visited`;
-    els.countNooklings.textContent = entries.length ? `${friends} friends · ${entries.length - friends} spotted` : '';
+    els.countPlaces.textContent = `${atlas.visited}/${atlas.total}`;
+    els.countNooklings.textContent = entries.length ? String(entries.length) : '';
     renderRank(friends);
     renderHome(entries);
     els.atlasIntro.textContent = atlas.visited
@@ -1519,7 +1518,7 @@ async function loadJournal(): Promise<void> {
       : 'Each place you visit gets a postcard here.';
     renderAtlas(els.atlas, entries, (place) => openPlace(place, entries));
     els.journalIntro.textContent = entries.length
-      ? `${friends} befriended, ${entries.length - friends} spotted.${puzzle.streak > 1 ? ` ${puzzle.streak}-day streak.` : ''}${entries.some((entry) => entry.gold) ? ' ★ Gold cards: days the sub hit its goal together.' : ''}`
+      ? `${friends} befriended, ${entries.length - friends} spotted.${puzzle.streak > 1 ? ` ${puzzle.streak}-day streak.` : ''}${entries.some((entry) => entry.gold) ? ' Gold cards are days the sub hit its goal together.' : ''}`
       : 'Empty for now. Meet today’s nookling to add your first card.';
     entries.forEach((entry, index) => {
       const { creature, place } = generateDay(entry.seed);
@@ -1539,11 +1538,10 @@ async function loadJournal(): Promise<void> {
               h('span', { className: 'card-rarity', text: RARITY_LABELS[creature.rarity] }),
               h('span', { className: 'card-date', text: shortDate(entry.date) }),
             ]),
-            h('span', {
-              className: 'stamp',
-              text: entry.befriended ? 'FRIEND' : 'SPOTTED',
-              style: { 'animation-delay': `${Math.min(index, 8) * motion.stagger + motion.base}ms` },
-            }),
+            // Friends need no label; only a spotted card says so.
+            ...(entry.befriended
+              ? []
+              : [h('span', { className: 'stamp', text: 'SPOTTED', style: { 'animation-delay': `${Math.min(index, 8) * motion.stagger + motion.base}ms` } })]),
           ]
         )
       );
@@ -1695,15 +1693,24 @@ async function share(): Promise<void> {
 /* Tabs and startup                                                    */
 /* ------------------------------------------------------------------ */
 
-type TabName = 'play' | 'notes' | 'journal';
-const TABS: readonly TabName[] = ['play', 'notes', 'journal'];
+type TabName = 'play' | 'journal';
+const TABS: readonly TabName[] = ['play', 'journal'];
+type ViewName = 'friends' | 'guide' | 'places';
+const VIEWS: readonly ViewName[] = ['friends', 'guide', 'places'];
+
+/** Home's three collections, one at a time. */
+function showView(name: ViewName): void {
+  for (const view of VIEWS) {
+    $(`#seg-${view}`).setAttribute('aria-selected', String(view === name));
+    $(`#view-${view}`).hidden = view !== name;
+  }
+}
 
 function showTab(name: TabName): void {
   for (const tab of TABS) {
     $(`#tab-${tab}`).setAttribute('aria-selected', String(tab === name));
     $(`#panel-${tab}`).hidden = tab !== name;
   }
-  if (name === 'notes') void loadNotes();
   if (name === 'journal') void loadJournal();
   else homeScene?.stop();
 }
@@ -1804,6 +1811,11 @@ function bindControls(): void {
   $('#intro-start').addEventListener('click', closeIntro);
   els.intro.addEventListener('cancel', closeIntro);
   for (const tab of TABS) $(`#tab-${tab}`).addEventListener('click', () => showTab(tab));
+  for (const view of VIEWS) $(`#seg-${view}`).addEventListener('click', () => showView(view));
+  // Tips load when you open them, so a stuck player asks for help, not the other way round.
+  $<HTMLDetailsElement>('#tips').addEventListener('toggle', (event) => {
+    if (event.target instanceof HTMLDetailsElement && event.target.open) void loadNotes();
+  });
   setupNoteForm();
 }
 

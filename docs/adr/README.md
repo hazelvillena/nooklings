@@ -26,3 +26,4 @@ One file per decision, numbered, never rewritten; supersede with a new ADR inste
 | [0020](0020-four-spot-friday-field-guide-live-tally.md) | Four-spot Friday, the sub's field guide, and a live tally | Accepted |
 | [0021](0021-wild-saturday.md) | Wild Saturday: one harder day a week (8 lures, no field note) | Accepted |
 | [0022](0022-one-end-screen-readable-text-byline.md) | One end screen, readable small text, and a byline | Accepted |
+| [0023](0023-stage-and-board-layout-cleanup.md) | Stage and board: a calmer layout, a closer camera, richer places | Accepted |
