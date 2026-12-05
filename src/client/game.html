@@ -97,28 +97,31 @@
                 </form>
                 <p class="name-error" id="name-error" role="alert" hidden></p>
               </div>
-              <div class="help-row place-vote" id="place-vote" hidden>
-                <h4 class="help-row-title">Tomorrow's place</h4>
-                <p class="help-copy" id="place-copy"></p>
-                <div class="name-chips" id="place-chips"></div>
-                <p class="name-error" id="place-error" role="alert" hidden></p>
-              </div>
-              <div class="help-row tip-step">
-                <h4 class="help-row-title">A tip for the next visitor</h4>
-                <button class="button" id="note-button" type="button">Write a tip</button>
-                <form class="note-form" id="note-form" hidden>
-                  <label class="sr-only" for="note-template">Your tip</label>
-                  <select class="select" id="note-template"></select>
-                  <select class="select" id="note-lure" hidden></select>
-                  <select class="select" id="note-slot" hidden></select>
-                  <p class="note-preview" id="note-preview"></p>
-                  <p class="note-hint">Only what you saw today: every lure here got that reaction from you.</p>
-                  <div class="note-actions">
-                    <button class="button button-primary" id="note-submit" type="submit">Post tip</button>
-                    <button class="link-button" id="note-cancel" type="button">Cancel</button>
-                  </div>
-                </form>
-              </div>
+              <details class="more-help" id="more-help">
+                <summary>Pick tomorrow's place, or leave a tip</summary>
+                <div class="help-row place-vote" id="place-vote" hidden>
+                  <h4 class="help-row-title">Tomorrow's place</h4>
+                  <p class="help-copy" id="place-copy"></p>
+                  <div class="name-chips" id="place-chips"></div>
+                  <p class="name-error" id="place-error" role="alert" hidden></p>
+                </div>
+                <div class="help-row tip-step">
+                  <h4 class="help-row-title">A tip for the next visitor</h4>
+                  <button class="button" id="note-button" type="button">Write a tip</button>
+                  <form class="note-form" id="note-form" hidden>
+                    <label class="sr-only" for="note-template">Your tip</label>
+                    <select class="select" id="note-template"></select>
+                    <select class="select" id="note-lure" hidden></select>
+                    <select class="select" id="note-slot" hidden></select>
+                    <p class="note-preview" id="note-preview"></p>
+                    <p class="note-hint">Only what you saw today: every lure here got that reaction from you.</p>
+                    <div class="note-actions">
+                      <button class="button button-primary" id="note-submit" type="submit">Post tip</button>
+                      <button class="link-button" id="note-cancel" type="button">Cancel</button>
+                    </div>
+                  </form>
+                </div>
+              </details>
               <button class="link-button" id="name-button" type="button">See every suggestion in the comments</button>
             </section>
 

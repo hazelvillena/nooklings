@@ -1166,7 +1166,28 @@ function finishDay(befriended: boolean): void {
   // Offer is gone; the next step is sharing, so keyboard focus lands there.
   els.shareButton.focus({ preventScroll: true });
   haptic(befriended ? [20, 40, 20, 40, 60] : 15);
-  requestAnimationFrame(() => els.result.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
+  // Open on the card, and keep Share on screen too, even in a short window.
+  // The page settles over a few frames (stage resize, reward art), so align
+  // again whenever it changes size during the first second.
+  const align = (): void => {
+    els.result.scrollIntoView({ block: 'start', behavior: 'instant' });
+    const share = els.shareButton.getBoundingClientRect();
+    const panel = els.result.closest('.panel')?.getBoundingClientRect();
+    const fold = Math.min(window.innerHeight, panel?.bottom ?? Infinity);
+    if (share.bottom > fold) els.shareButton.scrollIntoView({ block: 'end', behavior: 'instant' });
+  };
+  const settle = new ResizeObserver(() => align());
+  settle.observe(els.result);
+  settle.observe(document.body);
+  const stop = (): void => {
+    settle.disconnect();
+    window.removeEventListener('pointerdown', stop);
+    window.removeEventListener('wheel', stop);
+  };
+  // Never fight the player: the first touch or wheel ends the auto-align.
+  window.addEventListener('pointerdown', stop, { once: true });
+  window.addEventListener('wheel', stop, { once: true, passive: true });
+  window.setTimeout(stop, 1000);
 }
 
 /* ------------------------------------------------------------------ */

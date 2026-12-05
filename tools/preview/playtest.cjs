@@ -220,6 +220,8 @@ async function winPath(browser, device) {
   await sleep(p, 800);
   const shareText = await p.locator('#share-button').textContent();
   note(`  share -> button reads "${shareText.trim()}"`);
+  // The tip and tomorrow's place sit under "Pick tomorrow's place, or leave a tip".
+  await p.evaluate(() => { document.querySelector('#more-help').open = true; });
   await p.click('#note-button');
   await sleep(p, 500);
   await shot(p, `${device}-13-tip-form`);

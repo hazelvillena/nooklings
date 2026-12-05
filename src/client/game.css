@@ -452,8 +452,54 @@
   display: none;
 }
 
+/* Collection news as one quiet line each, not badges. */
 .reward .ribbon {
+  padding: 0;
+  font-family: var(--font-body);
   font-size: var(--text-xs);
+  color: var(--color-ink-soft);
+  background: none;
+  border: 0;
+}
+
+.more-help {
+  margin-top: var(--space-6);
+  border-top: 1px dashed var(--color-paper-line);
+}
+
+.more-help > summary {
+  display: flex;
+  align-items: center;
+  min-height: calc(var(--tap-target) + var(--space-4));
+  font-size: var(--text-sm);
+  color: var(--color-ink-soft);
+  cursor: pointer;
+  list-style: none;
+}
+
+.more-help > summary::-webkit-details-marker {
+  display: none;
+}
+
+.more-help > summary::after {
+  content: '+';
+  margin-left: auto;
+  font-size: var(--text-lg);
+  color: var(--color-ink);
+}
+
+.more-help[open] > summary::after {
+  content: '–';
+}
+
+.more-help .help-row {
+  margin-top: 0;
+  padding-top: var(--space-4);
+  border-top: 0;
+}
+
+.more-help .help-row + .help-row {
+  margin-top: var(--space-6);
 }
 
 .reward .facts {
@@ -1074,6 +1120,28 @@ button.guide-row:focus-visible {
     --stage-height: clamp(220px, 40dvh, 460px);
   }
 
+  /* While playing, the screen is exactly full: the board takes what it
+     needs and the scene gets the rest, so Offer is always on screen. The
+     scene never drops below 180 px; past that the page scrolls. */
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) {
+    height: 100dvh;
+    min-height: 0;
+  }
+
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .stage {
+    flex: 1 1 auto;
+  }
+
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .board {
+    flex: none;
+  }
+
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .scene-frame {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 180px;
+  }
+
   .panel {
     padding: var(--space-6) var(--space-5);
   }
@@ -1141,6 +1209,20 @@ button.guide-row:focus-visible {
 @media (max-height: 700px) and (max-width: 639px) {
   .shell {
     --stage-height: clamp(200px, 40dvh, 400px);
+    --pad: var(--space-4);
+    --gap: var(--space-4);
+  }
+
+  .panel {
+    padding: var(--space-5) var(--space-4);
+  }
+
+  .field-note {
+    margin-bottom: var(--space-4);
+  }
+
+  .dish-row {
+    margin-top: var(--space-4);
   }
 
   .status {
