@@ -10,7 +10,7 @@ Rules: [redditgameofday2026.devpost.com/rules](https://redditgameofday2026.devpo
 | Text description of features | Draft below | Paste into Devpost |
 | README.md in the repo root | Done | Add the demo post and listing links under "Play it" once they exist |
 | App listing link `developers.reddit.com/apps/{app}` | Waiting on login | The first `npx devvit upload` creates it; see [setup](reddit-setup.md) |
-| Demo post in the test subreddit | Waiting on login | The private test subreddit the CLI creates is fine (organizers confirmed); also install devvit-dev-bot there. Judges score from this link, so it must explain itself |
+| Demo post in the test subreddit | Waiting on login | Devpost asks for a public post: make the test subreddit public (under 200 members) and also install devvit-dev-bot there. Judges score from this link, so it must explain itself |
 
 ## Optional
 

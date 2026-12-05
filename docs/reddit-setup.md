@@ -45,7 +45,7 @@ To use a different small subreddit you moderate, run `npx devvit playtest <subre
 
 The rules ask for a demo post that judges can open:
 
-- Submit the private test subreddit the CLI created; the organizers confirmed Reddit's admins can open it. The official rules also mention installing [devvit-dev-bot](https://developers.reddit.com/apps/devvit-dev-bot) in a private subreddit so admins can join automatically, so install it too. (A public subreddit under 200 members also works.)
+- Devpost asks for a public post, so make the test subreddit the CLI created **public** (Mod Tools, General settings, Community type) while it has under 200 members. Also install [devvit-dev-bot](https://developers.reddit.com/apps/devvit-dev-bot) there so admins can always join.
 - Create a daily post there and play it once so the hedge, tips and pinned comment aren't empty. Seed a few days of posts before submitting.
 - Run `npx devvit upload` again before submitting so the listing has the final build. **Don't publish**: apps stay unpublished during the hackathon.
 
