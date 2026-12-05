@@ -8,7 +8,7 @@ Rules: [redditgameofday2026.devpost.com/rules](https://redditgameofday2026.devpo
 | --- | --- | --- |
 | Devvit Web game using Interactive Posts | Built | Runs in preview; needs a Reddit playtest |
 | Text description of features | Draft below | Paste into Devpost |
-| README.md in the repo root | Done | |
+| README.md in the repo root | Done | Add the demo post and listing links under "Play it" once they exist |
 | App listing link `developers.reddit.com/apps/{app}` | Waiting on login | The first `npx devvit upload` creates it; see [setup](reddit-setup.md) |
 | Demo post in the test subreddit | Waiting on login | The private test subreddit the CLI creates is fine (organizers confirmed); also install devvit-dev-bot there. Judges score from this link, so it must explain itself |
 
@@ -16,8 +16,8 @@ Rules: [redditgameofday2026.devpost.com/rules](https://redditgameofday2026.devpo
 
 | Item | Status | Notes |
 | --- | --- | --- |
-| Demo video under 1 minute, public on YouTube or Vimeo | Not started | Must show it running on Reddit, on a phone |
-| Public code repo | Ready once the salt changes | Change `ANSWER_SALT` in `src/server/core/puzzle.ts` before making the repo public |
+| Demo video under 1 minute, public on YouTube or Vimeo | Script ready: [demo-video.md](demo-video.md) | Must show it running on Reddit, on a phone |
+| Public code repo | Keep private for now | The answer salt is in the code and its history, so a public repo would let anyone compute the answers. Skip this optional item, or move the salt to a Devvit secret first |
 | Developer feedback survey | Hazel | Eligible for a $200 Feedback award |
 
 ## Judges' tips, and how we meet them
@@ -57,7 +57,7 @@ From Reddit's developer docs ([view modes](https://github.com/reddit/devvit-docs
 2. **Demo post:** in the test subreddit, install [devvit-dev-bot](https://developers.reddit.com/apps/devvit-dev-bot), create today's post from the subreddit menu, and play it once. Keep a few days of posts so judges see it's daily. Copy the post's link.
 3. **Final build:** run `npx devvit upload` once more on Monday with the final code. Don't run `devvit publish`.
 4. **Video (optional, recommended):** record under 1 minute on a phone playing on Reddit: feed card, one game, the reward card, Home. Upload to YouTube as **Public**.
-5. **Repo (optional):** after I change `ANSWER_SALT`, make the GitHub repo public.
+5. **Repo (optional):** skip it and keep the repo private, since the answer salt is in the code. If you want to share it, ask Claude to move the salt to a Devvit secret first.
 6. **Devpost:** on the [hackathon page](https://redditgameofday2026.devpost.com/), join if you haven't, then start a submission. Fill in the name and tagline, paste the description below, add screenshots, and give the app listing link, the demo post link, the video link and the repo link where the form asks for them. Save a draft early; it can't be edited after the deadline.
 7. **Survey (optional):** fill in the developer feedback survey linked from the hackathon page for a chance at a $200 award.
 8. Submit before **Tue Dec 8, 6 PM PT (9 PM ET)**.
@@ -68,14 +68,53 @@ From Reddit's developer docs ([view modes](https://github.com/reddit/devvit-docs
 - The app must stay free and playable for judges until Dec 16.
 - Don't publish the app during the hackathon.
 
-## Description draft (for Devpost)
+## Devpost form, ready to paste
 
-**Nooklings** is a cozy daily creature puzzle that lives in a Reddit post.
+**Name:** Nooklings
 
-Every day a new nookling hides somewhere new: in a hedge, a stump, a fallen log, mossy rocks or tree roots, in one of seven hand-drawn places. Offer it three lures in the right order. It answers each one: ♥ right spot, ? wrong spot, z not interested. Win its trust in five offers and it hops out to join your journal, with a rarity from common to legendary. Miss it, and you see what it wanted, and it's still logged as spotted.
+**Tagline (elevator pitch):** A cozy daily creature puzzle: offer 3 lures in the right order, read the reactions, and befriend today's nookling. Then the whole sub names it.
 
-Every friend moves into your **home**, a little meadow where they wander about; tap one to say hi. Each place you visit leaves a keepsake there, and finding every nook in a place earns its hand-drawn postcard.
+**Built with:** devvit, devvit-web, typescript, canvas, vite, hono, redis, node.js
 
-It gets better with more people. Lures from missed offers stay in the scene, so the hedge fills up through the day. Finishers leave a one-line tip for the next visitor, and the most-liked rise to the top. Scores go under one pinned comment, where the community also names each day's nookling: the top-voted name is locked in when the next one arrives and replaces its field name in everyone's Home. A streak and a Join button bring you back tomorrow.
+**Try it out links:** the demo post, the app listing, and the GitHub repo if it's public.
 
-Built with Devvit Web: a plain TypeScript client with pixel art drawn in code, a Hono server, and Redis. No game engine and no image files except the postcards; the feed card loads in about 50 KB.
+### About the project
+
+#### Inspiration
+
+We wanted a daily puzzle that feels like a small, kind ritual instead of a test: a quiet minute with a shy creature that only trusts you if you pay attention. And we wanted the subreddit to feel like a village that shares the same creature every day, not a list of strangers comparing scores.
+
+#### What it does
+
+Every day a new nookling hides somewhere new: a hedge, a stump, a fallen log, mossy rocks or tree roots, in one of 13 hand-drawn places. You offer it three of seven lures (berry, acorn, bell, feather, honey, lamp, ribbon) in order, and it reacts to each one: ♥ right lure in the right spot, ? right lure in the wrong spot, z not interested. It hops, wiggles or ducks with each reaction and leans further out of its nook as you get closer. Win its trust within five offers and it joins your journal with a name, a rarity from common to legendary, and field facts. Miss it, and you see what it wanted, and it's still logged as spotted.
+
+Every friend moves into your **Home**, a little meadow where they wander about. Each place you visit leaves a keepsake there, and finding all three nooks in a place earns its postcard.
+
+The week has a rhythm: Wednesday Whisper shows only hearts, Four-spot Friday asks for four lures, Wild Saturday adds a pinecone and takes away the hint, and Sunday Stumper gives only four offers.
+
+**It gets better with more people.**
+- Lures from everyone's offers stay in the scene, so the hedge fills up through the day.
+- Finishers leave honest tips for the next visitor (a tip can only claim what its writer saw), blurred like a spoiler until tapped.
+- Results go under one pinned comment as spoiler-free colored marks.
+- The sub names each day's nookling: the top-voted `Name:` reply is locked in when the next one arrives and credited to whoever suggested it.
+- The sub votes on where tomorrow's nookling hides, shares a daily friends goal that turns everyone's card gold, and can wear a field rank as user flair. Every Sunday the app posts a recap of the week's names and namers.
+
+#### How we built it
+
+Devvit Web, with an inline feed card and an expanded game view. The client is plain TypeScript and canvas built with Vite, and every creature, place and lure is pixel art drawn in code: no game engine, and no image files except the postcards. The feed card loads in under 100 KB. The server is Hono on Devvit's Node runtime with Redis. Each day's answer comes from a seeded generator on the server and is never sent to the client until that player's game is over. A scheduler posts each day's nookling at 00:00 UTC, and menu actions let moderators create posts and recaps.
+
+#### Challenges we ran into
+
+Making a Mastermind-style puzzle feel fair and cozy. We simulated every possible answer to tune the number of lures and offers, so a careful player always wins on a normal day and scores spread across offers 3 to 5. Fitting a full game in a Reddit feed card, a desktop modal and a 320 px phone without any scrolling inside the post took a lot of layout passes.
+
+#### Accomplishments that we're proud of
+
+The nookling itself: it reacts to every lure, and you can see yourself getting closer. And the social loop: the hedge, tips and naming mean today's nookling belongs to the sub, not just to you.
+
+#### What we learned
+
+Small rule twists (fewer offers, hidden marks, a fourth spot) keep a daily puzzle fresh more than new content does. Community features work best when they live in Reddit's own comments and votes.
+
+#### What's next for Nooklings
+
+Postcards for every place, rarer visitors on special days, and more ways for a sub to shape its own field guide.
