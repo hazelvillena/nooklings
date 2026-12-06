@@ -17,7 +17,7 @@ Open the post and tap **Coax it out**. On a phone the game opens full screen; on
 ## How to play
 
 1. **Look at today's scene.** The feed card shows the date, today's place (one of 13, from a mushroom grove to cactus flats) and two glowing eyes in a hiding spot: a hedge, a tree stump, a fallen log, mossy rocks or the roots of a big tree.
-2. **Pick 3 lures in order** from the basket of 7: berry, acorn, bell, feather, honey, lamp and ribbon. Each pick fills the next spot in the dish (1, 2, 3). Tap a spot to take its lure back out.
+2. **Pick 3 lures in order** from the basket of 8: berry, acorn, bell, feather, honey, lamp, ribbon and pinecone. Each pick fills the next spot in the dish (1, 2, 3). Tap a spot to take its lure back out.
 3. **Press Offer.** Each lure floats to the nook and the nookling reacts to it:
 
    | Mark | Meaning | The nookling |
@@ -36,10 +36,10 @@ The **?** button reopens the how-to card at any time, and the ♪ button mutes t
 
 | Day | Twist |
 | --- | --- |
-| Monday, Tuesday, Thursday | The classic: 7 lures, 3 spots, 5 offers |
-| Wednesday Whisper | Only hearts show; everything else is a quiet ·. You get 6 offers |
+| Monday, Tuesday, Thursday | The classic: 8 lures, 3 spots, 5 offers |
+| Wednesday Whisper | Only hearts show; everything else is a quiet ·. You get 7 offers |
 | Four-spot Friday | 4 lures in 4 spots, 5 offers |
-| Wild Saturday | The hard one: a pinecone joins the basket (8 lures) and there's no field note |
+| Wild Saturday | The hard one: no field note, only the marks |
 | Sunday Stumper | Only 4 offers, and the app posts the week's recap |
 
 Every daily puzzle is solvable by careful deduction. The unit tests simulate every possible answer: a careful player always wins on normal days and on Friday, about 95% of the time on Wild Saturday, and about 9 times in 10 on Sunday and Wednesday.

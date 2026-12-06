@@ -328,9 +328,10 @@ void describe('weekly twists', () => {
       }
       return wins / all.length;
     };
-    assert.ok(winRate('stumper', TWISTS.stumper.tries) >= 0.85);
-    assert.ok(winRate('whisper', TWISTS.whisper.tries) >= 0.85);
-    assert.ok(winRate('none', MAX_TRIES) >= 0.95);
+    // Without a field note (the note only makes it easier): 79%, 94% and 95%.
+    assert.ok(winRate('stumper', TWISTS.stumper.tries) >= 0.75);
+    assert.ok(winRate('whisper', TWISTS.whisper.tries) >= 0.9);
+    assert.ok(winRate('none', MAX_TRIES) >= 0.9);
   });
 });
 
@@ -519,28 +520,26 @@ void describe('field rank flair', () => {
 });
 
 void describe('Wild Saturday', () => {
-  void it('adds the pinecone and drops the field note on Saturdays only', () => {
+  void it('drops the field note on Saturdays only; every day has the same 8 lures', () => {
     assert.equal(twistFor('2026-12-12'), 'wild');
     assert.equal(luresFor('2026-12-12').length, 8);
     assert.deepEqual(luresFor('2026-12-10'), BASKET);
+    assert.equal(BASKET.length, 8);
     assert.equal(getClue('2026-12-12'), '');
     assert.notEqual(getClue('2026-12-10'), '');
     assert.equal(triesFor('2026-12-12'), 5);
   });
 
-  void it('never asks for the pinecone on other days', () => {
+  void it('asks for any of the 8 lures, the pinecone included, on any day', () => {
     const start = Date.parse('2026-01-01T00:00:00Z');
-    let pinecones = 0;
+    const pineconeDays = new Set<string>();
     for (let day = 0; day < 365; day++) {
       const seed = utcDate(new Date(start + day * 86_400_000));
       const answer = getAnswer(seed);
       assert.ok(answer.every((lure) => luresFor(seed).includes(lure)));
-      if (answer.includes('pinecone')) {
-        pinecones++;
-        assert.equal(twistFor(seed), 'wild');
-      }
+      if (answer.includes('pinecone')) pineconeDays.add(twistFor(seed));
     }
-    assert.ok(pinecones > 0);
+    assert.ok(pineconeDays.has('none'));
   });
 
   void it('is harder but a careful player still usually wins in 5', () => {

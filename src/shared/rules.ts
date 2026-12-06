@@ -4,11 +4,11 @@
  * browser and the server.
  */
 
-/** Every lure in the game. The pinecone only joins the basket on Wild Saturday. */
+/** Every lure in the game: all eight are in the basket every day. */
 export const LURES = ['berry', 'acorn', 'bell', 'feather', 'honey', 'lamp', 'ribbon', 'pinecone'] as const;
 export type Lure = (typeof LURES)[number];
-/** The everyday basket: 7 lures. */
-export const BASKET: readonly Lure[] = LURES.slice(0, 7);
+/** The everyday basket: all 8 lures. */
+export const BASKET: readonly Lure[] = LURES;
 
 export const LURE_LABELS: Record<Lure, string> = {
   berry: 'Berry',
@@ -25,7 +25,7 @@ export const SLOTS = 3;
 /** Offers on a normal day. Twist days change it: see triesFor. */
 export const MAX_TRIES = 5;
 /** The most offers any day can have, for stats that cover every day. */
-export const MOST_TRIES = 6;
+export const MOST_TRIES = 7;
 
 /**
  * How a nookling reacts to one lure in one slot of the dish. "hush" only
@@ -35,14 +35,14 @@ export type Reaction = 'loves' | 'curious' | 'ignores' | 'hush';
 
 /**
  * The weekly rhythm. Most days play the same; two days a week change one
- * rule, so the puzzle isn't solved the same way every day. Both were
- * simulated: a careful player still wins about 9 times in 10.
- *   Sunday Stumper: 4 offers instead of 5 (careful players: 93% by offer 4).
- *   Wednesday Whisper: only hearts show, 6 offers (careful players: 91% by 6).
+ * rule, so the puzzle isn't solved the same way every day. All simulated
+ * with 8 lures and a careful solver (ADR 0025):
+ *   Plain days: 5 offers and a field note (96% win, 3.4 offers on average).
+ *   Sunday Stumper: 4 offers instead of 5 (84%).
+ *   Wednesday Whisper: only hearts show, so 7 offers (98%; with 6 it was 84%).
  *   Four-spot Friday: it wants 4 lures in 4 spots, 5 offers. A careful
  *   solver still wins every time, but there is more to keep track of.
- *   Wild Saturday, the hard one: 8 lures (the pinecone joins) and no field
- *   note, 5 offers. A careful solver wins about 95% of games, most in 4.
+ *   Wild Saturday, the hard one: no field note, 5 offers (95%, 3.7 offers).
  */
 export type Twist = 'none' | 'stumper' | 'whisper' | 'four' | 'wild';
 
@@ -52,13 +52,13 @@ export const TWISTS: Record<Exclude<Twist, 'none'>, { name: string; tag: string;
   whisper: {
     name: 'Wednesday Whisper',
     tag: 'Whisper',
-    rule: 'Only hearts show. Any other lure just gets a quiet dot, so you get 6 offers instead of 5.',
+    rule: 'Only hearts show. Any other lure just gets a quiet dot, so you get 7 offers instead of 5.',
     tip: 'Keep your hearts in place and change one lure at a time.',
-    short: 'Only hearts show today, and you get one extra offer.',
-    tries: 6,
+    short: 'Only hearts show today, and you get 2 extra offers.',
+    tries: 7,
   },
   four: { name: 'Four-spot Friday', tag: '4 spots', rule: 'It wants 4 lures in 4 spots, so only 3 lures in the basket are wrong. Still 5 offers.', short: 'It wants 4 lures today, in 4 spots.', tries: 5 },
-  wild: { name: 'Wild Saturday', tag: 'Wild', rule: 'The hard one. A pinecone joins the basket for 8 lures, and there is no field note. Still 5 offers.', short: '8 lures today, and no field note. The hard one.', tries: 5 },
+  wild: { name: 'Wild Saturday', tag: 'Wild', rule: 'The hard one. It left no field note, so the marks are all you have. Still 5 offers.', short: 'No field note today. The hard one.', tries: 5 },
 };
 
 /** Daily posts (YYYY-MM-DD seeds) get the weekday's twist; practice posts never do. */
@@ -69,9 +69,9 @@ export function twistFor(seed: string): Twist {
   return weekday === 0 ? 'stumper' : weekday === 3 ? 'whisper' : weekday === 5 ? 'four' : weekday === 6 ? 'wild' : 'none';
 }
 
-/** Today's basket: 8 lures on Wild Saturday, the usual 7 otherwise. */
-export function luresFor(seed: string): readonly Lure[] {
-  return twistFor(seed) === 'wild' ? LURES : BASKET;
+/** Today's basket: the same 8 lures every day. */
+export function luresFor(_seed: string): readonly Lure[] {
+  return BASKET;
 }
 
 /** True when every lure in the offer is in today's basket. */

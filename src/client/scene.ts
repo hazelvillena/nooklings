@@ -1,24 +1,21 @@
-import { createRandom, hashString, LURES, type Day, type Hedge, type Lure, type Reaction } from '../shared/nooklings';
+import { createRandom, hashString, type Day, type Lure, type Reaction } from '../shared/nooklings';
 import { CREATURE_SIZE, creatureGrid, drawGrid, emptyGrid, INK, lureGrid, outline, silhouette, type Expression, type Grid } from './pixels';
 import { buildBackdrop, buildWorld, HOLE, HOLE_BOTTOM, WORLD_HEIGHT, WORLD_WIDTH, type World } from './world';
 import { haptic, motion, wait } from './design/motion';
 
 /**
- * The animated scene: today's place, the hideout, lures other players
- * dropped, and the nookling peeking out of its hole.
+ * The animated scene: today's place, the hideout, and the nookling peeking
+ * out of its hole.
  *
  * Art is WORLD_WIDTH x WORLD_HEIGHT art pixels. The canvas is sized in real
  * device pixels and each art pixel is drawn with rounded edges, so the scene
  * fills any width and stays sharp on high-density screens. Static layers are
  * cached in offscreen canvases; only the nookling and effects redraw per frame.
  */
-const MAX_DROPPED_LURES = 9;
 /** Narrowest slice of the world a cropped (phone) scene may show, in art pixels. */
 const MIN_COLS = 120;
 /** How long the nookling's hop, wiggle or duck lasts after each reaction. */
 const JOLT_MS = 420;
-/** Half-width around the hole that dropped lures keep clear of, in art pixels. */
-const NOOK_CLEAR = 28;
 /** Warm glow for eyes watching from a dark hole. */
 const EYE_GLINT = '#ffe27a';
 /** The row a nookling's eyes sit on, in its 32x32 sprite (see drawFace). */
@@ -88,7 +85,6 @@ export class Scene {
   private groundLayer: HTMLCanvasElement | undefined;
   private rimLayer: HTMLCanvasElement | undefined;
   private backdrop: { key: string; grid: Grid; left: number; top: number } | undefined;
-  private hedge: Hedge;
   private reveal = 0;
   private skipping = false;
   /** A short body reaction to the last lure: hop, wiggle or duck. */
@@ -107,13 +103,11 @@ export class Scene {
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly seed: string,
-    private readonly day: Day,
-    hedge: Hedge
+    private readonly day: Day
   ) {
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Canvas is not available.');
     this.ctx = ctx;
-    this.hedge = hedge;
     this.world = buildWorld(seed, day.place, day.hideout);
     const rare = day.creature.rarity === 'rare' || day.creature.rarity === 'legendary';
     const random = createRandom(hashString(`sparkle:${seed}`));
@@ -177,11 +171,6 @@ export class Scene {
     this.paintStatic();
   }
 
-  setHedge(hedge: Hedge): void {
-    this.hedge = hedge;
-    this.paintStatic();
-  }
-
   /** 0 = a shadow with shining eyes, 3 = almost fully out. */
   setReveal(level: number, instant = false): void {
     this.targetReveal = level;
@@ -233,7 +222,6 @@ export class Scene {
     this.paintSides(groundCtx);
     groundCtx.translate(this.offsetX, this.offsetY);
     drawGrid(groundCtx, this.world.ground, 0, 0, { scale: this.scale });
-    this.paintDroppedLures(groundCtx);
     const [rim, rimCtx] = layer(this.canvas.width, this.canvas.height);
     rimCtx.translate(this.offsetX, this.offsetY);
     drawGrid(rimCtx, this.world.rim, 0, 0, { scale: this.scale });
@@ -255,35 +243,6 @@ export class Scene {
     ctx.save();
     ctx.translate(this.offsetX, this.offsetY);
     drawGrid(ctx, this.backdrop.grid, left, top, { scale: this.scale });
-    ctx.restore();
-  }
-
-  /** The more players miss, the more lures lie around the hideout. */
-  private paintDroppedLures(ctx: CanvasRenderingContext2D): void {
-    const total = LURES.reduce((sum, lure) => sum + this.hedge[lure], 0);
-    if (total === 0) return;
-    const shown = Math.min(total, MAX_DROPPED_LURES);
-    let drawn = 0;
-    // Faded, so they read as what earlier visitors left behind, not as buttons.
-    ctx.save();
-    ctx.globalAlpha = 0.45;
-    for (const lure of LURES) {
-      const share = Math.round((this.hedge[lure] / total) * shown);
-      for (let index = 0; index < share && drawn < shown; index += 1) {
-        const random = createRandom(hashString(`${this.seed}:${lure}:${index}`));
-        const angle = random() * Math.PI * 2;
-        const distance = 34 + random() * 26;
-        let x = Math.round(HOLE.x + Math.cos(angle) * distance * 1.5 - 6);
-        const y = Math.round(HOLE.y + 8 + Math.sin(angle) * distance * 0.6);
-        // Never over the nook or the nookling's head: slide out to the side.
-        const overNook = x + 12 > HOLE.x - NOOK_CLEAR && x < HOLE.x + NOOK_CLEAR && y + 12 > HOLE.y - 36 && y < HOLE_BOTTOM + 6;
-        if (overNook) x = x + 6 < HOLE.x ? HOLE.x - NOOK_CLEAR - 12 : HOLE.x + NOOK_CLEAR;
-        drawGrid(ctx, lureGrid(lure), Math.max(2, Math.min(WORLD_WIDTH - 14, x)), Math.max(14, Math.min(WORLD_HEIGHT - 12, y)), {
-          scale: this.scale,
-        });
-        drawn += 1;
-      }
-    }
     ctx.restore();
   }
 

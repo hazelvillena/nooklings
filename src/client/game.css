@@ -230,12 +230,8 @@
 .basket {
   container-type: inline-size;
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: var(--space-3);
-}
-
-.basket.is-eight {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .dish-row {
@@ -1253,7 +1249,7 @@ button.guide-row:focus-visible {
   }
 }
 
-/* Small phones: seven lures wrap 4 + 3, and the stage gives a little. */
+/* Small phones: the eight lures wrap 4 + 4, and the stage gives a little. */
 @media (max-width: 389px) {
   .shell {
     --pad: var(--space-5);
@@ -1434,8 +1430,7 @@ button.guide-row:focus-visible {
   }
 
   /* The board is narrow and tall: bigger lure tiles, four to a row. */
-  .basket,
-  .basket.is-eight {
+  .basket {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: var(--space-4);
   }

@@ -28,3 +28,4 @@ One file per decision, numbered, never rewritten; supersede with a new ADR inste
 | [0022](0022-one-end-screen-readable-text-byline.md) | One end screen, readable small text, and a byline | Accepted |
 | [0023](0023-stage-and-board-layout-cleanup.md) | Stage and board: a calmer layout, a closer camera, richer places | Accepted |
 | [0024](0024-gifts-and-decorating-home.md) | Gifts from friends and decorating your Home | Accepted |
+| [0025](0025-eight-lures-no-ghost-lures.md) | Eight lures every day, and no ghost lures in the scene | Accepted |

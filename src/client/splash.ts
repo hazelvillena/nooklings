@@ -4,8 +4,8 @@ import { Scene } from './scene';
 import { applyTheme } from './design/theme';
 
 /**
- * Feed card. Shows today's scene with the nookling peeking and the hedge
- * as full as other players have made it, then expands into the game.
+ * Feed card. Shows today's scene with the nookling peeking, then expands
+ * into the game.
  */
 const canvas = document.querySelector<HTMLCanvasElement>('#scene');
 const line = document.querySelector<HTMLParagraphElement>('#line');
@@ -74,12 +74,12 @@ async function load(): Promise<FeedState> {
 }
 
 async function start(): Promise<void> {
-  const { seed, date, hedge, players, friends, befriended, finished, streak, latest, yesterday, nickname, goal, goalMet } = await load();
+  const { seed, date, players, friends, befriended, finished, streak, latest, yesterday, nickname, goal, goalMet } = await load();
   const day = generateDay(seed);
   const { creature, place, hideout } = day;
   applyTheme(place, creature);
   if (canvas) {
-    const scene = new Scene(canvas, seed, day, hedge);
+    const scene = new Scene(canvas, seed, day);
     if (befriended) scene.setBefriended(true);
     // After a miss, it still peeks out at you from the nook.
     else if (finished) scene.setReveal(3, true);
@@ -90,7 +90,7 @@ async function start(): Promise<void> {
     // Twist days lead with what's different; plain days say what the game is.
     tagline.textContent =
       twist === 'wild'
-        ? 'The hard one: 8 lures, no field note. Offer 3, win its trust.'
+        ? 'The hard one: no field note today. Offer 3, win its trust.'
         : twist === 'none'
           ? `A daily creature puzzle. Offer ${slotsFor(seed)} lures, win its trust.`
           : `${TWISTS[twist].name}: ${TWISTS[twist].short.charAt(0).toLowerCase()}${TWISTS[twist].short.slice(1)}`;

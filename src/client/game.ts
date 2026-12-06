@@ -1,7 +1,6 @@
 import {
   atlasProgress,
   discoveriesFor,
-  emptyHedge,
   FIELD_RANKS,
   fieldRank,
   generateDay,
@@ -362,11 +361,7 @@ function renderTwist(): void {
   tip.hidden = !twistTip;
   tip.textContent = twistTip ? `Tip: ${twistTip}` : '';
   if (twist === 'four') $<HTMLSpanElement>('#intro-order').textContent = 'Today it wants 4 secret lures, each in its own spot: 1st to 4th.';
-  if (twist === 'wild') {
-    $<HTMLSpanElement>('#intro-hiding').textContent = 'A new one every day. Today it left no field note.';
-    $<HTMLElement>('#intro-last-key').textContent = '8';
-  }
-  if (twist === 'wild') $<HTMLSpanElement>('#intro-order').textContent = 'It wants a secret 3 of today’s 8 lures, each in its own spot: 1st, 2nd and 3rd.';
+  if (twist === 'wild') $<HTMLSpanElement>('#intro-hiding').textContent = 'A new one every day. Today it left no field note.';
   if (twist === 'whisper') {
     els.legend.replaceChildren(
       h('span', { className: 'legend-item' }, [h('span', { className: 'mark mark-loves', text: '♥' }), ' right spot']),
@@ -450,7 +445,6 @@ const KNOWN_LABEL = { loves: 'got a heart before', curious: 'wanted, in another 
 let lastTilePress = 0;
 
 function renderBasket(): void {
-  els.basket.classList.toggle('is-eight', luresFor(puzzle.seed).length === 8);
   els.basket.replaceChildren(
     ...luresFor(puzzle.seed).map((lure) => {
       const order = picks.indexOf(lure);
@@ -1060,7 +1054,6 @@ async function offer(): Promise<void> {
     if (typeof reply.streak === 'number') puzzle.streak = reply.streak;
     if (isAnyOffer(reply.answer)) puzzle.answer = reply.answer;
     if (Array.isArray(reply.quotes)) puzzle.quotes = reply.quotes;
-    scene.setHedge(reply.hedge);
     scene.setReveal(trustLevel());
     journeys.offerCommitted(game.rows.length);
 
@@ -1955,7 +1948,7 @@ function showTab(name: TabName): void {
   }
 }
 
-/** Desktop shortcuts: 1-7 (1-8 on Wild Saturday) pick lures, Backspace takes the last one back, Enter offers. */
+/** Desktop shortcuts: 1-8 pick lures, Backspace takes the last one back, Enter offers. */
 function onKey(event: KeyboardEvent): void {
   if (event.metaKey || event.ctrlKey || event.altKey) return;
   if (els.intro.open || $('#panel-play').hidden) return;
@@ -2073,7 +2066,7 @@ async function start(): Promise<void> {
     placeLabel = seedDate(puzzle.seed) ? place.name : `Practice · ${place.name}`;
     els.placeName.textContent = placeLabel;
     els.scene.setAttribute('aria-label', `A nookling hiding in ${HIDEOUT_LABELS[hideout]}, ${place.name}`);
-    scene = new Scene(els.scene, puzzle.seed, today, puzzle.hedge);
+    scene = new Scene(els.scene, puzzle.seed, today);
     scene.setReveal(game.finished ? 3 : trustLevel(), true);
     if (game.befriended) scene.setBefriended(true);
     bindControls();
@@ -2089,14 +2082,14 @@ async function start(): Promise<void> {
     else if (game.rows.length) setStatus(`${todayName()} is still watching you. ${maxTries() - game.rows.length} offers left.`);
     else {
       // One opening line: what's special today, where the sub sent you, and
-      // what the faded lures are. Plain days also carry yesterday's name.
+      // how many have visited. Plain days also carry yesterday's name.
       const opener = specialDay(puzzle.seed)
         ? `A ${specialPhrase(puzzle.seed) ?? ''} is hiding today, and it's legendary.${twist !== 'none' ? ` ${TWISTS[twist].name}: ${TWISTS[twist].short}` : ''}`
         : twist !== 'none'
           ? `${TWISTS[twist].name}! ${TWISTS[twist].short}`
           : `Something is hiding in ${HIDEOUT_LABELS[hideout]}.`;
       const sent = pickedPlace(puzzle.seed) ? ` The sub voted you to the ${place.name.toLowerCase()}.` : '';
-      const ghosts = visitors ? ` The faded lures are what ${visitors} visitors tried.` : ' You are the first visitor today!';
+      const ghosts = visitors ? ` ${visitors} ${visitors === 1 ? 'visitor has' : 'visitors have'} tried today. Pick 3 lures to start.` : ' You are the first visitor today. Pick 3 lures to start.';
       const named = puzzle.yesterday && twist === 'none' && !specialDay(puzzle.seed) ? ` Yesterday's ${puzzle.yesterday.species} is now ${puzzle.yesterday.name}.` : '';
       setStatus(`${opener}${sent}${ghosts}${named}`);
     }
@@ -2121,7 +2114,7 @@ async function start(): Promise<void> {
       applyTheme(fallback.place, fallback.creature);
       placeLabel = fallback.place.name;
       els.placeName.textContent = placeLabel;
-      scene = new Scene(els.scene, getUtcDate(), fallback, emptyHedge());
+      scene = new Scene(els.scene, getUtcDate(), fallback);
     } catch {
       // The retry below is enough.
     }

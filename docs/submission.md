@@ -26,7 +26,7 @@ Rules: [redditgameofday2026.devpost.com/rules](https://redditgameofday2026.devpo
 | --- | --- |
 | Intuitive onboarding, contextual hints, no walls of text | Three-line first-visit card; legend always on screen; tips unlock after 3 offers |
 | Visual craft: identity, contrast, legible text, uncluttered controls, responsive feedback | One pixel font, ink on cream, coral/yellow/grey feedback; every tap reacts |
-| Calibrated daily content, fair and solvable | 210 answers (7 lures), 5 offers, Wordle-style feedback; simulated: careful players always win, scores spread over offers 3 to 5. Wild Saturday is the weekly peak: 336 answers (8 lures), no field note, about 95% for careful players |
+| Calibrated daily content, fair and solvable | 336 answers (8 lures), 5 offers and a daily field note, Wordle-style feedback; simulated: careful players win 96% of days, most in 3 or 4 offers. Wild Saturday is the weekly peak: no field note, about 95% for careful players |
 | Minimal start screen: name, description, date, attribution, stats | Feed card: date and place, name, one-line description, visitors and % befriended |
 | One clear end state with a meaningful next step | Reward card, then result with share, tip, and **Join r/…** |
 | No AI slop, fits the viewport, accessible | Hand-tuned pixel art in code plus Hazel's postcards; reduced motion honored; ARIA labels |
@@ -86,7 +86,7 @@ We wanted a daily puzzle that feels like a small, kind ritual instead of a test:
 
 #### What it does
 
-Every day a new nookling hides somewhere new: a hedge, a stump, a fallen log, mossy rocks or tree roots, in one of 13 hand-drawn places. You offer it three of seven lures (berry, acorn, bell, feather, honey, lamp, ribbon) in order, and it reacts to each one: ♥ right lure in the right spot, ? right lure in the wrong spot, z not interested. It hops, wiggles or ducks with each reaction and leans further out of its nook as you get closer. Win its trust within five offers and it joins your journal with a name, a rarity from common to legendary, and field facts. Miss it, and you see what it wanted, and it's still logged as spotted.
+Every day a new nookling hides somewhere new: a hedge, a stump, a fallen log, mossy rocks or tree roots, in one of 13 hand-drawn places. You offer it three of eight lures (berry, acorn, bell, feather, honey, lamp, ribbon, pinecone) in order, and it reacts to each one: ♥ right lure in the right spot, ? right lure in the wrong spot, z not interested. It hops, wiggles or ducks with each reaction and leans further out of its nook as you get closer. Win its trust within five offers and it joins your journal with a name, a rarity from common to legendary, and field facts. Miss it, and you see what it wanted, and it's still logged as spotted.
 
 Every friend moves into your **Home**, a little meadow where they wander about. Each place you visit leaves a keepsake there, and finding all three nooks in a place earns its postcard.
 
