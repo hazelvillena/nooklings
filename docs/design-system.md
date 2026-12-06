@@ -107,6 +107,7 @@ Hierarchy, top to bottom: the world (largest, the thing you look at), then the t
 - Every shape gets one `outline()` pass in the place's outline color, so parts read as one drawing.
 - Light from the top left: `light` on the upper-left edge, `shade` on the lower-right.
 - Nooklings are 32x32, lures 12x10, the scene 200x128, props 28x32.
+- Every hideout fits in 100 art pixels across, so the nook shows whole and centered at the closest phone zoom. Props only land on open ground: every pixel clear of the hideout, the path, water and other props, so nothing overlaps. The hideout casts a soft contact shadow, and the shared boulder pile takes each place's own accents (crystals, snow, ivy, rice shoots) in `rockAccents()`.
 - A nookling's body color must stand out from its hedge (enforced in `generateDay`, tested).
 - Pixel font only at 14 px and up (titles, buttons, tabs, names). Smaller labels use the body face: the pixel B, C and 5 read as G, O and S.
 - No AI-generated art. Postcards are painted from each place's own scene (`buildPostcard` in `world.ts`). Never use art with third-party logos or screenshots of other games.
