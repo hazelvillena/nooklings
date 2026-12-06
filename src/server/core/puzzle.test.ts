@@ -5,6 +5,11 @@ import {
   clampSpot,
   defaultSpot,
   giftChoices,
+  isPlaceable,
+  isWearable,
+  nextUpgrade,
+  stumpLevel,
+  STUMP_UPGRADES,
   GIFT_AREA,
   isGift,
   colorDistance,
@@ -605,6 +610,26 @@ void describe('gifts', () => {
       const seed = Array.from({ length: 400 }, (_, index) => `2026-${String((index % 12) + 1).padStart(2, '0')}-${String((index % 28) + 1).padStart(2, '0')}`).find((candidate) => generateDay(candidate).place.name === place.name);
       if (seed) assert.ok(isGift(giftChoices(seed)[0]));
     }
+  });
+
+  void it('lets friends bring keepsakes, accessories and stump upgrades', () => {
+    const kinds = { keepsake: 0, wear: 0, upgrade: 0 };
+    for (let index = 0; index < 300; index += 1) {
+      const seed = `2026-${String((index % 12) + 1).padStart(2, '0')}-${String((index % 28) + 1).padStart(2, '0')}`;
+      const [first, second] = giftChoices(seed);
+      assert.ok(isPlaceable(first), 'the place gift always stands in the yard');
+      if (second === 'upgrade') kinds.upgrade += 1;
+      else if (isWearable(second)) kinds.wear += 1;
+      else kinds.keepsake += 1;
+    }
+    for (const count of Object.values(kinds)) assert.ok(count > 40, JSON.stringify(kinds));
+  });
+
+  void it('grows the stump one step per upgrade, in order', () => {
+    const yard = { a: { gift: 'upgrade' as const, x: 0, y: 0 }, b: { gift: 'bow' as const, x: 0, y: 0 }, c: { gift: 'upgrade' as const, x: 0, y: 0 } };
+    assert.equal(stumpLevel(yard), 2);
+    assert.equal(nextUpgrade(0), STUMP_UPGRADES[0]);
+    assert.equal(nextUpgrade(STUMP_UPGRADES.length), undefined);
   });
 
   void it('keeps every spot inside the yard', () => {

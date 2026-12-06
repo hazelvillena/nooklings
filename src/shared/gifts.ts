@@ -2,9 +2,11 @@ import { generateDay } from './day';
 import { createRandom, hashString, pick } from './random';
 
 /**
- * Gifts: every befriended nookling brings a keepsake for your Home. You pick
- * one of two (one from the place you met it, one in its own colors), then
- * arrange your yard by dragging keepsakes around. Missed days bring nothing.
+ * Gifts: every befriended nookling brings something for your Home. You pick
+ * one of two: a keepsake from the place you met it, or the friend's own
+ * pick, which is a keepsake, an accessory it wears from then on, or the next
+ * upgrade for the stump. Keepsakes can be dragged around the yard. Missed
+ * days bring nothing.
  *
  * Positions are in art pixels of the 200 x 128 home scene: the top-left of
  * the keepsake's art.
@@ -26,6 +28,13 @@ export const GIFTS = [
   'shells',
   'cactus',
   'pinecones',
+  // The next step of the stump's upgrades (see STUMP_UPGRADES).
+  'upgrade',
+  // Accessories: worn by the friend who brought them.
+  'bow',
+  'halo',
+  'crown',
+  'leafhat',
 ] as const;
 export type Gift = (typeof GIFTS)[number];
 
@@ -46,7 +55,47 @@ export const GIFT_LABELS: Record<Gift, string> = {
   shells: 'Shell pile',
   cactus: 'Potted cactus',
   pinecones: 'Pinecone pile',
+  upgrade: 'Stump upgrade',
+  bow: 'Ribbon bow',
+  halo: 'Little halo',
+  crown: 'Flower crown',
+  leafhat: 'Leaf hat',
 };
+
+/** Accessories: the friend who brought one wears it in Home and on its card. */
+export const WEARABLES = ['bow', 'halo', 'crown', 'leafhat'] as const satisfies readonly Gift[];
+export type Wearable = (typeof WEARABLES)[number];
+export function isWearable(gift: Gift): gift is Wearable {
+  return (WEARABLES as readonly Gift[]).includes(gift);
+}
+
+/** Gifts that stand in the yard and can be arranged. */
+export function isPlaceable(gift: Gift): boolean {
+  return gift !== 'upgrade' && !isWearable(gift);
+}
+
+/** The stump grows in this order, one step per upgrade picked. */
+export const STUMP_UPGRADES = ['window', 'moss', 'lantern', 'flowerbox', 'chimney', 'mat', 'sign'] as const;
+export type StumpUpgrade = (typeof STUMP_UPGRADES)[number];
+export const UPGRADE_LABELS: Record<StumpUpgrade, string> = {
+  window: 'A round window',
+  moss: 'A moss roof',
+  lantern: 'A porch lantern',
+  flowerbox: 'A flower box',
+  chimney: 'A little chimney',
+  mat: 'A welcome mat',
+  sign: 'A name sign',
+};
+
+/** Upgrades already on the stump, from a yard. */
+export function stumpLevel(yard: Yard): number {
+  return Object.values(yard).filter((spot) => spot.gift === 'upgrade').length;
+}
+
+/** The upgrade the next "Stump upgrade" gift adds, or none once it's all done. */
+export function nextUpgrade(level: number): StumpUpgrade | undefined {
+  return STUMP_UPGRADES[level];
+}
 
 /** Gifts drawn in the nookling's own colors. */
 export const TINTED_GIFTS: readonly Gift[] = ['lantern', 'flowerpot', 'birdhouse', 'bunting', 'toadstool', 'crystals'];
@@ -79,7 +128,10 @@ export function giftChoices(seed: string): [Gift, Gift] {
   const { place } = generateDay(seed);
   const fromPlace = PLACE_GIFTS[place.name] ?? 'bench';
   const random = createRandom(hashString(`gift:${seed}`));
-  const fromFriend = pick(random, KEEPSAKE_GIFTS.filter((gift) => gift !== fromPlace));
+  const keepsake = pick(random, KEEPSAKE_GIFTS.filter((gift) => gift !== fromPlace));
+  // The friend's own pick: a keepsake, something to wear, or the stump's next upgrade.
+  const kind = random();
+  const fromFriend: Gift = kind < 0.34 ? keepsake : kind < 0.72 ? pick(random, WEARABLES) : 'upgrade';
   return [fromPlace, fromFriend];
 }
 

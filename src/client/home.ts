@@ -1,5 +1,6 @@
-import { clampSpot, createRandom, hashString, type Creature, type Gift, type Place, PLACES } from '../shared/nooklings';
-import { CREATURE_SIZE, creatureGrid, drawGrid, type Expression, type Grid } from './pixels';
+import { clampSpot, createRandom, hashString, type Creature, type Gift, type Place, type Wearable, PLACES } from '../shared/nooklings';
+import { CREATURE_SIZE, drawGrid, type Expression, type Grid } from './pixels';
+import { dressedGrid } from './decor';
 import { buildBackdrop, buildHome, WORLD_HEIGHT, WORLD_WIDTH } from './world';
 
 /**
@@ -10,7 +11,7 @@ import { buildBackdrop, buildHome, WORLD_HEIGHT, WORLD_WIDTH } from './world';
  * Same rendering approach as Scene: art pixels snapped to device pixels,
  * static ground cached once, sprites cached per scale.
  */
-export type Friend = { seed: string; creature: Creature; name: string; met: string; place: string; isNew: boolean };
+export type Friend = { seed: string; creature: Creature; name: string; met: string; place: string; isNew: boolean; wear?: Wearable };
 
 /** A keepsake a friend brought, standing in the yard (top-left, art pixels). */
 export type Keepsake = { seed: string; gift: Gift; grid: Grid; x: number; y: number; isNew?: boolean };
@@ -94,6 +95,7 @@ export class HomeScene {
   /** Where friends may stand: the yard, plus part of any extra meadow around it. */
   private bounds = { ...YARD };
   private visited: readonly Place[] = [];
+  private level = 0;
   private lastStep = 0;
   private running = false;
   private readonly observer: ResizeObserver;
@@ -120,7 +122,8 @@ export class HomeScene {
     if (this.keepsakes.some((keepsake) => keepsake.isNew)) this.welcomeUntil = performance.now() + WELCOME_MS;
     this.selected = this.keepsakes.find((keepsake) => keepsake.seed === this.selected?.seed);
     this.sprites.clear();
-    this.draw(performance.now());
+    // A keepsake near the edge may need the camera to step back.
+    this.resize();
   }
 
   /** Turn arranging on or off. While on, keepsakes drag and friends stand still. */
@@ -215,8 +218,9 @@ export class HomeScene {
   }
 
   /** Replace who lives here and which keepsakes stand around. */
-  set(friends: readonly Friend[], visited: readonly Place[]): void {
+  set(friends: readonly Friend[], visited: readonly Place[], level = 0): void {
     this.visited = visited;
+    this.level = level;
     this.ground = undefined;
     this.walkers = friends.slice(0, HOME_CAPACITY).map((friend, index) => {
       // Start spread out: each friend gets its own cell of a 4 x 3 yard, jittered.
@@ -266,7 +270,12 @@ export class HomeScene {
     let scale: number;
     if (fill) {
       height = Math.round(this.canvas.clientHeight * ratio);
-      scale = Math.min(width / WORLD_WIDTH, height / WORLD_HEIGHT);
+      // `--home-cols` lets a narrow frame come closer to the stump, showing
+      // fewer art columns, but never so close that a keepsake is cut off.
+      const asked = Number.parseFloat(getComputedStyle(this.canvas).getPropertyValue('--home-cols')) || WORLD_WIDTH;
+      const needed = this.keepsakes.reduce((widest, keepsake) => Math.max(widest, 2 * Math.max(WORLD_WIDTH / 2 - keepsake.x, keepsake.x + cols(keepsake.grid) - WORLD_WIDTH / 2) + 4), 0);
+      const shown = Math.min(WORLD_WIDTH, Math.max(asked, needed));
+      scale = Math.min(width / shown, height / WORLD_HEIGHT);
     } else {
       scale = width / WORLD_WIDTH;
       height = Math.round(WORLD_HEIGHT * scale);
@@ -275,6 +284,7 @@ export class HomeScene {
     // friends and the path have space to spread out.
     const spareX = width - WORLD_WIDTH * scale;
     const spareY = height - WORLD_HEIGHT * scale;
+    // Centred on the stump; a negative offset crops the yard's far edges.
     const offsetX = Math.round(spareX / 2);
     const offsetY = Math.round(spareY * 0.4);
     if (this.canvas.width !== width || this.canvas.height !== height || this.scale !== scale) {
@@ -289,9 +299,11 @@ export class HomeScene {
     const extraLeft = offsetX / scale;
     const extraTop = offsetY / scale;
     const extraBottom = (height - offsetY) / scale - WORLD_HEIGHT;
+    // Wider than the yard: wander out a little. Narrower: stay in view.
+    const side = extraLeft >= 0 ? extraLeft * ROAM_SHARE : extraLeft - 2;
     this.bounds = {
-      left: Math.round(YARD.left - extraLeft * ROAM_SHARE),
-      right: Math.round(YARD.right + extraLeft * ROAM_SHARE),
+      left: Math.round(YARD.left - side),
+      right: Math.round(YARD.right + side),
       top: Math.round(YARD.top - extraTop * 0.2),
       bottom: Math.round(YARD.bottom + extraBottom * ROAM_SHARE),
     };
@@ -310,7 +322,7 @@ export class HomeScene {
       }
       groundCtx.save();
       groundCtx.translate(offsetX, offsetY);
-      drawGrid(groundCtx, buildHome(this.visited), 0, 0, { scale });
+      drawGrid(groundCtx, buildHome(this.visited, this.level), 0, 0, { scale });
       groundCtx.restore();
       this.ground = ground;
     }
@@ -322,13 +334,15 @@ export class HomeScene {
     const cached = this.sprites.get(key);
     if (cached) return cached;
     const [canvas, ctx] = layer(Math.ceil(cols(keepsake.grid) * this.scale), Math.ceil(rows(keepsake.grid) * this.scale));
+    // Keepsakes are a touch quieter than friends, so the friends read first.
+    ctx.filter = 'saturate(0.7) brightness(0.97)';
     drawGrid(ctx, keepsake.grid, 0, 0, { scale: this.scale });
     this.sprites.set(key, canvas);
     return canvas;
   }
 
   private sprite(friend: Friend, expression: Expression, flip: boolean): HTMLCanvasElement {
-    const key = `${friend.seed}:${expression}:${flip ? 'l' : 'r'}`;
+    const key = `${friend.seed}:${friend.wear ?? ''}:${expression}:${flip ? 'l' : 'r'}`;
     const cached = this.sprites.get(key);
     if (cached) return cached;
     const size = Math.round(CREATURE_SIZE * this.scale);
@@ -337,7 +351,7 @@ export class HomeScene {
       ctx.translate(size, 0);
       ctx.scale(-1, 1);
     }
-    drawGrid(ctx, creatureGrid(friend.creature, expression), 0, 0, { scale: this.scale });
+    drawGrid(ctx, dressedGrid(friend.creature, expression, friend.wear), 0, 0, { scale: this.scale });
     this.sprites.set(key, canvas);
     return canvas;
   }
@@ -424,14 +438,26 @@ export class HomeScene {
       const { walker } = item;
       const cheering = now < walker.cheerUntil;
       const moving = now >= walker.restUntil && (walker.x !== walker.targetX || walker.y !== walker.targetY);
-      const bob = still ? 0 : cheering ? -Math.abs(Math.round(Math.sin(now / 90) * 3)) : moving && Math.floor(now / 260 + walker.phase * 4) % 2 ? -1 : 0;
+      // Friends are always a little alive: a quick step while walking, a slow
+      // breath while resting. Keepsakes never move.
+      const bob = still
+        ? 0
+        : cheering
+          ? -Math.abs(Math.round(Math.sin(now / 90) * 3))
+          : moving
+            ? Math.floor(now / 260 + walker.phase * 4) % 2
+              ? -1
+              : 0
+            : Math.floor(now / 700 + walker.phase * 5) % 2
+              ? -1
+              : 0;
       const blink = !cheering && Math.floor(now / 3000 + walker.phase * 7) % 7 === 0 && now % 3000 < 160;
       const expression: Expression = cheering ? 'loves' : blink ? 'blink' : 'idle';
       const image = this.sprite(walker.friend, expression, walker.facingLeft);
       // A soft shadow keeps friends grounded.
-      ctx.fillStyle = 'rgb(0 0 0 / 0.16)';
+      ctx.fillStyle = 'rgb(0 0 0 / 0.24)';
       ctx.beginPath();
-      ctx.ellipse((walker.x + CREATURE_SIZE / 2) * scale, (walker.y + CREATURE_SIZE - 2) * scale, 10 * scale, 2.5 * scale, 0, 0, Math.PI * 2);
+      ctx.ellipse((walker.x + CREATURE_SIZE / 2) * scale, (walker.y + CREATURE_SIZE - 2) * scale, 11 * scale, 3 * scale, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.drawImage(image, Math.round(walker.x * scale), Math.round((walker.y + bob) * scale));
       // Saying hi: a little heart floats up and fades.

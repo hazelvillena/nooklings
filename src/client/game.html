@@ -169,7 +169,7 @@
         <div class="panel" role="tabpanel" id="panel-journal" aria-labelledby="tab-journal" hidden>
           <!-- A new friend brought a gift: pick one of two for the yard. -->
           <section class="gift-offer" id="gift-offer" aria-labelledby="gift-title" hidden>
-            <p class="gift-kicker"><span class="gift-ping" aria-hidden="true"></span>A gift for your yard</p>
+            <p class="gift-kicker"><span class="gift-ping" aria-hidden="true"></span>A gift for you</p>
             <h3 class="gift-title" id="gift-title"></h3>
             <div class="gift-choices" id="gift-choices"></div>
             <p class="gift-more" id="gift-more" hidden></p>
@@ -197,16 +197,15 @@
 
           <section class="view" id="view-friends" role="tabpanel" aria-labelledby="seg-friends">
             <!-- Your collection at a glance: three numbers, then your rank. -->
-            <dl class="home-stats" id="home-stats" hidden></dl>
+            <!-- Your rank on one line: badge, title, a bar to the next rank, and the flair button. -->
             <div class="rank" id="rank" hidden>
               <span class="rank-badge" id="rank-badge"></span>
-              <span class="rank-text">
-                <strong class="rank-title" id="rank-flair"></strong>
-                <span class="meter-track rank-track"><span class="meter-fill" id="rank-fill"></span></span>
-                <span class="rank-next" id="rank-next"></span>
-              </span>
-              <button class="link-button" id="flair-toggle" type="button" aria-pressed="false">Wear it as flair</button>
+              <strong class="rank-title" id="rank-flair"></strong>
+              <span class="meter-track rank-track"><span class="meter-fill" id="rank-fill"></span></span>
+              <button class="button rank-flair-button" id="flair-toggle" type="button" aria-pressed="false">Wear as flair</button>
+              <span class="rank-next" id="rank-next"></span>
             </div>
+            <dl class="home-stats" id="home-stats" hidden></dl>
             <p class="hint" id="journal-intro"></p>
             <div class="journal" id="journal"></div>
           </section>

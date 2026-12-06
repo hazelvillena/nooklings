@@ -3,6 +3,7 @@ import {
   hashString,
   pick,
   PLACES,
+  STUMP_UPGRADES,
   isSnowDay,
   seedDate,
   type Hideout,
@@ -10,6 +11,7 @@ import {
   type Prop,
 } from '../shared/nooklings';
 import { ellipse, emptyGrid, get, outline, set, type Grid } from './pixels';
+import { UPGRADE_SPOTS, upgradeGrid } from './decor';
 
 /**
  * Worldbuilding: turns a day's place and hideout into pixel layers.
@@ -888,7 +890,7 @@ const KEEPSAKE_SLOTS: readonly [number, number][] = [
  * The player's home: a big old stump in a meadow where befriended nooklings
  * live. Every place the player has visited leaves its keepsake around it.
  */
-export function buildHome(visited: readonly Place[]): Grid {
+export function buildHome(visited: readonly Place[], level = 0): Grid {
   const home = PLACES[0];
   if (!home) return emptyGrid(WORLD_WIDTH, WORLD_HEIGHT);
   const random = createRandom(hashString('home'));
@@ -902,6 +904,11 @@ export function buildHome(visited: readonly Place[]): Grid {
   const shell = outline(body, home.outline);
   paintHole(shell, home);
   stamp(ground, outline(shell, home.outline));
+  // Upgrades friends brought, in the order they came.
+  STUMP_UPGRADES.slice(0, level).forEach((step) => {
+    const [x, y] = UPGRADE_SPOTS[step];
+    stamp(ground, upgradeGrid(step), x, y);
+  });
   return ground;
 }
 

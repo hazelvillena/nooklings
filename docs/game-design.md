@@ -21,7 +21,7 @@ Two tabs: **Play** (the puzzle, tips from other players folded under your offers
 | --- | --- |
 | Seconds | Each reaction mark, a trust heart popping, the creature edging out |
 | Today | The reward card: a new nookling (or a spotted one), its rarity, and ribbons for a new place or nook |
-| Home | Every befriended nookling moves into your **home**, a meadow around a big old stump, and wanders about. Tap one to say hi. Each place you visit leaves a keepsake there (a pine, a mushroom, reeds...), so the home grows with you. Every friend also brings a **gift**: pick one of two keepsakes, then **Arrange** to drag it anywhere in the yard (ADR 0024) |
+| Home | Every befriended nookling moves into your **home**, a meadow around a big old stump, and wanders about. Tap one to say hi. Each place you visit leaves a keepsake there (a pine, a mushroom, reeds...), so the home grows with you. Every friend also brings a **gift**: pick one of two. One is a keepsake from where you met; the other is the friend's own pick: a keepsake, an **accessory** it wears (bow, halo, flower crown, leaf hat) or the next **stump upgrade** (window, moss roof, lantern...). **Arrange** drags keepsakes anywhere in the yard (ADR 0024, ADR 0028) |
 | Weeks | Two collections: **Friends** you've befriended, and **Places**: 13 places with 3 nooks each. Find all 3 in a place to earn its postcard, drawn from that place with the friends you made there |
 | Together | The hedge fills with everyone's misses, tips help the next visitor, scores and names gather under one pinned comment, and **Join r/…** brings tomorrow's nookling to your feed |
 

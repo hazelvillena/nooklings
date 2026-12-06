@@ -53,15 +53,22 @@ import {
   isGift,
   GIFT_LABELS,
   TINTED_GIFTS,
+  STUMP_UPGRADES,
+  UPGRADE_LABELS,
+  isPlaceable,
+  isWearable,
+  nextUpgrade,
+  stumpLevel,
   type Gift,
+  type Wearable,
   type Yard,
 } from '../shared/nooklings';
 import { exitExpandedMode, navigateTo } from '@devvit/web/client';
-import { creatureGrid, gridCanvas, lureGrid, silhouette } from './pixels';
+import { creatureGrid, gridCanvas, lureGrid, silhouette, type Grid } from './pixels';
 import { Scene } from './scene';
 import { atlasSummary, placePicture, renderAtlas } from './atlas';
 import { HOME_CAPACITY, HomeScene, type Friend, type Keepsake } from './home';
-import { giftGrid } from './decor';
+import { dressedGrid, giftGrid } from './decor';
 import { iconGrid, type FactIcon } from './icons';
 import { journeys } from './journeys';
 import { h, query, replay } from './design/dom';
@@ -1508,10 +1515,10 @@ function renderRank(friends: number): void {
   const progress = rank.next ? (friends - start) / Math.max(1, rank.next.at - start) : 1;
   $('#rank-fill').style.setProperty('--value', `${Math.round(Math.min(1, Math.max(0, progress)) * 100)}%`);
   els.rankNext.textContent = rank.next
-    ? `${rank.next.at - friends} more to ${rank.next.title}`
+    ? `${rank.next.at - friends} more ${rank.next.at - friends === 1 ? 'nookling' : 'nooklings'} to ${rank.next.title}`
     : 'The highest rank in the woods';
   els.flairToggle.setAttribute('aria-pressed', String(wearingFlair));
-  els.flairToggle.textContent = wearingFlair ? 'Take off flair' : 'Wear it as flair';
+  els.flairToggle.textContent = wearingFlair ? 'Remove flair' : 'Wear as flair';
   els.flairToggle.title = wearingFlair ? 'Shown next to your name in this sub. Tap to take it off.' : 'Show your rank next to your name in this sub';
 }
 
@@ -1620,6 +1627,7 @@ function renderHome(entries: readonly JournalEntry[]): void {
     .filter((entry) => entry.befriended)
     .map((entry) => {
       const day = generateDay(entry.seed);
+      const wear = wornBy(entry.seed);
       return {
         seed: entry.seed,
         creature: day.creature,
@@ -1627,6 +1635,7 @@ function renderHome(entries: readonly JournalEntry[]): void {
         met: entry.date,
         place: day.place.name,
         isNew: entry.seed === newFriendSeed,
+        ...(wear ? { wear } : {}),
       };
     });
   const visited = atlasProgress(entries.map((entry) => entry.seed))
@@ -1649,11 +1658,11 @@ function renderHome(entries: readonly JournalEntry[]): void {
       sound.tap();
     },
   });
-  homeScene.set(friends, visited);
+  homeScene.set(friends, visited, stumpLevel(yard));
   homeScene.setKeepsakes(keepsakesFor(entries));
   homeScene.start();
   renderGiftOffer(entries);
-  els.arrangeButton.hidden = Object.keys(yard).length === 0;
+  els.arrangeButton.hidden = !Object.values(yard).some((spot) => isPlaceable(spot.gift));
   const arrived = friends.find((friend) => friend.isNew);
   const sighted = !arrived && newFriendSeed ? entries.find((entry) => entry.seed === newFriendSeed && !entry.befriended) : undefined;
   if (arrived) els.homeCaption.textContent = `${arrived.name} moved in! Tap a friend to say hi.`;
@@ -1665,7 +1674,12 @@ function renderHome(entries: readonly JournalEntry[]): void {
   }
   if (newGiftSeed) {
     const keepsake = keepsakesFor(entries).find((item) => item.seed === newGiftSeed);
+    const gift = yard[newGiftSeed]?.gift;
+    const giver = entries.find((entry) => entry.seed === newGiftSeed);
+    const name = giver ? friendName(giver) : 'Your friend';
     if (keepsake) els.homeCaption.textContent = `${keepsakeLine(keepsake)} Tap Arrange to move it anywhere.`;
+    else if (gift === 'upgrade') els.homeCaption.textContent = `${UPGRADE_LABELS[STUMP_UPGRADES[stumpLevel(yard) - 1] ?? 'sign']} for the stump, from ${name}!`;
+    else if (gift && isWearable(gift)) els.homeCaption.textContent = `${name} is wearing its ${GIFT_LABELS[gift].toLowerCase()}. Tap it to say hi.`;
   }
   newFriendSeed = undefined;
   newGiftSeed = undefined;
@@ -1691,9 +1705,15 @@ function keepsakeLine(keepsake: Keepsake): string {
 
 let journalCache: readonly JournalEntry[] = [];
 
+/** The accessory a friend wears, if the gift it brought was one. */
+function wornBy(seed: string): Wearable | undefined {
+  const gift = yard[seed]?.gift;
+  return gift && isWearable(gift) ? gift : undefined;
+}
+
 function keepsakesFor(entries: readonly JournalEntry[]): Keepsake[] {
   return entries
-    .filter((entry) => entry.befriended && yard[entry.seed])
+    .filter((entry) => entry.befriended && yard[entry.seed] && isPlaceable(yard[entry.seed]!.gift))
     .flatMap((entry) => {
       const spot = yard[entry.seed];
       if (!spot) return [];
@@ -1714,7 +1734,7 @@ function renderGiftOffer(entries: readonly JournalEntry[]): void {
   els.giftOffer.hidden = !next || arranging;
   els.giftError.hidden = true;
   if (!next) return;
-  const { creature, place } = generateDay(next.seed);
+  const { place } = generateDay(next.seed);
   const name = friendName(next);
   els.giftTitle.textContent = `${name} brought you a gift. Pick one:`;
   els.giftChoices.replaceChildren(
@@ -1723,13 +1743,13 @@ function renderGiftOffer(entries: readonly JournalEntry[]): void {
         'button',
         {
           className: 'gift-choice',
-          attrs: { type: 'button', 'aria-label': `Keep the ${GIFT_LABELS[gift]}` },
+          attrs: { type: 'button', 'aria-label': `Pick: ${giftLabel(gift)}, ${giftOrigin(gift, index, name, place.name)}` },
           on: { click: () => void pickGift(next, gift) },
         },
         [
-          h('span', { className: 'gift-art' }, [gridCanvas(giftGrid(gift, creature, place), 2, GIFT_LABELS[gift])]),
+          h('span', { className: 'gift-art' }, [gridCanvas(giftArt(gift, next.seed), 2, giftLabel(gift))]),
           h('span', { className: 'gift-text' }, [
-            h('span', { className: 'gift-name', text: GIFT_LABELS[gift] }),
+            h('span', { className: 'gift-name', text: giftLabel(gift) }),
             h('span', { className: 'gift-from', text: giftOrigin(gift, index, name, place.name) }),
           ]),
         ]
@@ -1744,7 +1764,30 @@ function renderGiftOffer(entries: readonly JournalEntry[]): void {
 /** The first gift comes from where you met; the second is the friend's own pick. */
 function giftOrigin(gift: Gift, index: number, name: string, place: string): string {
   if (index === 0) return `From ${place}`;
+  if (gift === 'upgrade') return 'For your stump';
+  if (isWearable(gift)) return `For ${name} to wear`;
   return TINTED_GIFTS.includes(gift) ? `In ${name}'s colors` : `${name}'s favorite`;
+}
+
+/** What a gift is called on the choice: an upgrade says which step it adds. */
+function giftLabel(gift: Gift): string {
+  if (gift !== 'upgrade') return GIFT_LABELS[gift];
+  const step = nextUpgrade(stumpLevel(yard));
+  return step ? UPGRADE_LABELS[step] : 'A name sign';
+}
+
+/** A gift's picture on the choice: an accessory is shown on the friend wearing it. */
+function giftArt(gift: Gift, seed: string): Grid {
+  const { creature, place } = generateDay(seed);
+  if (isWearable(gift)) return dressedGrid(creature, 'loves', gift);
+  return giftGrid(gift, creature, place, stumpLevel(yard));
+}
+
+/** A line for a gift that just arrived. */
+function giftLabelAfter(gift: Gift): string {
+  if (gift === 'upgrade') return `${UPGRADE_LABELS[STUMP_UPGRADES[stumpLevel(yard) - 1] ?? 'sign']} for the stump!`;
+  if (isWearable(gift)) return `A ${GIFT_LABELS[gift].toLowerCase()} to wear!`;
+  return `The ${GIFT_LABELS[gift].toLowerCase()} is in your yard.`;
 }
 
 async function pickGift(entry: JournalEntry, gift: Gift): Promise<void> {
@@ -1757,7 +1800,7 @@ async function pickGift(entry: JournalEntry, gift: Gift): Promise<void> {
     yard[entry.seed] = saved ?? { gift, ...spot };
     newGiftSeed = entry.seed;
     $('#back-today').hidden = entry.seed !== puzzle.seed;
-    if (entry.seed === puzzle.seed) setStatus(`The ${GIFT_LABELS[gift].toLowerCase()} is in your yard. Thank you, ${friendName(entry)}!`);
+    if (entry.seed === puzzle.seed) setStatus(`${giftLabelAfter(gift)} Thank you, ${friendName(entry)}!`);
     if (entry.seed === puzzle.seed) void renderGiftSlip();
     sound.befriend();
     haptic([10, 30, 10]);
@@ -1817,7 +1860,7 @@ function aboutCard(entry: JournalEntry, creature: Creature, place: string): void
     kicker: entry.befriended ? 'FRIEND' : 'SPOTTED',
     title: name,
     rarity: creature.rarity,
-    art: gridCanvas(creatureGrid(creature, entry.befriended ? 'loves' : 'idle'), 5, name),
+    art: gridCanvas(dressedGrid(creature, entry.befriended ? 'loves' : 'idle', wornBy(entry.seed)), 5, name),
     ground: generateDay(entry.seed).place.ground,
     facts,
     lore: entry.befriended ? 'Lives in your home now. Tap it there to say hi.' : 'It peeked out, then slipped back inside. Maybe next time.',
@@ -1915,7 +1958,7 @@ async function loadJournal(): Promise<void> {
             on: { click: () => aboutCard(entry, creature, place.name) },
           },
           [
-            gridCanvas(creatureGrid(creature, 'idle'), 2, entry.nickname ?? creature.name),
+            gridCanvas(dressedGrid(creature, 'idle', wornBy(entry.seed)), 2, entry.nickname ?? creature.name),
             h('span', { className: 'card-name', text: entry.nickname ?? creature.name }),
             h('span', { className: 'card-meta' }, [
               h('span', { className: 'card-rarity', text: RARITY_LABELS[creature.rarity] }),
