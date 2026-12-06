@@ -31,7 +31,8 @@ export type JournalEntry = {
 };
 
 /** One page of the sub's field guide: a nookling the community named. */
-export type GuideEntry = { seed: string; name: string; by: string; votes: number; gold?: boolean };
+/** One named nookling. starter: named by the game while the sub is new. */
+export type GuideEntry = { seed: string; name: string; by: string; votes: number; gold?: boolean; starter?: boolean };
 
 /** A top comment from today's thread, shown on the result with a link back. */
 export type ThreadQuote = { user: string; text: string; score: number; url: string };

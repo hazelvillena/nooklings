@@ -670,6 +670,12 @@
   line-height: 1;
 }
 
+/* The next step with the sub: a warm summary that nudges once. */
+.fold.is-next:not([open]) > summary {
+  background: var(--color-highlight);
+  animation: nudge var(--duration-slow) var(--ease-pop) var(--duration-slow);
+}
+
 .fold.is-done .fold-check {
   background: var(--accent);
   color: var(--color-highlight);
@@ -805,7 +811,8 @@
   color: var(--color-ink-soft);
 }
 
-.finish-sub.answer-line {
+/* Inset like the stats below, by id, so no other rule can widen it. */
+#finish .answer-line {
   display: grid;
   margin: var(--space-3) var(--space-5) 0;
   text-align: center;
@@ -1022,14 +1029,19 @@
   color: var(--color-ink-soft);
 }
 
+.help-line {
+  display: block;
+  margin-top: var(--space-1);
+}
+
 .help-copy strong {
   color: var(--color-ink);
 }
 
 .name-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
   margin-bottom: var(--space-4);
 }
 
@@ -1037,18 +1049,29 @@
   display: none;
 }
 
+/* One even row per name: rank, name, then votes on the right. */
 .name-chip {
-  display: inline-flex;
-  align-items: baseline;
+  display: flex;
+  align-items: center;
   gap: var(--space-3);
+  width: 100%;
   min-height: var(--tap-target);
-  padding: var(--space-2) var(--space-5);
+  padding: var(--space-2) var(--space-4);
   font: inherit;
   font-size: var(--text-sm);
+  text-align: left;
   color: var(--color-ink);
   background: var(--color-highlight);
   border: var(--border);
   cursor: pointer;
+}
+
+.name-chip .name-votes {
+  margin-left: auto;
+}
+
+.name-chip.is-lead:not(.is-mine) {
+  background: var(--color-sticky);
 }
 
 .name-chip strong {
@@ -1285,6 +1308,12 @@
   touch-action: none;
 }
 
+/* While arranging, the gift waits in place, dimmed, so nothing shifts. */
+#gift-offer.is-resting {
+  opacity: 0.4;
+  transition: opacity 150ms ease;
+}
+
 /* One quiet line under the yard: who lives here. */
 .yard-row {
   margin-top: var(--space-3);
@@ -1292,6 +1321,9 @@
 
 .yard-row .caption {
   margin: 0;
+  /* Two lines held, so a longer line never nudges what's below. */
+  min-height: calc(2 * 1.4 * var(--text-sm));
+  line-height: 1.4;
   font-size: var(--text-sm);
   color: var(--color-ink-soft);
   text-align: center;
@@ -1616,9 +1648,13 @@ button.guide-row:focus-visible {
   font-size: var(--text-md);
 }
 
-.guide-meta {
+.guide-meta,
+.guide-by {
   font-size: var(--text-xs);
   color: var(--color-ink-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .guide-mine {

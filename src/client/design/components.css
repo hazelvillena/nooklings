@@ -242,6 +242,15 @@ button.window-close:hover {
 
 .tile[aria-pressed='true'] canvas {
   opacity: 0.3;
+  /* The lure lifts out of the basket on its way to the dish. */
+  animation: lift-out var(--duration-base) var(--ease-out);
+}
+
+@keyframes lift-out {
+  from {
+    opacity: 1;
+    transform: translateY(-8px) scale(1.1);
+  }
 }
 
 .tile:disabled {
@@ -1406,6 +1415,7 @@ button.postcard:focus-visible {
 
 @media (prefers-reduced-motion: reduce) {
   .slot.is-next,
+  .page-more-tab,
   .reveal[data-rarity='legendary'] .rarity,
   .card-legendary:not(.card-spotted) {
     animation: none;
@@ -1509,6 +1519,14 @@ h3,
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3);
   margin-top: var(--space-4);
+}
+
+/* Phones: one gift per row, so each name stays on one line. */
+@media (max-width: 480px) {
+  .gift-choices {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
 }
 
 .gift-choice {
@@ -1627,8 +1645,9 @@ h3,
   scrollbar-color: var(--color-paper-line) transparent;
 }
 
-/* The page itself on a phone: a shade along the bottom of the screen and,
-   until the first scroll, a small "more below" tab. Set by game.ts. */
+/* The page itself on a phone: the bottom edge fades into paper while more
+   is below, with a small arrow that bobs until the first scroll. Nothing
+   sits on top of the text: the fade is the cue. Set by game.ts. */
 .page-more {
   position: fixed;
   inset: auto 0 0;
@@ -1636,10 +1655,10 @@ h3,
   display: flex;
   justify-content: center;
   align-items: flex-end;
-  height: 40px;
-  padding-bottom: var(--space-2);
+  height: 44px;
+  padding-bottom: var(--space-1);
   pointer-events: none;
-  background: linear-gradient(transparent, color-mix(in srgb, var(--color-ink) 22%, transparent));
+  background: linear-gradient(color-mix(in srgb, var(--color-paper) 0%, transparent), var(--color-paper) 85%);
   opacity: 0;
   transition: opacity var(--duration-base) var(--ease-out);
 }
@@ -1649,16 +1668,27 @@ h3,
 }
 
 .page-more-tab {
-  padding: 0 var(--space-3);
   font-family: var(--font-display);
-  font-size: var(--text-xs);
-  line-height: 18px;
-  color: var(--color-ink);
-  background: var(--color-paper);
-  border: 1px solid var(--color-ink);
+  font-size: var(--text-sm);
+  line-height: 1;
+  color: var(--color-ink-soft);
   transition: opacity var(--duration-base) var(--ease-out);
+}
+
+.page-more.is-on .page-more-tab {
+  animation: bob 1.2s var(--ease-out) 3;
 }
 
 .page-more.is-seen .page-more-tab {
   opacity: 0;
+}
+
+@keyframes bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(3px);
+  }
 }

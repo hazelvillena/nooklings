@@ -22,6 +22,9 @@ import {
   flairText,
   inBasket,
   nameRefusal,
+  starterNames,
+  getUtcDate,
+  type GuideEntry,
 } from '../../shared/nooklings';
 import { getAnswer, getClue } from '../core/puzzle';
 import { loadAnswerSalt } from '../core/secret';
@@ -298,6 +301,22 @@ api.post('/flair', async (c) => {
 /** Field guide pages sent with the journal; older names stay in Redis. */
 const GUIDE_LIMIT = 60;
 
+/**
+ * The sub's field guide: every nookling the community has named, newest
+ * first. A young sub's guide also shows the game's own starter names.
+ */
+function fieldGuide(names: Record<string, { name: string; by: string; votes: number }>, gold: Record<string, unknown>): GuideEntry[] {
+  const picked: GuideEntry[] = Object.entries(names).map(([seed, nickname]) => ({
+    seed,
+    name: nickname.name,
+    by: nickname.by,
+    votes: nickname.votes,
+    ...(gold[seed] ? { gold: true } : {}),
+  }));
+  const starters: GuideEntry[] = starterNames(getUtcDate(), Object.keys(names)).map((page) => ({ ...page, by: '', votes: 0, starter: true }));
+  return [...picked, ...starters].sort((a, b) => b.seed.localeCompare(a.seed)).slice(0, GUIDE_LIMIT);
+}
+
 api.get('/journal', async (c) => {
   const userId = context.userId;
   if (!userId) return c.json({ error: 'Sign in to see your journal.' }, 401);
@@ -319,11 +338,7 @@ api.get('/journal', async (c) => {
         ...(gold[entry.seed] ? { gold: true } : {}),
       };
     }),
-    // The sub's field guide: every nookling the community has named, newest first.
-    guide: Object.entries(names)
-      .map(([seed, nickname]) => ({ seed, name: nickname.name, by: nickname.by, votes: nickname.votes, ...(gold[seed] ? { gold: true } : {}) }))
-      .sort((a, b) => b.seed.localeCompare(a.seed))
-      .slice(0, GUIDE_LIMIT),
+    guide: fieldGuide(names, gold),
   });
 });
 

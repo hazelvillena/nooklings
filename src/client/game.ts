@@ -67,7 +67,7 @@ import { exitExpandedMode, navigateTo } from '@devvit/web/client';
 import { creatureGrid, gridCanvas, lureGrid, silhouette, type Grid } from './pixels';
 import { Scene } from './scene';
 import { atlasSummary, placePicture, renderAtlas } from './atlas';
-import { HOME_CAPACITY, HomeScene, type Friend, type Keepsake } from './home';
+import { HomeScene, type Friend, type Keepsake } from './home';
 import { dressedGrid, giftGrid } from './decor';
 import { iconGrid, type FactIcon } from './icons';
 import { journeys } from './journeys';
@@ -357,25 +357,24 @@ function renderTwist(): void {
     tip.hidden = true;
     if (special) {
       $('#intro-twist-name').textContent = special;
-      $('#intro-twist-rule').textContent = 'A special visitor is hiding, and it is always legendary. Befriend it for a rare card.';
+      $('#intro-twist-rule').textContent = 'A special visitor, always legendary.';
     }
     return;
   }
-  const { name, rule, tag, tip: twistTip } = TWISTS[twist];
+  const { name, rule, short, tag, tip: twistTip } = TWISTS[twist];
   badge.hidden = false;
   // Narrow phones show the short tag; the full name and rule are a tap on ? away.
   badge.replaceChildren(h('span', { className: 'twist-full', text: name }), h('span', { className: 'twist-tag', text: tag }));
   badge.title = rule;
   note.hidden = false;
   $('#intro-twist-name').textContent = name;
-  $('#intro-twist-rule').textContent = rule;
+  $('#intro-twist-rule').textContent = short;
   tip.hidden = !twistTip;
   tip.textContent = twistTip ? `Tip: ${twistTip}` : '';
   if (twist === 'four') {
     $('#intro-order-title').textContent = 'Offer 4 lures, in order.';
-    $<HTMLSpanElement>('#intro-order').textContent = 'Today each goes in its own spot: 1st to 4th.';
   }
-  if (twist === 'wild') $<HTMLSpanElement>('#intro-hiding').textContent = 'A new one every day. Today it left no field note.';
+  if (twist === 'wild') $<HTMLSpanElement>('#intro-hiding').textContent = 'Today it left no field note.';
   if (twist === 'whisper') {
     els.legend.replaceChildren(
       h('span', { className: 'legend-item' }, [h('span', { className: 'mark mark-loves', text: '♥' }), ' right spot']),
@@ -394,7 +393,7 @@ function renderFieldNote(): void {
   note.classList.toggle('is-torn', wild && !clue);
   note.replaceChildren(
     h('span', { className: 'field-note-label', text: 'Field note' }),
-    clue ? ` ${todayName()}: ${clue}` : ' Torn out. No hints on Wild Saturday: you and the marks only.'
+    clue ? ` ${todayName()}: ${clue}` : ' Torn out today. Only the marks can guide you.'
   );
 }
 
@@ -745,6 +744,9 @@ function nextSubStep(): SubStep | undefined {
 function renderSubSteps(): void {
   const steps = subSteps();
   for (const step of steps) step.fold.classList.toggle('is-done', step.done);
+  // The next step to do is marked, and nudges once when it becomes next.
+  const next = steps.find((step) => !step.done);
+  for (const step of steps) step.fold.classList.toggle('is-next', step === next && game.finished);
   const done = steps.filter((step) => step.done).length;
   $('#sub-steps-count').textContent = `${done} of ${steps.length} done`;
   const finished = done === steps.length;
@@ -803,18 +805,18 @@ function renderNaming(): void {
     els.namingCopy.replaceChildren(
       `You're backing `,
       h('strong', { text: mine }),
-      `. Changed your mind? Tap another or suggest your own until ${arrivalLabel()}, when the most votes win.`
+      `. Switch any time before ${arrivalLabel()}.`
     );
   } else if (mine) {
     els.namingCopy.replaceChildren(
       `You suggested `,
       h('strong', { text: mine }),
-      `. It's your reply in the comments now; upvotes there and backs from the game decide at ${arrivalLabel()}.`
+      `. Upvotes decide at ${arrivalLabel()}.`
     );
   } else {
     els.namingCopy.replaceChildren(
-      puzzle.topNames.length ? `Back a favorite or suggest one. ` : `Give ${species} a real name. `,
-      h('span', { className: 'help-soft', text: `Top name at ${arrivalLabel()} sticks.` })
+      puzzle.topNames.length ? `Back a name or suggest one.` : `Give ${species} a real name.`,
+      h('span', { className: 'help-soft help-line', text: `Most votes at ${arrivalLabel()} wins.` })
     );
   }
   // Your own suggestion always shows, even before it climbs into the top three.
@@ -824,7 +826,7 @@ function renderNaming(): void {
       h(
         'button',
         {
-          className: `name-chip${entry.name === mine ? ' is-mine' : ''}`,
+          className: `name-chip${entry.name === mine ? ' is-mine' : ''}${index === 0 && entry.votes > 0 ? ' is-lead' : ''}`,
           attrs: { type: 'button', 'aria-label': `Back ${entry.name}, ${votes(entry.votes)}`, 'aria-pressed': String(entry.name === mine), ...(locked ? { disabled: '' } : {}) },
           on: { click: () => void suggestName(entry.name) },
         },
@@ -1077,12 +1079,12 @@ function coachFirstOffer(result: OfferResult): void {
   const lure = (index: number) => LURE_LABELS[result.offer[index] ?? 'berry'];
   const tip =
     result.reactions.includes('hush')
-      ? [h('span', { className: 'mark mark-hush', text: '·' }), ` Whisper day: · only means "not a heart". Wrong spot and not wanted look the same today.`]
+      ? [h('span', { className: 'mark mark-hush', text: '·' }), ` Whisper day: · just means "not a heart".`]
       : curious >= 0
-      ? [h('span', { className: 'mark mark-curious', text: '?' }), ` On the ${lure(curious)}: it wants it, just in another spot. Try moving it.`]
+      ? [h('span', { className: 'mark mark-curious', text: '?' }), ` On the ${lure(curious)}: wanted, but in another spot.`]
       : loved >= 0
-        ? [h('span', { className: 'mark mark-loves', text: '♥' }), ` On the ${lure(loved)}: right lure, right spot. Keep it there.`]
-        : [h('span', { className: 'mark mark-ignores', text: 'z' }), ` means it doesn't want that lure at all. Try the others.`];
+        ? [h('span', { className: 'mark mark-loves', text: '♥' }), ` On the ${lure(loved)}: right lure, right spot.`]
+        : [h('span', { className: 'mark mark-ignores', text: 'z' }), ` means it doesn't want that lure at all.`];
   els.status.append(h('span', { className: 'coach-line' }, tip));
 }
 
@@ -1227,17 +1229,18 @@ async function offer(): Promise<void> {
         loved === 2 && before < 2
           ? 'So close! One lure to go.'
           : loved > before
-            ? 'It edges a little closer.'
+            ? 'It edges closer.'
             : loved && loved === before
-              ? 'It stays put, as close as before.'
+              ? 'It stays put.'
               : loved < before
-                ? 'It shrinks back a little. An earlier offer was warmer.'
+                ? 'It shrinks back. An earlier offer was warmer.'
                 : result.reactions.includes('curious')
-                  ? 'It sniffs the air: right lures, wrong spots. Try moving them.'
+                  ? 'Right lures, wrong spots. Move them.'
                   : result.reactions.includes('hush')
-                    ? 'Not a single heart. Try other lures or other spots.'
-                    : 'It watches you warily. None of those, so try other lures.';
-      setStatus(`${mood} ${left} ${left === 1 ? 'offer' : 'offers'} left.${kept.size ? ` Your ${kept.size === 1 ? 'heart stays' : 'hearts stay'} in place.` : ''}`);
+                    ? 'No hearts. Try other lures or spots.'
+                    : 'None of those. Try other lures.';
+      // The meter shows offers left; the line only speaks up for the last one.
+      setStatus(`${mood}${kept.size ? ` ${kept.size === 1 ? 'Your heart stays' : 'Hearts stay'} in place.` : ''}${left === 1 ? ' Last offer!' : ''}`);
       if (game.rows.length === 1) coachFirstOffer(result);
       if (game.rows.length === tipsUnlockAfter(puzzle.seed)) void loadNotes(true);
       // Short screens: the reactions have played and the caption may have grown,
@@ -1445,8 +1448,8 @@ function finishDay(befriended: boolean): void {
   newFriendSeed = puzzle.seed;
   setStatus(
     befriended
-      ? `${todayName()} moved into your Home, and it brought you a gift.`
-      : `${todayName()} slipped away for today. It's saved in Home as spotted.`
+      ? `${todayName()} moved in, with a gift for you.`
+      : `${todayName()} slipped away. It's saved as spotted.`
   );
   if (befriended) {
     setHomeDot(true);
@@ -1501,7 +1504,7 @@ async function loadNotes(badgeOnly = false): Promise<void> {
         els.notesBadge.textContent = String(notes.length);
         els.notesBadge.hidden = false;
         replay(els.notesBadge, 'is-new');
-        setStatus(`${els.status.textContent ?? ''} Stuck? ${notes.length} ${notes.length === 1 ? 'tip' : 'tips'} from earlier visitors just opened below.`);
+        setStatus(`${els.status.textContent ?? ''} Stuck? ${notes.length === 1 ? 'A tip' : 'Tips'} just opened below.`);
       }
       return;
     }
@@ -1694,13 +1697,12 @@ function renderGuide(entries: readonly JournalEntry[]): void {
   els.countGuide.textContent = subGuide.length ? String(subGuide.length) : '';
   // Naming is status: the sub's most prolific namers lead the guide.
   const namers = new Map<string, number>();
-  for (const page of subGuide) namers.set(page.by, (namers.get(page.by) ?? 0) + 1);
+  for (const page of subGuide) if (!page.starter) namers.set(page.by, (namers.get(page.by) ?? 0) + 1);
   const leaders = [...namers.entries()].filter(([, count]) => count > 1).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const starters = subGuide.some((page) => page.starter);
   els.guideIntro.replaceChildren(
-    h('strong', { className: 'guide-head', text: 'Names the sub picked' }),
-    subGuide.length
-      ? 'Each day, players name the nookling in the comments. The top-voted name sticks and lands here.'
-      : 'Each day, players name the nookling in the comments. The top-voted name sticks and lands here, starting tomorrow.'
+    h('strong', { className: 'guide-head', text: starters ? 'Names' : 'Names the sub picked' }),
+    starters ? 'Suggest a name for today’s nookling. The top one lands here tomorrow.' : 'Suggested in the comments each day. The top vote sticks.'
   );
   $('#guide-namers').hidden = leaders.length === 0;
   $('#guide-namers').replaceChildren(
@@ -1716,7 +1718,10 @@ function renderGuide(entries: readonly JournalEntry[]): void {
         gridCanvas(creatureGrid(creature, mine?.befriended ? 'loves' : 'idle'), 2, page.name),
         h('span', { className: 'guide-text' }, [
           h('span', { className: 'guide-name', text: page.name }),
-          h('span', { className: 'guide-meta', text: `${shortDate(seedDate(page.seed) ?? page.seed)} · ${place.name} · named by u/${page.by}` }),
+          h('span', { className: 'guide-meta', text: `${shortDate(seedDate(page.seed) ?? page.seed)} · ${place.name}` }),
+          page.starter
+            ? h('span', { className: 'guide-by', text: 'Starter name' })
+            : h('span', { className: 'guide-by', text: `by u/${page.by}` }),
         ]),
         ...(mine ? [h('span', { className: 'guide-mine', text: mine.befriended ? 'Friend' : 'Spotted' })] : []),
       ];
@@ -1791,18 +1796,17 @@ function renderHome(entries: readonly JournalEntry[]): void {
   const arrived = friends.find((friend) => friend.isNew);
   const sighted = !arrived && newFriendSeed ? entries.find((entry) => entry.seed === newFriendSeed && !entry.befriended) : undefined;
   if (arrived) els.homeCaption.textContent = `${arrived.name} moved in! Tap a friend to say hi.`;
-  else if (sighted) els.homeCaption.textContent = 'Its page is in your journal below. A new nookling arrives tomorrow.';
-  else if (friends.length === 0) els.homeCaption.textContent = 'No one lives here yet. Befriend today’s nookling and it moves in.';
+  else if (sighted) els.homeCaption.textContent = 'Its card is in Friends. A new one comes tomorrow.';
+  else if (friends.length === 0) els.homeCaption.textContent = 'Befriend today’s nookling and it moves in here.';
   else {
-    const extra = friends.length > HOME_CAPACITY ? ` (${HOME_CAPACITY} are out in the yard today.)` : '';
-    els.homeCaption.textContent = `${friends.length} ${friends.length === 1 ? 'friend lives' : 'friends live'} here. Tap one to say hi.${extra}`;
+    els.homeCaption.textContent = `${friends.length} ${friends.length === 1 ? 'friend lives' : 'friends live'} here. Tap one to say hi.`;
   }
   if (newGiftSeed) {
     const keepsake = keepsakesFor(entries).find((item) => item.seed === newGiftSeed);
     const gift = yard[newGiftSeed]?.gift;
     const giver = entries.find((entry) => entry.seed === newGiftSeed);
     const name = giver ? friendName(giver) : 'Your friend';
-    if (keepsake) els.homeCaption.textContent = `${keepsakeLine(keepsake)} Tap Arrange to move it anywhere.`;
+    if (keepsake) els.homeCaption.textContent = keepsakeLine(keepsake);
     else if (gift === 'upgrade') els.homeCaption.textContent = `${UPGRADE_LABELS[STUMP_UPGRADES[stumpLevel(yard) - 1] ?? 'sign']} for the stump, from ${name}!`;
     else if (gift && isWearable(gift)) els.homeCaption.textContent = `${name} is wearing its ${GIFT_LABELS[gift].toLowerCase()}. Tap it to say hi.`;
   }
@@ -1856,7 +1860,7 @@ function renderGiftOffer(entries: readonly JournalEntry[]): void {
   journalCache = entries;
   const waiting = waitingGifts(entries);
   const next = waiting[0];
-  els.giftOffer.hidden = !next || arranging;
+  els.giftOffer.hidden = !next;
   els.giftError.hidden = true;
   if (!next) return;
   const { place } = generateDay(next.seed);
@@ -1949,11 +1953,11 @@ function setArranging(on: boolean): void {
   els.arrangeButton.textContent = on ? 'Done' : 'Arrange';
   els.arrangeButton.setAttribute('aria-pressed', String(on));
   els.yard.classList.toggle('is-arranging', on);
-  els.giftOffer.hidden = on || waitingGifts(journalCache).length === 0;
+  // Everything else stays exactly where it is: the gift waits, dimmed.
+  els.giftOffer.inert = on;
+  els.giftOffer.classList.toggle('is-resting', on);
   homeScene?.setArranging(on);
-  els.homeCaption.textContent = on
-    ? 'Drag a keepsake to move it. With keys: Enter picks one, arrows move it.'
-    : 'Saved. Your yard is just how you left it.';
+  els.homeCaption.textContent = on ? 'Drag a keepsake, then tap Done.' : 'Saved.';
   if (on) els.home.focus({ preventScroll: true });
   else void saveYard();
 }
@@ -1965,7 +1969,7 @@ async function saveYard(): Promise<void> {
   try {
     await api('/yard', { method: 'POST', body: JSON.stringify({ moves }) });
   } catch {
-    els.homeCaption.textContent = 'Could not save your yard just now. Tap Arrange, then Done, to try again.';
+    els.homeCaption.textContent = 'Not saved. Tap Arrange, then Done, to retry.';
     for (const seed of Object.keys(moves)) movedKeepsakes.add(seed);
   }
 }
@@ -2057,7 +2061,7 @@ async function loadJournal(): Promise<void> {
     const friends = entries.filter((entry) => entry.befriended).length;
     const atlas = atlasSummary(entries);
     els.countPlaces.textContent = `${atlas.visited}/${atlas.total}`;
-    els.countNooklings.textContent = entries.length ? String(entries.length) : '';
+    els.countNooklings.textContent = friends ? String(friends) : '';
     renderRank(friends);
     renderHome(entries);
     els.atlasIntro.textContent = atlas.visited
@@ -2384,7 +2388,7 @@ function bindControls(): void {
   els.scene.addEventListener('click', () => {
     if (busy || game.finished || sceneHintShown || game.rows.length) return;
     sceneHintShown = true;
-    setStatus(`Start in the basket below: pick ${slots()} lures in the order you think it wants, then tap Offer.`);
+    setStatus(`Pick ${slots()} lures below, then tap Offer.`);
   });
   // Impatient? A tap anywhere while the nookling reacts shows the rest at once.
   document.addEventListener('pointerdown', () => {
@@ -2449,7 +2453,7 @@ async function start(): Promise<void> {
     const twist = twistFor(puzzle.seed);
     if (game.befriended) setStatus(`${todayName()} is your friend. A new one arrives at ${arrivalLabel()}.`);
     else if (game.finished) setStatus(`${todayName()} is hiding again. A new one arrives at ${arrivalLabel()}.`);
-    else if (game.rows.length) setStatus(`${todayName()} is still watching you. ${maxTries() - game.rows.length} offers left.`);
+    else if (game.rows.length) setStatus(`${todayName()} is still watching you.`);
     else {
       // One short line, so the scene keeps its room: what's there, then what
       // to do. The sub's pick, visitors and yesterday's name live on the feed
@@ -2457,7 +2461,7 @@ async function start(): Promise<void> {
       const opener = specialDay(puzzle.seed)
         ? `A legendary ${specialPhrase(puzzle.seed) ?? 'nookling'} is hiding!`
         : twist !== 'none'
-          ? `${TWISTS[twist].name}! ${TWISTS[twist].short}`
+          ? `${TWISTS[twist].name}: ${TWISTS[twist].short}`
           : `Something is hiding in ${HIDEOUT_LABELS[hideout]}.`;
       setStatus(`${opener} Pick ${slots()} lures.`);
     }

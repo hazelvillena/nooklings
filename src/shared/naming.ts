@@ -6,6 +6,7 @@
  */
 
 import { isFieldName } from './day';
+import { createRandom, hashString, shuffled } from './random';
 
 export type Nickname = {
   name: string;
@@ -141,6 +142,32 @@ export type RecapDay = {
   /** Link to that day's post. */
   url?: string;
 };
+
+/** Names the game gives its first few days, until the sub has named its own. */
+const STARTER_NAMES = ['Pipkin', 'Thimble', 'Clover', 'Juniper', 'Biscuit', 'Wren', 'Tansy', 'Pebble', 'Fennel', 'Marlo'];
+
+/** Below this many sub-picked names, Names opens with the game's starters. */
+export const STARTER_UNTIL = 4;
+
+/**
+ * Starter pages for a young sub's Names: the days just before today, named
+ * by the game itself (never by a made-up user), so a new player sees what
+ * the list becomes. Days the sub already named are skipped.
+ */
+export function starterNames(today: string, named: readonly string[], count = 5): { seed: string; name: string }[] {
+  if (named.length >= STARTER_UNTIL) return [];
+  const start = Date.parse(`${today}T00:00:00Z`);
+  if (Number.isNaN(start)) return [];
+  const taken = new Set(named.map((seed) => seed.slice(0, 10)));
+  const names = shuffled(createRandom(hashString(`starters:${today}`)), STARTER_NAMES).filter((name) => !isFieldName(name));
+  const pages: { seed: string; name: string }[] = [];
+  for (let days = 1; pages.length < Math.min(count, names.length) && days <= count + named.length; days += 1) {
+    const seed = new Date(start - days * 86_400_000).toISOString().slice(0, 10);
+    if (taken.has(seed)) continue;
+    pages.push({ seed, name: names[pages.length] ?? 'Pebble' });
+  }
+  return pages;
+}
 
 const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 

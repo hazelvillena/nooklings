@@ -99,6 +99,7 @@ Node 24 (see `.nvmrc`).
 ```bash
 npm install
 npm run build && npm run preview   # local preview with fake data at http://localhost:5178/game.html
+NEW_SUB=1 npm run preview          # the same, as a brand-new sub sees it
 npm test                           # unit tests
 npm run dev                        # playtest on Reddit (see docs/reddit-setup.md)
 ```

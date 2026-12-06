@@ -14,7 +14,8 @@ import { createMockApi } from './mock-api';
 
 const root = normalize(join(process.cwd(), 'dist/client'));
 const port = Number(process.env.PORT ?? 5178);
-const api = createMockApi();
+// NEW_SUB=1 npm run preview: a sub on its first day, as a judge finds it.
+const api = createMockApi(undefined, { newSub: process.env.NEW_SUB === '1' });
 
 const types: Record<string, string> = {
   '.html': 'text/html',

@@ -5,6 +5,7 @@ import { getAnswer, getClue, useAnswerSalt } from './puzzle';
 // Tests use their own key; the real one is a secret setting on Reddit.
 useAnswerSalt('test-salt-not-the-real-one');
 import {
+  starterNames,
   clampSpot,
   defaultSpot,
   giftChoices,
@@ -667,5 +668,16 @@ void describe('replies the game posts for a player', () => {
     assert.equal(bylineUser(body), 'Brilliant-Gate-8516');
     assert.equal(bylineUser('Name: Thimble'), undefined);
     assert.equal(quoteText(body), 'Name: Thimble');
+  });
+});
+
+void describe('starter names for a new sub', () => {
+  void it('names the days before today, and steps aside once the sub names its own', () => {
+    const pages = starterNames('2027-03-10', []);
+    assert.equal(pages.length, 5);
+    assert.deepEqual(pages.map((page) => page.seed), ['2027-03-09', '2027-03-08', '2027-03-07', '2027-03-06', '2027-03-05']);
+    assert.equal(new Set(pages.map((page) => page.name)).size, 5);
+    assert.ok(!starterNames('2027-03-10', ['2027-03-09']).some((page) => page.seed === '2027-03-09'));
+    assert.deepEqual(starterNames('2027-03-10', ['a', 'b', 'c', 'd']), []);
   });
 });

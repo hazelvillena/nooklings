@@ -50,17 +50,17 @@ export type Twist = 'none' | 'stumper' | 'whisper' | 'four' | 'wild';
 
 /** `rule` is the full explanation (intro, pinned comment); `short` fits the status line. */
 export const TWISTS: Record<Exclude<Twist, 'none'>, { name: string; tag: string; rule: string; tip?: string; short: string; tries: number }> = {
-  stumper: { name: 'Sunday Stumper', tag: 'Stumper', rule: 'You get 4 offers instead of 5, so make each one count.', short: 'One offer fewer today.', tries: 4 },
+  stumper: { name: 'Sunday Stumper', tag: 'Stumper', rule: 'You get 4 offers instead of 5, so make each one count.', short: 'Only 4 offers today.', tries: 4 },
   whisper: {
     name: 'Wednesday Whisper',
     tag: 'Whisper',
     rule: 'Only hearts show. Any other lure just gets a quiet dot, so you get 7 offers instead of 5.',
-    tip: 'Keep your hearts in place and change one lure at a time.',
-    short: 'Only hearts show today, and you get 2 extra offers.',
+    tip: 'Keep hearts in place, change one lure at a time.',
+    short: 'Only hearts show. 7 offers.',
     tries: 7,
   },
-  four: { name: 'Four-spot Friday', tag: '4 spots', rule: 'It wants 4 lures in 4 spots, so only 3 lures in the basket are wrong. Still 5 offers.', short: 'It wants 4 lures today, in 4 spots.', tries: 5 },
-  wild: { name: 'Wild Saturday', tag: 'Wild', rule: 'The hard one. It left no field note, so the marks are all you have. Still 5 offers.', short: 'No field note today. The hard one.', tries: 5 },
+  four: { name: 'Four-spot Friday', tag: '4 spots', rule: 'It wants 4 lures in 4 spots, so only 3 lures in the basket are wrong. Still 5 offers.', short: '4 spots today.', tries: 5 },
+  wild: { name: 'Wild Saturday', tag: 'Wild', rule: 'The hard one. It left no field note, so the marks are all you have. Still 5 offers.', short: 'No field note today.', tries: 5 },
 };
 
 /** Daily posts (YYYY-MM-DD seeds) get the weekday's twist; practice posts never do. */

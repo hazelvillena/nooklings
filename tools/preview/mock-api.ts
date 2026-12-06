@@ -28,6 +28,7 @@ import {
   luresFor,
   inBasket,
   cluesFor,
+  starterNames,
   seedDate,
   shuffled,
   slotsFor,
@@ -91,12 +92,13 @@ function sampleJournal(today: string): JournalEntry[] {
   return entries;
 }
 
-export function createMockApi(initialSeed = getUtcDate()) {
+/** newSub: a sub on its first day, as judges find it: no history, the game's starter names. */
+export function createMockApi(initialSeed = getUtcDate(), options: { newSub?: boolean } = {}) {
   let seed = initialSeed;
   let game: PlayerGame = { rows: [], finished: false, befriended: false };
   let noteLeft = false;
   let joined = false;
-  let streak = 4;
+  let streak = options.newSub ? 0 : 4;
   let shared = false;
   const stats = { players: 41, befriended: 29, distribution: [1, 4, 11, 9, 4, 0] };
   const hedge = { ...emptyHedge(), berry: 7, acorn: 3, bell: 5, feather: 2, honey: 4, lamp: 6, ribbon: 3 };
@@ -105,7 +107,7 @@ export function createMockApi(initialSeed = getUtcDate()) {
     { id: 'b', text: 'Be patient. It is shy.', likes: 5, likedByMe: false },
     { id: 'c', text: "Don't bother with the acorn.", likes: 3, likedByMe: false },
   ];
-  let journal = sampleJournal(initialSeed);
+  let journal = options.newSub ? [] : sampleJournal(initialSeed);
   /** Older friends already brought their gifts; the newest one is still waiting. */
   const sampleYard = (entries: JournalEntry[]): Yard => {
     const yard: Yard = {};
@@ -118,6 +120,8 @@ export function createMockApi(initialSeed = getUtcDate()) {
     return yard;
   };
   let yard = sampleYard(journal);
+  const guideFor = (today: string): GuideEntry[] =>
+    options.newSub ? starterNames(today, []).map((page) => ({ ...page, by: '', votes: 0, starter: true })) : sampleGuide(today);
   let myName: string | null = null;
   let myNameBacked = false;
   let flair = false;
@@ -175,12 +179,12 @@ export function createMockApi(initialSeed = getUtcDate()) {
       game = { rows: [], finished: false, befriended: false };
       noteLeft = false;
       shared = false;
-      streak = 4;
+      streak = options.newSub ? 0 : 4;
       myName = null;
       myNameBacked = false;
       topNames = raceFor(next);
       placeVote = placeVoteFor(next);
-      journal = sampleJournal(seedDate(next) ?? getUtcDate());
+      journal = options.newSub ? [] : sampleJournal(seedDate(next) ?? getUtcDate());
       yard = sampleYard(journal);
     },
     answer,
@@ -243,7 +247,7 @@ export function createMockApi(initialSeed = getUtcDate()) {
         }
         return ok({ likes: note.likes });
       }
-      if (path === '/api/journal') return ok({ entries: journal, guide: sampleGuide(seedDate(seed) ?? getUtcDate()), flair, yard });
+      if (path === '/api/journal') return ok({ entries: journal, guide: guideFor(seedDate(seed) ?? getUtcDate()), flair, yard });
       if (path === '/api/gift' && method === 'POST') {
         const get = (name: string): unknown => (typeof input === 'object' && input !== null ? Reflect.get(input, name) : undefined);
         const friend = get('seed');
