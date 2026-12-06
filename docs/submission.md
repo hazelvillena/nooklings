@@ -10,7 +10,7 @@ Rules: [redditgameofday2026.devpost.com/rules](https://redditgameofday2026.devpo
 | Text description of features | Draft below | Paste into Devpost |
 | README.md in the repo root | Done | Links point at r/nooklings |
 | App listing link | Done | [developers.reddit.com/apps/nooklings-game](https://developers.reddit.com/apps/nooklings-game) |
-| Demo post | Installed | Public sub [r/nooklings](https://www.reddit.com/r/nooklings); today's post link: _to add_. Also install devvit-dev-bot there. Judges score from this link, so it must explain itself |
+| Demo post | Installed | Public sub [r/nooklings](https://www.reddit.com/r/nooklings); demo post: https://www.reddit.com/r/nooklings/s/okT7x5mRzL (Reddit share link). Also install devvit-dev-bot there. Judges score from this link, so it must explain itself |
 
 ## Optional
 

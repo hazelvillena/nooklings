@@ -13,7 +13,7 @@ Built with Devvit Web for Reddit's [Game of the Day Hackathon 2026](https://redd
 | | |
 | --- | --- |
 | **Subreddit** | [r/nooklings](https://www.reddit.com/r/nooklings) |
-| **Today's post** | _demo post link_ |
+| **Demo post** | [Nooklings on r/nooklings](https://www.reddit.com/r/nooklings/s/okT7x5mRzL) |
 | **App listing** | [developers.reddit.com/apps/nooklings-game](https://developers.reddit.com/apps/nooklings-game) |
 
 Tap **Make a friend** on the post. On a phone the game opens full screen; on desktop it opens in a window over the feed. A new nookling arrives every morning at 12:00 UTC (7 AM in New York), shown in each player's own time.
