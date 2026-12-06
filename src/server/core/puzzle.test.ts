@@ -6,6 +6,8 @@ import { getAnswer, getClue, useAnswerSalt } from './puzzle';
 useAnswerSalt('test-salt-not-the-real-one');
 import {
   starterNames,
+  CAST,
+  isFieldName,
   clampSpot,
   defaultSpot,
   giftChoices,
@@ -260,6 +262,30 @@ void describe('sub goal', () => {
   });
 });
 
+void describe('the cast', () => {
+  void it('has fifty nooklings with their own names and looks', () => {
+    assert.equal(CAST.length, 50);
+    assert.equal(new Set(CAST.map((member) => member.name)).size, CAST.length);
+    const looks = CAST.map((member) => [member.body, member.crown, member.pattern, member.eyes, member.mouth, member.tail, member.features.join('+'), member.palette.base].join('|'));
+    assert.equal(new Set(looks).size, CAST.length);
+  });
+
+  void it('never puts two nooklings with the same body or crown side by side, even across the wrap', () => {
+    CAST.forEach((member, index) => {
+      const next = CAST[(index + 1) % CAST.length];
+      assert.notEqual(member.body, next?.body, `${member.name} and ${next?.name} share a body`);
+      assert.notEqual(member.crown, next?.crown, `${member.name} and ${next?.name} share a crown`);
+    });
+  });
+
+  void it('starts with Pipkin on 2026-12-07, and a cast seed asks for one by name', () => {
+    assert.equal(generateDay('2026-12-07').creature.name, 'Pipkin');
+    assert.equal(generateDay(`2026-12-07`).creature.name, generateDay('2027-01-26').creature.name);
+    assert.equal(generateDay('cast:Mopsy').creature.name, 'Mopsy');
+    assert.ok(isFieldName('mopsy'));
+  });
+});
+
 void describe('daily rotation', () => {
   void it('never repeats a place or a look two days running, and visits every place each cycle', () => {
     const dates = Array.from({ length: 700 }, (_, index) => new Date(Date.UTC(2026, 0, 1 + index)).toISOString().slice(0, 10));
@@ -270,9 +296,9 @@ void describe('daily rotation', () => {
       assert.notEqual(today.creature.crown, yesterday?.creature.crown);
       assert.notEqual(today.creature.body, yesterday?.creature.body);
     });
-    // Field names never repeat within 400 days, so shares and cards don't collide.
-    const names = days.slice(0, 400).map((day) => day.creature.name);
-    assert.equal(new Set(names).size, names.length);
+    // The whole cast visits once before anyone comes back.
+    const names = days.slice(0, CAST.length).map((day) => day.creature.name);
+    assert.equal(new Set(names).size, CAST.length);
     assert.equal(generateDay('2026-12-25').creature.rarity, 'legendary');
     // Every full cycle (one day per place) visits every place once.
     const epochDay = Math.floor(Date.parse('2026-01-01T00:00:00Z') / 86_400_000);

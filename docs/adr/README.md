@@ -36,3 +36,4 @@ One file per decision, numbered, never rewritten; supersede with a new ADR inste
 | [0030](0030-two-page-onboarding-and-shaded-lures.md) | Two-page onboarding, and shaded lures | Accepted |
 | [0031](0031-morning-arrival-and-joining-the-sub.md) | A morning arrival, a guided way into the sub, and a calmer result | Accepted |
 | [0032](0032-starter-names-and-a-steady-home.md) | Starter names, a welcome yard, a steady Home, and shorter lines | Accepted |
+| [0033](0033-a-cast-of-fifty.md) | A cast of fifty hand-designed nooklings | Accepted |

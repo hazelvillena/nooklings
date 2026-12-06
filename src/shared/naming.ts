@@ -144,7 +144,7 @@ export type RecapDay = {
 };
 
 /** Names the game gives its first few days, until the sub has named its own. */
-const STARTER_NAMES = ['Pipkin', 'Thimble', 'Clover', 'Juniper', 'Biscuit', 'Wren', 'Tansy', 'Pebble', 'Fennel', 'Marlo'];
+const STARTER_NAMES = ['Clover', 'Biscuit', 'Fennel', 'Marlo', 'Poppy', 'Sprig', 'Nutmeg', 'Maple', 'Tofu', 'Olive'];
 
 /** Below this many sub-picked names, Names opens with the game's starters. */
 export const STARTER_UNTIL = 4;

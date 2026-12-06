@@ -30,7 +30,7 @@ Two tabs: **Play** (the puzzle, tips from other players folded under your offers
 | Hook | Mechanic |
 | --- | --- |
 | Anticipation | A shadow with shining eyes: who is it today? |
-| Variable reward | Every nookling is new: body, crown, pattern, eyes, colors, name, temperament, size and rarity (common 55%, uncommon 30%, rare 12%, legendary 3%) |
+| Variable reward | Fifty hand-designed nooklings, each with its own look, face, size, nature and rarity (29 common, 12 uncommon, 7 rare, 2 legendary) |
 | A world to discover | 13 places (meadow, pine ridge, riverbank, mushroom grove, autumn lane, mossy ruins, paddy at dusk, sandy cove, lantern hollow, crystal hollow, berry thicket, birch wood, cactus flats), each with its own water, props and lore, and 5 hiding spots: hedge, tree stump, fallen log, mossy rocks, roots of a big tree |
 | A moment to finish on | The reward card: the creature hops in, rarity tag, stamp thump |
 | No empty-handed days | A miss becomes a greyed *Spotted* journal entry |
@@ -99,11 +99,11 @@ Each lure tile carries what you've learned from your own offers: ♥ (got a hear
 
 ## Critter lineup
 
-Each nookling is built from parts: 8 bodies (round, pear, wide, bean, tall, squat, drop, cloud), 17 crowns (from bunny ears and antennae to a mushroom cap, acorn hat, bow, unihorn, fin and moth wings), 10 patterns, 5 eye styles, 5 tails and 8 color families. Legendary nooklings carry sparkles wherever they go. Body and crown rotate daily so neighbours never look alike.
+A cast of **50 hand-designed nooklings** (`src/shared/roster.ts`), each with its own name, look, size, face and nature: Pipkin the tiny sprout who naps in teacups, Bramble the grumpy horned loaf with glowing eyes, Wispet the one-eyed ghost with a cold blue flame, Mopsy who can't see past its fringe, Wickle with spectacles and a mustache, Starling the legendary star that falls from the sky. They are drawn from 11 bodies (including egg, loaf and ghost), 24 crowns (antlers, a snail shell, a crystal cluster, a knitted beanie, a flame...), 13 patterns, 14 eye styles (button, wink, star, sly, spectacles, one big eye, three eyes, a fringe...), 11 mouths (cat, fang, tongue, beak, tusks, buck teeth...), extras like whiskers, brows, a snout, a mustache, a sweat drop or a bandaid, 7 tails and 29 color families. Sizes run from Pebble (5 cm, drawn at 0.74 scale) to Grizzle (34 cm); everyone stands on the same ground line, and ghosts float. Dark nooklings have glowing eyes. Reactions share one face language on every nookling (^ ^ loves, eyes shut ignores, an o when curious), so the puzzle always reads the same. 29 common, 12 uncommon, 7 rare, 2 legendary; legendary nooklings carry sparkles wherever they go. A contact sheet of all 50 is in the project files.
 
 ## Names, repeats and special days
 
-- Daily field names walk through one fixed shuffled list of every name, so none repeats for over a year.
+- Daily posts walk the cast in order, one a day from Pipkin on 2026-12-07, so all fifty visit before anyone returns, and no two neighbours share a body or a crown. A nookling keeps its own colors unless they'd blend into the place's hedge (about 7% of pairings), when it borrows the body color that stands out most.
 - An offer you already made is blocked ("Already tried"); the server refuses it too, so a slip never costs a try.
 - Backing a name from the game counts as a vote on it instead of posting another comment.
 - Special dates (New Year, Valentine's, April 1, Halloween, Dec 24, 25 and 31) bring a special visitor: always legendary, named on the feed card and in the game.

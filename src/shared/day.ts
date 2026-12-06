@@ -1,4 +1,5 @@
-import { BODIES, CREATURE_PALETTES, CROWNS, EYES, PATTERNS, PLACES, TAILS, type Body, type Crown, type CreaturePalette, type Eyes, type Hideout, type Pattern, type Place, type Tail } from './palettes';
+import { CREATURE_PALETTES, PLACES, type Body, type Crown, type CreaturePalette, type Eyes, type Feature, type Hideout, type Mouth, type Pattern, type Place, type Tail } from './palettes';
+import { CAST, type CastMember } from './roster';
 import { createRandom, hashString, pick, shuffled } from './random';
 
 /**
@@ -12,10 +13,14 @@ export type Creature = {
   crown: Crown;
   pattern: Pattern;
   eyes: Eyes;
+  mouth: Mouth;
+  features: readonly Feature[];
   tail: Tail;
   palette: CreaturePalette;
   /** Small per-creature shape variation, 0..1. */
   plumpness: number;
+  /** How big it is drawn, from 0.7 (a pebble) to 1.2 (a gentle giant). */
+  scale: number;
   name: string;
   temperament: string;
   rarity: Rarity;
@@ -35,32 +40,31 @@ export const RARITY_LABELS: Record<Rarity, string> = {
   legendary: 'Legendary',
 };
 
-function rollRarity(roll: number): Rarity {
-  if (roll < 0.03) return 'legendary';
-  if (roll < 0.15) return 'rare';
-  if (roll < 0.45) return 'uncommon';
-  return 'common';
-}
 
 export type Day = { creature: Creature; place: Place; hideout: Hideout };
 
-const NAME_STARTS = ['Pip', 'Bram', 'Moss', 'Tum', 'Fen', 'Wick', 'Dew', 'Nib', 'Clo', 'Bur', 'Grub', 'Sor', 'Thorn', 'Rok', 'Flint', 'Bog', 'Quin', 'Mur', 'Tansy', 'Loam', 'Fern', 'Hob', 'Skib', 'Wren'];
-const fieldName = (start: string, end: string): string => `${start}${end}`.replace(/(.)\1\1/g, '$1$1');
-
-/** True for any name the field guide could give a nookling, like "Bramble". */
+/** True for any name the field guide gives a nookling, like "Bramble". */
 export function isFieldName(name: string): boolean {
   const lower = name.toLowerCase();
-  return NAME_STARTS.some((start) => NAME_ENDS.some((end) => fieldName(start, end).toLowerCase() === lower));
+  return CAST.some((member) => member.name.toLowerCase() === lower);
 }
 
+/** Days since the cast's first day: 2026-12-07 is Pipkin. */
+const CAST_EPOCH = Math.floor(Date.parse('2026-12-07T00:00:00Z') / 86_400_000);
+
 /**
- * Every field name in one fixed shuffled order. Daily posts walk through it a
- * day at a time, so no name comes back until all of them have been used.
+ * Today's cast member. Daily posts walk the cast in order, one a day, so all
+ * fifty visit before anyone comes back; practice seeds pick one by hash,
+ * and a "cast:Name" seed picks that one.
  */
-let nameOrder: string[] | undefined;
-function dailyName(day: number): string {
-  nameOrder ??= shuffled(createRandom(hashString('field-names')), [...new Set(NAME_STARTS.flatMap((start) => NAME_ENDS.map((end) => fieldName(start, end))))]);
-  return nameOrder[((day % nameOrder.length) + nameOrder.length) % nameOrder.length] ?? 'Mossling';
+export function castMember(seed: string): CastMember {
+  // "cast:Pipkin" asks for one nookling by name (the welcome friends use it).
+  const named = seed.startsWith('cast:') ? CAST.find((member) => member.name === seed.slice(5)) : undefined;
+  if (named) return named;
+  const day = dayNumber(seed);
+  const index = day === undefined ? hashString(`cast:${seed}`) : day - CAST_EPOCH;
+  const length = CAST.length;
+  return CAST[((index % length) + length) % length] ?? (CAST[0] as CastMember);
 }
 
 /**
@@ -111,21 +115,6 @@ export function specialDay(seed: string): string | undefined {
   const date = seedDate(seed);
   return date ? SPECIAL_DAYS[date.slice(5)] : undefined;
 }
-
-const NAME_ENDS = ['wort', 'ling', 'kin', 'bun', 'pod', 'let', 'nub', 'ble', 'nook', 'puff', 'tusk', 'mop', 'snout', 'bark', 'whisk', 'tuft', 'drop', 'paw'];
-const TEMPERAMENTS = [
-  'bold and nosy',
-  'a fearless explorer',
-  'grumpy until fed',
-  'shy but greedy',
-  'very curious',
-  'sleepy',
-  'a little vain',
-  'easily startled',
-  'fond of puddles',
-  'picky',
-  'friendly once fed',
-];
 
 /**
  * Daily seeds are the date, YYYY-MM-DD. When the sub picked the place in the
@@ -188,35 +177,44 @@ export function generateDay(seed: string): Day {
   // The sub's place pick changes the place only, never the nookling.
   const random = createRandom(hashString(`look:${seedDate(seed) ?? seed}`));
   const day = dayNumber(seed);
-  const rolledBody = pick(random, BODIES);
-  const rolledCrown = pick(random, CROWNS);
+  const member = castMember(seed);
+  // The look comes from the cast now, but the same draws are still taken from
+  // the seed's stream, so every earlier day keeps its place and hiding spot.
+  const skip = (count: number): void => {
+    for (let index = 0; index < count; index += 1) random();
+  };
+  skip(4);
+  const plumpness = random();
+  skip(5);
   const creature: Creature = {
-    // Daily posts rotate body and crown so neighbors never look alike.
-    body: day === undefined ? rolledBody : rotation(BODIES, 'body', day),
-    crown: day === undefined ? rolledCrown : rotation(CROWNS, 'crown', day),
-    pattern: pick(random, PATTERNS),
-    eyes: pick(random, EYES),
-    // Tails roll on their own stream so adding parts never reshuffles the rest.
-    tail: pick(createRandom(hashString(`tail:${seedDate(seed) ?? seed}`)), TAILS),
-    palette: CREATURE_PALETTES[0] ?? fallbackPalette(),
-    plumpness: random(),
-    // Daily posts walk through every field name before any repeats.
-    name: ((rolled) => (day === undefined ? rolled : dailyName(day)))(fieldName(pick(random, NAME_STARTS), pick(random, NAME_ENDS))),
-    temperament: pick(random, TEMPERAMENTS),
-    rarity: ((rolled) => (specialDay(seed) ? 'legendary' : rolled))(rollRarity(random())),
-    size: 8 + Math.round(random() * 14),
+    body: member.body,
+    crown: member.crown,
+    pattern: member.pattern,
+    eyes: member.eyes,
+    mouth: member.mouth,
+    features: member.features,
+    tail: member.tail,
+    palette: member.palette,
+    plumpness,
+    scale: member.scale,
+    name: member.name,
+    temperament: member.nature,
+    rarity: specialDay(seed) ? 'legendary' : member.rarity,
+    size: member.size,
   };
   const rolledPlace = pick(random, PLACES);
   const usual = pickedPlace(seed) ?? (day === undefined ? rolledPlace : rotation(PLACES, 'place', day));
   const place = isSnowDay(seed) ? snowedIn(usual) : usual;
   const scarf = HOLIDAY_SCARVES[seedDate(seed)?.slice(5) ?? ''];
   if (scarf) creature.scarf = scarf;
-  // Pick a body color that stands out from the hedge, so the nookling never
-  // blends in. Palettes are tried in a seeded order; the most distant wins.
+  // Each nookling keeps its own colors, unless they would blend into this
+  // place's hedge: then it borrows the body color that stands out most.
   const candidates = shuffled(random, CREATURE_PALETTES);
-  creature.palette = candidates.reduce((best, palette) =>
-    colorDistance(palette.base, place.hedge) > colorDistance(best.base, place.hedge) * 1.35 ? palette : best
-  , candidates[0] ?? fallbackPalette());
+  if (colorDistance(creature.palette.base, place.hedge) < 130) {
+    creature.palette = candidates.reduce((best, palette) =>
+      colorDistance(palette.base, place.hedge) > colorDistance(best.base, place.hedge) ? palette : best
+    , candidates[0] ?? fallbackPalette());
+  }
   const hideout = pick(random, place.hideouts);
   return { creature, place, hideout };
 }

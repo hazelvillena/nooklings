@@ -59,6 +59,8 @@ One puzzle, the whole sub at once, and each visitor makes it better for the next
 - **A shared goal.** Every friend counts toward the sub's daily goal. Reach it and that day's card turns gold in everyone's Home.
 - **Field rank flair.** Wear your rank as user flair, from Seedling to Old Oak.
 
+- **A cast of fifty.** Fifty hand-designed nooklings, one a day: a tiny sprout who naps in teacups, a one-eyed ghost with a cold blue flame, a horned loaf with glowing eyes, a snail who carries its house, a legendary star. Each has its own face, size and nature.
+
 ## Home
 
 - **Your yard.** A meadow around a big old stump where every friend wanders about. Tap one to say hi. New players find three welcome nooklings there, each with a gift out, who make room as real friends move in.
