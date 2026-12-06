@@ -1217,13 +1217,34 @@ button.guide-row:focus-visible {
   }
 
   .tile canvas {
-    max-width: 40px;
+    max-width: 32px;
   }
 
   .dish-row,
   .history,
   .tips {
-    margin-top: var(--space-5);
+    margin-top: var(--space-4);
+  }
+
+  .tips > summary {
+    min-height: var(--tap-target);
+  }
+
+  .board .tab,
+  .board .tab[aria-selected='true'] {
+    padding-block: var(--space-3);
+  }
+
+  .field-note {
+    margin-bottom: var(--space-4);
+  }
+
+  /* The status under the scene: the same words, set a little tighter. */
+  .status {
+    padding: var(--space-4) var(--space-5);
+    min-height: 0;
+    font-size: var(--text-sm);
+    line-height: 1.35;
   }
 
   /* Once the first marks are in the history, the legend has done its job. */
@@ -1232,7 +1253,7 @@ button.guide-row:focus-visible {
   }
 
   .panel {
-    padding: var(--space-6) var(--space-5);
+    padding: var(--space-5);
   }
 
   .basket {
