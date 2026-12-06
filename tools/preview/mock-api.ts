@@ -43,11 +43,11 @@ import { welcomeFor } from '../../src/shared/welcome';
 export type MockReply = { status: number; body: unknown };
 
 /** Names the preview sub "chose", one per calendar day, never two alike in a row of 12. */
-const GUIDE_NAMES = ['Pebble', 'Nutmeg', 'Clover', 'Biscuit', 'Juniper', 'Mochi', 'Fig', 'Marble', 'Sprout', 'Toffee', 'Puddle', 'Wisp'];
+const GUIDE_NAMES = ['Nutmeg', 'Clover', 'Biscuit', 'Mochi', 'Fig', 'Marble', 'Sprout', 'Toffee', 'Wisp', 'Olive', 'Pudding', 'Bean'];
 const GUIDE_USERS = ['mosslight', 'quiet_fern', 'kettle_kip', 'burrowbean', 'lanternmoth'];
 function sampleName(date: string): { name: string; by: string; votes: number } {
   const day = Math.floor(Date.parse(`${date}T00:00:00Z`) / 86_400_000);
-  return { name: GUIDE_NAMES[day % GUIDE_NAMES.length] ?? 'Pebble', by: GUIDE_USERS[day % GUIDE_USERS.length] ?? 'mosslight', votes: 6 + (day % 11) };
+  return { name: GUIDE_NAMES[day % GUIDE_NAMES.length] ?? 'Nutmeg', by: GUIDE_USERS[day % GUIDE_USERS.length] ?? 'mosslight', votes: 6 + (day % 11) };
 }
 
 /** The sub's field guide for the preview: the last 10 days, named. */
@@ -127,7 +127,7 @@ export function createMockApi(initialSeed = getUtcDate(), options: { newSub?: bo
   let myNameBacked = false;
   let flair = false;
   /** A plausible naming race for the day, different per seed. */
-  const IDEAS = ['Bracken', 'Pip', 'Sorrel', 'Tansy', 'Quince', 'Dumpling', 'Kipper', 'Lumen', 'Bun', 'Thimble', 'Saffron', 'Mallow'];
+  const IDEAS = ['Bracken', 'Pip', 'Fig', 'Rosemary', 'Quince', 'Dumpling', 'Kipper', 'Saffron', 'Bun', 'Walnut', 'Waffle', 'Plum'];
   const raceFor = (day: string) => {
     const picks = shuffled(createRandom(hashString(`preview-names:${day}`)), IDEAS).slice(0, 3);
     return picks.map((name, index) => ({ name, votes: [14, 9, 4][index] ?? 1 }));
