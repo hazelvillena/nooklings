@@ -13,7 +13,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 const out = process.argv[2] ?? '/tmp/nooklings-shots';
 const mode = process.argv[3] ?? '2026-12-03';
 const base = 'http://localhost:5178';
-const chromePath = process.env.CHROME ?? '/opt/pw-browsers/chromium';
+const chromePath =
+  process.env.CHROME ?? (process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : '/opt/pw-browsers/chromium');
 mkdirSync(out, { recursive: true });
 
 const chrome = spawn(chromePath, ['--headless=new', '--no-sandbox', '--disable-gpu', '--hide-scrollbars', '--remote-debugging-port=9333', 'about:blank'], { stdio: 'ignore' });
@@ -62,7 +63,7 @@ await viewport(860);
 if (mode === '--places') {
   // Walk days until every place has been seen once; save the scene window.
   const seen = new Set();
-  for (let day = 1; day <= 60 && seen.size < 7; day += 1) {
+  for (let day = 1; day <= 60 && seen.size < 13; day += 1) {
     const date = new Date(Date.UTC(2026, 11, day)).toISOString().slice(0, 10);
     await open(date);
     await click('#intro-start');
@@ -92,12 +93,14 @@ if (mode === '--places') {
   await shot('02-start');
 
   const answer = (await (await fetch(`${base}/api/answer`)).json()).answer;
-  const all = ['berry', 'acorn', 'bell', 'feather', 'honey', 'lamp', 'ribbon'];
+  const all = ['berry', 'acorn', 'bell', 'feather', 'honey', 'lamp', 'ribbon', 'pinecone'];
   const wrong = all.filter((l) => !answer.includes(l));
+  // The basket is shuffled daily, so find each lure by its label.
+  const labels = await evaluate(`[...document.querySelectorAll('#basket button')].map((b) => b.textContent.trim().toLowerCase())`);
   const offers = [[wrong[0], answer[1], wrong[1]], [answer[0], answer[2], answer[1]], answer];
   const pickAndOffer = async (offer, name) => {
     for (const lure of offer) {
-      const index = all.indexOf(lure);
+      const index = labels.findIndex((label) => label.includes(lure));
       await evaluate(`document.querySelectorAll('#basket button')[${index}].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))`);
       await sleep(150);
     }

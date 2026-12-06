@@ -940,6 +940,8 @@ function showIntro(): void {
     slot.replaceChildren(gridCanvas(iconGrid(slot.dataset.icon as FactIcon), 3, ''));
   }
   $<HTMLSpanElement>('#intro-arrival').textContent = arrivalLabel();
+  const after = tipsUnlockAfter(puzzle.seed);
+  $<HTMLSpanElement>('#intro-tips-after').textContent = `${after}${after === 1 ? 'st' : after === 2 ? 'nd' : after === 3 ? 'rd' : 'th'}`;
   introPage(1);
   els.intro.showModal();
 }
