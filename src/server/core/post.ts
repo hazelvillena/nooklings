@@ -249,3 +249,20 @@ export async function resetPlayerProgress(postId: string, userId: string): Promi
     redis.del(keys.noteLeft(postId, userId)),
   ]);
 }
+
+/**
+ * Moderator debug: start over as a brand-new player, to see the game as a
+ * judge does (the welcome yard included). Clears only the caller's own Home:
+ * journal, yard (gifts, accessories, upgrades), streak and flair setting, plus
+ * today's run on this post. Sub-wide data (tallies, goal, stats, other
+ * players) is never touched.
+ */
+export async function startOverAsNewPlayer(postId: string, userId: string): Promise<void> {
+  await Promise.all([
+    resetPlayerProgress(postId, userId),
+    redis.del(keys.journal(userId)),
+    redis.del(keys.yard(userId)),
+    redis.del(keys.streak(userId)),
+    redis.del(keys.flair(userId)),
+  ]);
+}

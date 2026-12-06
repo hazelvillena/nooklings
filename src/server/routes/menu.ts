@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import type { UiResponse } from '@devvit/web/shared';
 import { context } from '@devvit/web/server';
-import { createDailyPost, getRootCommentId, postWeeklyRecap, resetPlayerProgress } from '../core/post';
+import { createDailyPost, getRootCommentId, postWeeklyRecap, resetPlayerProgress, startOverAsNewPlayer } from '../core/post';
 import { getUtcDate } from '../../shared/nooklings';
 
 export const menu = new Hono();
@@ -44,4 +44,15 @@ menu.post('/reset-progress', async (c) => {
   }
   await resetPlayerProgress(postId, userId);
   return c.json<UiResponse>({ showToast: 'Your progress on this post was reset. Reopen the game to play again.' });
+});
+
+/** Moderator debug: start over as a new player (your own Home and journal only). */
+menu.post('/start-over', async (c) => {
+  const { postId, userId } = context;
+  if (!postId || !userId) return c.json<UiResponse>({ showToast: 'Open a Nooklings post while signed in.' }, 400);
+  if (!(await getRootCommentId(postId))) {
+    return c.json<UiResponse>({ showToast: 'This only works on a Nooklings post.' }, 400);
+  }
+  await startOverAsNewPlayer(postId, userId);
+  return c.json<UiResponse>({ showToast: 'You are a new player again. Reopen the game to start fresh.' });
 });

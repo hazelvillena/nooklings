@@ -38,6 +38,7 @@ It prints a link to the test subreddit. Open it, then use the subreddit's **...*
 - **Nooklings: new practice post** creates a random-seed post that never touches streaks.
 - **Nooklings: post the week's recap** posts the last seven days' names, namers and gold days now. Sundays post it on their own when the new nookling arrives.
 - **Nooklings: reset my progress** clears your own game on a post, for testing.
+- **Nooklings: start over as a new player** (on a post) also clears your own Home: friends, journal, yard, streak and flair setting. You see the game as a judge does, welcome yard included. Sub-wide data and other players are never touched. Flair you already wear stays on Reddit until you take it off.
 
 To use a different small subreddit you moderate, run `npx devvit playtest <subreddit>`, or set `"dev": { "subreddit": "<name>" }` in `devvit.json`.
 

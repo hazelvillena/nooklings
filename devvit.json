@@ -59,6 +59,14 @@
         "postFilter": "currentApp",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/reset-progress"
+      },
+      {
+        "label": "Nooklings: start over as a new player",
+        "description": "Clear your own Home, friends, yard and streak, and today's run",
+        "location": "post",
+        "postFilter": "currentApp",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/start-over"
       }
     ]
   },

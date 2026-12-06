@@ -86,6 +86,7 @@ Install the app and a post appears every day at 12:00 UTC (and one right away). 
 - **Nooklings: new practice post** makes an extra post with a random nookling that never touches streaks.
 - **Nooklings: post the week's recap** posts the recap now (Sundays do it on their own).
 - **Nooklings: reset my progress** (on a post) clears your own run, for testing.
+- **Nooklings: start over as a new player** (on a post) also clears your own Home, so you see the game as a first-time player does.
 
 ## How it's built
 
