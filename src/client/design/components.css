@@ -680,6 +680,42 @@ button.sticky-text > * {
   animation: badge-bounce var(--duration-slow) var(--ease-pop);
 }
 
+/* A tab with news (Home after a new friend): it fills with the day's
+   accent and calls a few times, so the "+1" can't be missed. */
+.tab:has(.badge:not([hidden])):not([aria-selected='true']) {
+  color: var(--accent-ink);
+  background: var(--accent);
+  animation: tab-call calc(var(--duration-slow) * 3) var(--ease-out) var(--duration-slow) 4;
+}
+
+.tab:has(.badge:not([hidden])):not([aria-selected='true']) .badge {
+  color: var(--color-ink);
+  background: var(--color-highlight);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab:has(.badge:not([hidden])) {
+    animation: none;
+  }
+}
+
+@keyframes tab-call {
+  0%,
+  40%,
+  100% {
+    transform: none;
+  }
+  15% {
+    transform: translateY(-3px);
+  }
+  28% {
+    transform: translateY(0);
+  }
+  34% {
+    transform: translateY(-1px);
+  }
+}
+
 /* Legend line: the three reactions, always in view under the dish. */
 .legend-line {
   display: flex;

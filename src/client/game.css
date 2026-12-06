@@ -1144,6 +1144,14 @@ button.guide-row:focus-visible {
     min-height: clamp(220px, 36dvh, 420px);
   }
 
+  /* The tabs stay in view while the result or Home scrolls, so a new
+     friend's "+1" on Home is always on screen. */
+  .board .tabs {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+
   /* A compact board, so the scene keeps its room. */
   .tile {
     padding: var(--space-2) 0 var(--space-1);

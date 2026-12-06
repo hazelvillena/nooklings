@@ -50,7 +50,7 @@
 | `.icon-button` | Small square button in a titlebar (help **?**) |
 | `.hud`, `.hud-group`, `.hud-label` | Always-visible meters under the scene |
 | `.pips`, `.pip`, `.pip-heart`, `.pip-dot`, `.is-on`, `.is-new` | Count display; `is-new` pops a pip when it fills |
-| `.badge`, `.is-new` | Count on a tab ("3", "+1"); bounces when it appears |
+| `.badge`, `.is-new` | Count on a tab ("3", "+1"); bounces when it appears. A tab holding a badge fills with `--accent` and calls (hops) four times until opened |
 | `.legend-line` | Inline ♥ ? z legend that stays on screen |
 | `.button-big` | The one main action on a screen |
 | `.tile-order` | 1-2-3 badge on a picked tile |
