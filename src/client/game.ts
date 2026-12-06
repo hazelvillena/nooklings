@@ -49,6 +49,7 @@ import {
   type PuzzleResponse,
   type Reaction,
   defaultSpot,
+  PLACES,
   giftChoices,
   isGift,
   GIFT_LABELS,
@@ -333,23 +334,33 @@ function isJournalEntry(value: unknown): value is JournalEntry {
 function renderTwist(): void {
   const twist = twistFor(puzzle.seed);
   const badge = $<HTMLSpanElement>('#twist-badge');
-  const note = $<HTMLParagraphElement>('#intro-twist');
+  const note = $<HTMLElement>('#intro-twist');
+  const tip = $<HTMLParagraphElement>('#intro-twist-tip');
   $<HTMLSpanElement>('#intro-tries').textContent = String(maxTries());
   const special = specialDay(puzzle.seed);
   if (twist === 'none') {
     badge.hidden = !special;
     badge.textContent = special ?? '';
     badge.title = special ? 'A special visitor: always legendary.' : '';
-    note.hidden = true;
+    // A holiday visitor gets the same spot at the top of How to play.
+    note.hidden = !special;
+    tip.hidden = true;
+    if (special) {
+      $('#intro-twist-name').textContent = special;
+      $('#intro-twist-rule').textContent = 'A special visitor is hiding, and it is always legendary. Befriend it for a rare card.';
+    }
     return;
   }
-  const { name, rule, tag } = TWISTS[twist];
+  const { name, rule, tag, tip: twistTip } = TWISTS[twist];
   badge.hidden = false;
   // Narrow phones show the short tag; the full name and rule are a tap on ? away.
   badge.replaceChildren(h('span', { className: 'twist-full', text: name }), h('span', { className: 'twist-tag', text: tag }));
   badge.title = rule;
   note.hidden = false;
-  note.replaceChildren(h('strong', { text: `Today is ${name}. ` }), rule);
+  $('#intro-twist-name').textContent = name;
+  $('#intro-twist-rule').textContent = rule;
+  tip.hidden = !twistTip;
+  tip.textContent = twistTip ? `Tip: ${twistTip}` : '';
   if (twist === 'four') $<HTMLSpanElement>('#intro-order').textContent = 'Today it wants 4 secret lures, each in its own spot: 1st to 4th.';
   if (twist === 'wild') {
     $<HTMLSpanElement>('#intro-hiding').textContent = 'A new one every day. Today it left no field note.';
@@ -1924,6 +1935,8 @@ function placeHomeStage(): void {
   if (inStage && els.homeStage.parentElement !== stage) $('#status').before(els.homeStage);
   if (!inStage && els.homeStage.parentElement === stage) homeStageSpot.after(els.homeStage);
   stage.classList.toggle('is-home', inStage);
+  // The meadow's own green fills the window around the yard.
+  stage.style.setProperty('--home-ground', PLACES[0]?.ground ?? 'transparent');
   els.placeName.textContent = inStage ? 'Your home' : placeLabel;
 }
 

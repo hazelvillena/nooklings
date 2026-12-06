@@ -47,11 +47,18 @@ export type Reaction = 'loves' | 'curious' | 'ignores' | 'hush';
 export type Twist = 'none' | 'stumper' | 'whisper' | 'four' | 'wild';
 
 /** `rule` is the full explanation (intro, pinned comment); `short` fits the status line. */
-export const TWISTS: Record<Exclude<Twist, 'none'>, { name: string; tag: string; rule: string; short: string; tries: number }> = {
-  stumper: { name: 'Sunday Stumper', tag: 'Stumper', rule: 'One offer fewer than usual. Make each one count.', short: 'One offer fewer today.', tries: 4 },
-  whisper: { name: 'Wednesday Whisper', tag: 'Whisper', rule: 'It only shows hearts; anything else is a quiet ·. You get one extra offer. Tip: keep the hearts where they are and move one lure at a time.', short: 'Only hearts show today, and you get one extra offer.', tries: 6 },
-  four: { name: 'Four-spot Friday', tag: '4 spots', rule: 'It wants 4 lures today, in 4 spots, so only 3 lures are wrong. Same 5 offers.', short: 'It wants 4 lures today, in 4 spots.', tries: 5 },
-  wild: { name: 'Wild Saturday', tag: 'Wild', rule: 'The hard one. A pinecone joins the basket, so there are 8 lures to choose from, and no field note to lean on. Same 5 offers.', short: '8 lures today, and no field note. The hard one.', tries: 5 },
+export const TWISTS: Record<Exclude<Twist, 'none'>, { name: string; tag: string; rule: string; tip?: string; short: string; tries: number }> = {
+  stumper: { name: 'Sunday Stumper', tag: 'Stumper', rule: 'You get 4 offers instead of 5, so make each one count.', short: 'One offer fewer today.', tries: 4 },
+  whisper: {
+    name: 'Wednesday Whisper',
+    tag: 'Whisper',
+    rule: 'Only hearts show. Any other lure just gets a quiet dot, so you get 6 offers instead of 5.',
+    tip: 'Keep your hearts in place and change one lure at a time.',
+    short: 'Only hearts show today, and you get one extra offer.',
+    tries: 6,
+  },
+  four: { name: 'Four-spot Friday', tag: '4 spots', rule: 'It wants 4 lures in 4 spots, so only 3 lures in the basket are wrong. Still 5 offers.', short: 'It wants 4 lures today, in 4 spots.', tries: 5 },
+  wild: { name: 'Wild Saturday', tag: 'Wild', rule: 'The hard one. A pinecone joins the basket for 8 lures, and there is no field note. Still 5 offers.', short: '8 lures today, and no field note. The hard one.', tries: 5 },
 };
 
 /** Daily posts (YYYY-MM-DD seeds) get the weekday's twist; practice posts never do. */
