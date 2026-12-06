@@ -94,13 +94,14 @@ async function closePlaceVote(date: string): Promise<(typeof PLACES)[number] | u
  */
 export async function createDailyPost(date = getUtcDate(), options: CreateOptions = {}): Promise<{ id: string }> {
   if (!options.demo) {
-    const existing = await redis.get(DAILY_POST_KEY(date));
-    if (existing) return { id: existing };
     // Never go back in time: if the current post is for this date or a later
-    // one (the Dec 7 post went up a day early before ADR 0034), keep it.
+    // one (the Dec 7 post went up a day early before ADR 0034), keep it. This
+    // comes first, so an older post for this date (a Dec 6 one) never returns.
     const current = await redis.get(CURRENT_DAILY_POST);
     const currentDate = current ? await redis.get(DATE_KEY(current)) : undefined;
     if (current && currentDate && currentDate >= date) return { id: current };
+    const existing = await redis.get(DAILY_POST_KEY(date));
+    if (existing) return { id: existing };
   }
 
   // Yesterday's pinned comment ran a vote for today's place.
