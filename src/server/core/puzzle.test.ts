@@ -677,9 +677,11 @@ void describe('gifts', () => {
 
 void describe('the puzzle day', () => {
   void it('turns over at 12:00 UTC, 7 AM in New York', () => {
-    assert.equal(utcDate(new Date('2026-12-06T05:20:00Z')), '2026-12-06');
-    assert.equal(utcDate(new Date('2026-12-06T11:59:59Z')), '2026-12-06');
-    assert.equal(utcDate(new Date('2026-12-06T12:00:00Z')), '2026-12-07');
+    // Sunday Dec 6 in New York, from 7 AM to 7 AM, is the Dec 6 puzzle.
+    assert.equal(utcDate(new Date('2026-12-06T05:20:00Z')), '2026-12-05');
+    assert.equal(utcDate(new Date('2026-12-06T11:59:59Z')), '2026-12-05');
+    assert.equal(utcDate(new Date('2026-12-06T12:00:00Z')), '2026-12-06');
+    assert.equal(utcDate(new Date('2026-12-07T03:00:00Z')), '2026-12-06');
   });
 
   void it('names the next arrival', () => {

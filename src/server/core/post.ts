@@ -96,6 +96,11 @@ export async function createDailyPost(date = getUtcDate(), options: CreateOption
   if (!options.demo) {
     const existing = await redis.get(DAILY_POST_KEY(date));
     if (existing) return { id: existing };
+    // Never go back in time: if the current post is for this date or a later
+    // one (the Dec 7 post went up a day early before ADR 0034), keep it.
+    const current = await redis.get(CURRENT_DAILY_POST);
+    const currentDate = current ? await redis.get(DATE_KEY(current)) : undefined;
+    if (current && currentDate && currentDate >= date) return { id: current };
   }
 
   // Yesterday's pinned comment ran a vote for today's place.

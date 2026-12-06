@@ -16,7 +16,7 @@ The first live play on r/nooklings showed several problems:
 
 ## Decision
 
-- **7 AM in New York.** The puzzle day turns over at 12:00 UTC (`ARRIVAL_UTC_HOUR`). `getUtcDate()` returns the UTC date 12 hours ahead, and the scheduler runs at `0 12 * * *`. This shift only ever brings the next day sooner, so no player sees the same day twice.
+- **7 AM in New York.** The puzzle day turns over at 12:00 UTC (`ARRIVAL_UTC_HOUR`). `getUtcDate()` returned the UTC date 12 hours ahead, and the scheduler runs at `0 12 * * *`. (Superseded in part by ADR 0034: the date is now 12 hours behind, so it matches the local day.)
 - **Join the sub, as steps.**
   - The result's last group is now *Join the sub*: "N of 3 done", one line saying it's optional, then the steps *Name it*, *Tomorrow's place* and *Leave a tip*.
   - Each step has a box that fills with a check once it's done. With all of them done, one line closes the day and gives the next arrival time.
