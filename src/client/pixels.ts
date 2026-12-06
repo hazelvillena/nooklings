@@ -412,132 +412,147 @@ export function silhouette(grid: Grid, shadow: string): Grid {
 }
 
 /* ------------------------------------------------------------------ */
-/* Lures: 12x12 hand-placed sprites                                    */
+/* Lures: hand-placed sprites, lit from the top left                   */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Each lure fits a 10x10 box inside a 12x12 grid, leaving room for the ink
+ * outline. Three tones per material (light, base, shade) plus one glint, so
+ * every offering reads as a small, finished object at any size.
+ */
 const LURE_ART: Record<Lure, { art: string[]; colors: Record<string, string> }> = {
   berry: {
-    colors: { g: '#4f9a3a', r: '#e8443a', d: '#a82a2e', w: '#ffd1c4' },
+    colors: { L: '#7cc25a', g: '#3d7a2c', r: '#e8443a', h: '#ff8a74', d: '#a82a2e', w: '#fff0e8' },
     art: [
-      '.....gg.....',
-      '....g..g....',
-      '...g....g...',
-      '..rrr..rrr..',
-      '.rwrrrrwrrr.',
-      '.rrrrdrrrrr.',
-      '.rrrdd.rrrd.',
-      '..rdd...rd..',
-      '...........',
+      '......LLL...',
+      '.....gLL....',
+      '.....g......',
+      '....g.g.....',
+      '...g...g....',
+      '..rr...rr...',
+      '.rwhr.rwhr..',
+      '.rhrd.rhrd..',
+      '.rrrd.rrrd..',
+      '..dd...dd...',
     ],
   },
   acorn: {
-    colors: { b: '#7a4a2a', c: '#b5793e', l: '#e0a860', s: '#5a3a20' },
+    colors: { s: '#4a2e18', t: '#b07a48', c: '#8a5a32', k: '#5e3a20', n: '#c98a48', l: '#efc07a', d: '#9a6230', w: '#fff3dc' },
     art: [
-      '.....s......',
-      '...bbbbbb...',
-      '..bbbbbbbb..',
-      '..ssssssss..',
-      '...clllcc...',
-      '...cllccc...',
-      '...ccccc....',
-      '....ccc.....',
-      '.....c......',
+      '.....ss.....',
+      '....tcct....',
+      '..tctcctck..',
+      '.tctctctctk.',
+      '.kkkkkkkkkk.',
+      '..lwnnnnnd..',
+      '..llnnnndd..',
+      '...lnnnnd...',
+      '....nnnd....',
+      '.....dd.....',
     ],
   },
   bell: {
-    colors: { y: '#ffd23f', o: '#e0a020', w: '#fff3c4', r: '#e8443a' },
+    colors: { r: '#e8443a', R: '#a82a2e', y: '#ffd23f', o: '#e0a020', b: '#a8701a', w: '#fffbe0' },
     art: [
-      '.....rr.....',
+      '...rr..rr...',
+      '...rRRRRr...',
       '....yyyy....',
-      '...ywyyyy...',
-      '...ywyyyy...',
-      '..yyyyyyyo..',
+      '...wwyyyo...',
+      '...wyyyyo...',
+      '..ywyyyyyo..',
       '..yyyyyyoo..',
-      '.yyyyyyyyoo.',
-      '.oooooooooo.',
-      '.....oo.....',
+      '.yyyyyyyoob.',
+      '.oooooooobb.',
+      '.....bb.....',
     ],
   },
   feather: {
-    colors: { b: '#4a8fe0', l: '#8fc9ff', w: '#f3efe2', s: '#2d5aa3' },
+    colors: { t: '#7fe0cf', l: '#9fd4ff', b: '#4a8fe0', d: '#2d5aa3', s: '#f3efe2' },
     art: [
-      '.........ll.',
-      '.......llbb.',
-      '......lbbb..',
-      '.....lbbs...',
-      '....lbbs....',
-      '...lbbs.....',
-      '..lbbs......',
-      '..bbs.......',
-      '.w..........',
+      '........ttt.',
+      '.......ltsd.',
+      '.....llbsdd.',
+      '....lbbsdd..',
+      '...lbbsdd...',
+      '..lbbsdd....',
+      '..lbsd......',
+      '..bsd.......',
+      '..s.........',
+      '.s..........',
     ],
   },
   honey: {
-    colors: { j: '#f08c2e', h: '#ffc76b', w: '#fff3c4', l: '#b35a1f', c: '#e0d6c0' },
+    colors: { c: '#f3ead6', k: '#d0503a', s: '#7a4a2a', j: '#d8701e', h: '#ffb340', H: '#ffd98a', b: '#b35a1f', l: '#fff3dc', w: '#fffbe8' },
     art: [
-      '...cccccc...',
-      '...llllll...',
+      '..ckckckck..',
+      '.kckckckckc.',
+      '...ssssss...',
       '..jjjjjjjj..',
-      '..jwhhhhhj..',
-      '..jwhhhhhj..',
-      '..jhhhhhhj..',
-      '..jhhhhhjj..',
+      '..jwHhhhbj..',
+      '..jHllllbj..',
+      '..jhllllbj..',
+      '..jhhhhhbj..',
+      '..jbbbbbbj..',
       '...jjjjjj...',
-      '............',
     ],
   },
   lamp: {
-    colors: { m: '#7a6a5a', y: '#fff3a0', o: '#ffd23f', g: '#e0a020', k: '#3a3440' },
+    colors: { k: '#3a3440', m: '#7a6a5a', M: '#a8988a', y: '#fff3a0', w: '#fffde8', o: '#ffd23f', f: '#ff8a3a', r: '#e8443a' },
     art: [
-      '.....kk.....',
       '....kkkk....',
-      '...kyyyyk...',
-      '..kyooooyk..',
-      '..kyooooyk..',
-      '..kyogggyk..',
-      '...kyyyyk...',
-      '....kkkk....',
-      '............',
+      '....k..k....',
+      '...MMmmmm...',
+      '..MmmmmmmM..',
+      '..kwyyyyyk..',
+      '..kwyyoyyk..',
+      '..kyyofoyk..',
+      '..kyyfrfyk..',
+      '..mmmmmmmm..',
+      '...kkkkkk...',
     ],
   },
   ribbon: {
-    colors: { p: '#8a5cd6', l: '#c9b0f2', d: '#4f3390' },
+    colors: { p: '#8a5cd6', l: '#c9b0f2', w: '#efe6ff', d: '#4f3390' },
     art: [
       '.ppp....ppp.',
-      'pllpp..ppllp',
-      'plllpddplllp',
-      'pllppddppllp',
-      '.ppp.dd.ppp.',
-      '....pddp....',
-      '...pp..pp...',
-      '..pp....pp..',
-      '............',
+      '.pwlp..pwlp.',
+      '.pllpddpllp.',
+      '.ddppddppdd.',
+      '..dd.dd.dd..',
+      '....plpd....',
+      '...pl..pd...',
+      '..pl....pd..',
+      '..p......d..',
     ],
   },
   pinecone: {
-    colors: { g: '#4f9a3a', d: '#5a3a20', b: '#94602f', l: '#d09a5c' },
+    colors: { g: '#3d7a2c', G: '#7cc25a', d: '#4a2e18', b: '#94602f', l: '#d09a5c', L: '#f0c890' },
     art: [
-      '.....gg.....',
-      '....dbbd....',
-      '...blbblb...',
-      '..dlbdlbdb..',
-      '..blbblbbd..',
-      '..dlbdlbdb..',
-      '...blbblb...',
+      '....gGg.....',
       '....dlbd....',
+      '...lbdlbd...',
+      '..dLbdLbdd..',
+      '..lbdlbdlb..',
+      '..dLbdLbdd..',
+      '..lbdlbdlb..',
+      '...dLbdLb...',
+      '....lbdb....',
       '.....dd.....',
     ],
   },
 };
 
+const LURE_SIZE = 12;
+
 export function lureGrid(lure: Lure): Grid {
   const { art, colors } = LURE_ART[lure];
-  const grid = emptyGrid(12, 10);
+  const grid = emptyGrid(LURE_SIZE, LURE_SIZE);
+  const top = Math.floor((LURE_SIZE - art.length) / 2);
   art.forEach((line, y) => {
     for (let x = 0; x < line.length; x += 1) {
       const key = line[x] ?? '.';
       const color = colors[key];
-      if (color) set(grid, x, y + 1, color);
+      if (color) set(grid, x, y + top, color);
     }
   });
   return outline(grid);
