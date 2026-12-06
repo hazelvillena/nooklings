@@ -169,8 +169,8 @@
         <div class="panel" role="tabpanel" id="panel-journal" aria-labelledby="tab-journal" hidden>
           <!-- A new friend brought a gift: pick one of two for the yard. -->
           <section class="gift-offer" id="gift-offer" aria-labelledby="gift-title" hidden>
+            <p class="gift-kicker"><span class="gift-ping" aria-hidden="true"></span>A gift for your yard</p>
             <h3 class="gift-title" id="gift-title"></h3>
-            <p class="gift-copy" id="gift-copy">Pick one for your yard. You can move it anywhere after.</p>
             <div class="gift-choices" id="gift-choices"></div>
             <p class="gift-more" id="gift-more" hidden></p>
             <p class="error" id="gift-error" hidden></p>
@@ -191,7 +191,7 @@
 
           <div class="segments" role="tablist" aria-label="Your collections">
             <button class="segment" role="tab" id="seg-friends" aria-selected="true" aria-controls="view-friends">Friends <span class="count" id="count-nooklings"></span></button>
-            <button class="segment" role="tab" id="seg-guide" aria-selected="false" aria-controls="view-guide">Guide <span class="count" id="count-guide"></span></button>
+            <button class="segment" role="tab" id="seg-guide" aria-selected="false" aria-controls="view-guide">Names <span class="count" id="count-guide"></span></button>
             <button class="segment" role="tab" id="seg-places" aria-selected="false" aria-controls="view-places">Places <span class="count" id="count-places"></span></button>
           </div>
 
@@ -211,7 +211,8 @@
             <div class="journal" id="journal"></div>
           </section>
           <section class="view" id="view-guide" role="tabpanel" aria-labelledby="seg-guide" hidden>
-            <p class="hint" id="guide-intro"></p>
+            <p class="hint guide-intro" id="guide-intro"></p>
+            <p class="guide-namers" id="guide-namers" hidden></p>
             <ol class="guide" id="guide"></ol>
           </section>
           <section class="view" id="view-places" role="tabpanel" aria-labelledby="seg-places" hidden>
@@ -265,6 +266,7 @@
       <h3 class="finish-title" id="finish-title"></h3>
       <p class="finish-sub" id="finish-sub"></p>
       <dl class="finish-stats" id="finish-stats"></dl>
+      <p class="finish-goal" id="finish-goal" hidden></p>
       <div class="finish-actions">
         <button class="button button-primary button-big finish-gift" id="finish-gift" type="button" hidden></button>
         <button class="button button-big" id="finish-share" type="button">Share to comments</button>

@@ -1,6 +1,6 @@
-import { clampSpot, createRandom, hashString, type Creature, type Gift, type Place } from '../shared/nooklings';
+import { clampSpot, createRandom, hashString, type Creature, type Gift, type Place, PLACES } from '../shared/nooklings';
 import { CREATURE_SIZE, creatureGrid, drawGrid, type Expression, type Grid } from './pixels';
-import { buildHome, WORLD_HEIGHT, WORLD_WIDTH } from './world';
+import { buildBackdrop, buildHome, WORLD_HEIGHT, WORLD_WIDTH } from './world';
 
 /**
  * Home: a meadow with a big old stump where every befriended nookling lives.
@@ -29,6 +29,8 @@ export const HOME_CAPACITY = 12;
 
 /** Where friends can stand (top-left of a 32x32 sprite, in art pixels). */
 const YARD = { left: 4, right: WORLD_WIDTH - CREATURE_SIZE - 4, top: 44, bottom: WORLD_HEIGHT - CREATURE_SIZE };
+/** How much of a bigger window friends may wander into, beyond the yard's own edges. */
+const ROAM_SHARE = 0.7;
 /** The stump in the middle: friends stand beside or in front of it, never on it. */
 const STUMP = { left: 60, right: 140, bottom: 66 };
 const onStump = (x: number, y: number): boolean => y < STUMP.bottom && x + CREATURE_SIZE > STUMP.left && x < STUMP.right;
@@ -86,6 +88,11 @@ export class HomeScene {
   private ground: HTMLCanvasElement | undefined;
   private readonly sprites = new Map<string, HTMLCanvasElement>();
   private scale = 1;
+  /** Where the yard's top-left sits on the canvas, in device pixels. */
+  private offsetX = 0;
+  private offsetY = 0;
+  /** Where friends may stand: the yard, plus part of any extra meadow around it. */
+  private bounds = { ...YARD };
   private visited: readonly Place[] = [];
   private lastStep = 0;
   private running = false;
@@ -127,7 +134,9 @@ export class HomeScene {
 
   private artPoint(event: PointerEvent): [number, number] {
     const rect = this.canvas.getBoundingClientRect();
-    return [((event.clientX - rect.left) / rect.width) * WORLD_WIDTH, ((event.clientY - rect.top) / rect.height) * WORLD_HEIGHT];
+    const px = ((event.clientX - rect.left) / Math.max(1, rect.width)) * this.canvas.width;
+    const py = ((event.clientY - rect.top) / Math.max(1, rect.height)) * this.canvas.height;
+    return [(px - this.offsetX) / this.scale, (py - this.offsetY) / this.scale];
   }
 
   /** Front-most keepsake under a point: the one drawn last. */
@@ -242,22 +251,67 @@ export class HomeScene {
     this.running = false;
   }
 
+  /**
+   * Match the canvas to its on-screen size. With `--home-fit: fill` (the yard
+   * in the big window), the canvas fills its frame whatever its shape: the
+   * whole yard shows, the meadow carries on around it, and friends wander
+   * out into it.
+   */
   private resize(): void {
     const cssWidth = this.canvas.clientWidth || WORLD_WIDTH * 2;
     const ratio = window.devicePixelRatio || 1;
     const width = Math.round(cssWidth * ratio);
-    const scale = width / WORLD_WIDTH;
-    const height = Math.round(WORLD_HEIGHT * scale);
-    if (this.canvas.width !== width || this.canvas.height !== height) {
+    const fill = getComputedStyle(this.canvas).getPropertyValue('--home-fit').trim() === 'fill' && this.canvas.clientHeight > 0;
+    let height: number;
+    let scale: number;
+    if (fill) {
+      height = Math.round(this.canvas.clientHeight * ratio);
+      scale = Math.min(width / WORLD_WIDTH, height / WORLD_HEIGHT);
+    } else {
+      scale = width / WORLD_WIDTH;
+      height = Math.round(WORLD_HEIGHT * scale);
+    }
+    // Extra room goes a little more below the stump than above it, where
+    // friends and the path have space to spread out.
+    const spareX = width - WORLD_WIDTH * scale;
+    const spareY = height - WORLD_HEIGHT * scale;
+    const offsetX = Math.round(spareX / 2);
+    const offsetY = Math.round(spareY * 0.4);
+    if (this.canvas.width !== width || this.canvas.height !== height || this.scale !== scale) {
       this.canvas.width = width;
       this.canvas.height = height;
       this.sprites.clear();
       this.ground = undefined;
     }
     this.scale = scale;
+    this.offsetX = offsetX;
+    this.offsetY = offsetY;
+    const extraLeft = offsetX / scale;
+    const extraTop = offsetY / scale;
+    const extraBottom = (height - offsetY) / scale - WORLD_HEIGHT;
+    this.bounds = {
+      left: Math.round(YARD.left - extraLeft * ROAM_SHARE),
+      right: Math.round(YARD.right + extraLeft * ROAM_SHARE),
+      top: Math.round(YARD.top - extraTop * 0.2),
+      bottom: Math.round(YARD.bottom + extraBottom * ROAM_SHARE),
+    };
     if (!this.ground) {
       const [ground, groundCtx] = layer(width, height);
+      const meadow = PLACES[0];
+      if (meadow && (spareX > 0 || spareY > 0)) {
+        const left = -Math.ceil(offsetX / scale) - 1;
+        const top = -Math.ceil(offsetY / scale) - 1;
+        const cols = Math.ceil(width / scale) + 2;
+        const rows = Math.ceil(height / scale) + 2;
+        groundCtx.save();
+        groundCtx.translate(offsetX, offsetY);
+        drawGrid(groundCtx, buildBackdrop('home', meadow, left, top, cols, rows), left, top, { scale });
+        groundCtx.restore();
+      }
+      groundCtx.save();
+      groundCtx.translate(offsetX, offsetY);
       drawGrid(groundCtx, buildHome(this.visited), 0, 0, { scale });
+      groundCtx.restore();
       this.ground = ground;
     }
     this.draw(performance.now());
@@ -289,9 +343,7 @@ export class HomeScene {
   }
 
   private tap(event: PointerEvent): void {
-    const rect = this.canvas.getBoundingClientRect();
-    const artX = ((event.clientX - rect.left) / rect.width) * WORLD_WIDTH;
-    const artY = ((event.clientY - rect.top) / rect.height) * WORLD_HEIGHT;
+    const [artX, artY] = this.artPoint(event);
     // Front-most friend first: the one drawn last is lowest on screen.
     const hit = [...this.walkers]
       .sort((a, b) => b.y - a.y)
@@ -308,8 +360,9 @@ export class HomeScene {
     let best: [number, number] = [walker.x, walker.y];
     let bestRoom = -1;
     for (let attempt = 0; attempt < 5; attempt += 1) {
-      const x = Math.round(YARD.left + this.random() * (YARD.right - YARD.left));
-      const y = Math.round(YARD.top + this.random() * (YARD.bottom - YARD.top));
+      const { left, right, top, bottom } = this.bounds;
+      const x = Math.round(left + this.random() * (right - left));
+      const y = Math.round(top + this.random() * (bottom - top));
       if (onStump(x, y)) continue;
       const room = Math.min(
         Infinity,
@@ -352,8 +405,11 @@ export class HomeScene {
 
   private draw(now: number): void {
     const { ctx, scale } = this;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     if (this.ground) ctx.drawImage(this.ground, 0, 0);
+    // Everything else is placed in yard art pixels from the yard's corner.
+    ctx.translate(this.offsetX, this.offsetY);
     const still = reducedMotion();
     // Friends and keepsakes share one depth order: whatever stands lower is in front.
     const scenery = [

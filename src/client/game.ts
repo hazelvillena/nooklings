@@ -656,10 +656,17 @@ function renderSubGoal(): void {
   els.subGoal.classList.toggle('is-met', met);
   els.subGoalFill.style.setProperty('--value', `${Math.min(100, Math.round((friends / Math.max(1, target)) * 100))}%`);
   els.subGoalCopy.replaceChildren(
+    goldChip(),
     ...(met
       ? [h('strong', { text: 'Sub goal reached!' }), ` Today's card is gold for everyone in ${sub}.`]
-      : [h('strong', { text: `Sub goal: ${friends}/${target} friends.` }), ` Reach it today and everyone's card turns gold.`])
+      : [h('strong', { text: `Sub goal: ${friends}/${target} friends today.` }), ` At ${target}, today's card turns gold for everyone.`])
   );
+  els.reveal.classList.toggle('is-gold', met);
+}
+
+/** A tiny gold card: the mark for days the sub reached its goal together. */
+function goldChip(): HTMLElement {
+  return h('span', { className: 'gold-chip', attrs: { 'aria-hidden': 'true' } });
 }
 
 /** The one next step after a game: join the subreddit so tomorrow shows up. */
@@ -1229,6 +1236,16 @@ function showFinish(befriended: boolean): void {
       ? stat(shareOf(same, players), same <= 1 ? `did it in ${tries}. You're the first!` : `did it in ${tries} ${tries === 1 ? 'offer' : 'offers'}, like you`, true)
       : stat(shareOf(same, players), same <= 1 ? 'missed it so far: only you' : 'missed it too, like you', true)
   );
+  // Your part in the sub's goal, and the gold card it unlocks for everyone.
+  const goal = puzzle.goal;
+  const goalLine = $('#finish-goal');
+  goalLine.hidden = !befriended && !goal.met;
+  goalLine.replaceChildren(
+    goldChip(),
+    goal.met
+      ? `The sub reached its goal: today's card is gold for everyone!`
+      : `+1 for the sub: ${friends}/${goal.target} friends today. At ${goal.target}, today's card turns gold for everyone.`
+  );
   // One main next step: a friend's gift (it lives in Home), else Share.
   const gift = $<HTMLButtonElement>('#finish-gift');
   const share = $<HTMLButtonElement>('#finish-share');
@@ -1470,9 +1487,9 @@ function renderHomeStats(friends: number, spotted: number): void {
       h('dt', { text: label }),
     ]);
   stats.replaceChildren(
-    tile('nature', friends, friends === 1 ? 'Friend' : 'Friends'),
-    tile('spotted', spotted, 'Spotted'),
-    tile('streak', streak, 'Streak')
+    tile('nature', friends, friends === 1 ? 'friend' : 'friends'),
+    tile('spotted', spotted, 'spotted'),
+    tile('streak', streak, 'day streak')
   );
 }
 
@@ -1511,7 +1528,7 @@ async function toggleFlair(): Promise<void> {
     els.flairToggle.disabled = false;
     renderRank(rankFriends);
   }
-  els.rankNext.textContent = message;
+  els.homeCaption.textContent = message;
 }
 
 /** Your yard: the gift each friend brought and where it stands. */
@@ -1547,10 +1564,17 @@ function renderGuide(entries: readonly JournalEntry[]): void {
   const namers = new Map<string, number>();
   for (const page of subGuide) namers.set(page.by, (namers.get(page.by) ?? 0) + 1);
   const leaders = [...namers.entries()].filter(([, count]) => count > 1).sort((a, b) => b[1] - a[1]).slice(0, 3);
-  const leaderLine = leaders.length ? ` Top namers: ${leaders.map(([user, count]) => `u/${user} (${count})`).join(', ')}.` : '';
-  els.guideIntro.textContent = subGuide.length
-    ? `Every nookling the sub has named so far. Yours are marked; tap one to see its card.${leaderLine}`
-    : 'Empty for now. When the next nookling arrives, today’s top name from the comments becomes its first page.';
+  els.guideIntro.replaceChildren(
+    h('strong', { className: 'guide-head', text: 'Names the sub picked' }),
+    subGuide.length
+      ? 'Each day, players name the nookling in the comments. The top-voted name sticks and lands here.'
+      : 'Each day, players name the nookling in the comments. The top-voted name sticks and lands here, starting tomorrow.'
+  );
+  $('#guide-namers').hidden = leaders.length === 0;
+  $('#guide-namers').replaceChildren(
+    h('span', { className: 'guide-namers-label', text: 'Top namers' }),
+    ...leaders.map(([user, count]) => h('span', { className: 'guide-namer', text: `u/${user} · ${count}` }))
+  );
   const SHOWN = 5;
   els.guide.replaceChildren(
     ...subGuide.map((page, index) => {
@@ -1692,7 +1716,7 @@ function renderGiftOffer(entries: readonly JournalEntry[]): void {
   if (!next) return;
   const { creature, place } = generateDay(next.seed);
   const name = friendName(next);
-  els.giftTitle.textContent = `${name} brought you a gift`;
+  els.giftTitle.textContent = `${name} brought you a gift. Pick one:`;
   els.giftChoices.replaceChildren(
     ...giftChoices(next.seed).map((gift, index) =>
       h(
@@ -1703,16 +1727,18 @@ function renderGiftOffer(entries: readonly JournalEntry[]): void {
           on: { click: () => void pickGift(next, gift) },
         },
         [
-          gridCanvas(giftGrid(gift, creature, place), 3, GIFT_LABELS[gift]),
-          h('span', { className: 'gift-name', text: GIFT_LABELS[gift] }),
-          h('span', { className: 'gift-from', text: giftOrigin(gift, index, name, place.name) }),
+          h('span', { className: 'gift-art' }, [gridCanvas(giftGrid(gift, creature, place), 2, GIFT_LABELS[gift])]),
+          h('span', { className: 'gift-text' }, [
+            h('span', { className: 'gift-name', text: GIFT_LABELS[gift] }),
+            h('span', { className: 'gift-from', text: giftOrigin(gift, index, name, place.name) }),
+          ]),
         ]
       )
     )
   );
   const more = waiting.length - 1;
   els.giftMore.hidden = more === 0;
-  els.giftMore.textContent = more === 1 ? 'One more friend has a gift for you after this.' : `${more} more friends have gifts for you after this.`;
+  els.giftMore.textContent = more === 1 ? 'One more gift is waiting after this one.' : `${more} more gifts are waiting after this one.`;
 }
 
 /** The first gift comes from where you met; the second is the friend's own pick. */
@@ -1867,15 +1893,16 @@ async function loadJournal(): Promise<void> {
     renderRank(friends);
     renderHome(entries);
     els.atlasIntro.textContent = atlas.visited
-      ? `${atlas.explored} of ${atlas.total} fully explored. Find all 3 nooks in a place (the dots on its card) to earn its painted postcard.${atlas.visited < atlas.total ? ' Dashed cards are places you haven’t been to yet.' : ''}`
+      ? `${atlas.visited} of ${atlas.total} places visited, ${atlas.explored} explored. Find all 3 nooks in a place to turn it into a postcard.`
       : 'Each place you visit gets a postcard here.';
     renderAtlas(els.atlas, entries, (place) => openPlace(place, entries));
     renderHomeStats(friends, entries.length - friends);
     const gold = entries.some((entry) => entry.gold);
     els.journalIntro.hidden = entries.length > 0 && !gold;
-    els.journalIntro.textContent = entries.length
-      ? 'Gold cards are days the sub hit its goal together.'
-      : 'Empty for now. Meet today’s nookling to add your first card.';
+    els.journalIntro.classList.toggle('gold-legend', entries.length > 0);
+    els.journalIntro.replaceChildren(
+      ...(entries.length ? [goldChip(), 'Gold: the sub reached its goal together that day'] : ['Empty for now. Meet today’s nookling to add your first card.'])
+    );
     entries.forEach((entry, index) => {
       const { creature, place } = generateDay(entry.seed);
       els.journal.append(

@@ -30,3 +30,4 @@ One file per decision, numbered, never rewritten; supersede with a new ADR inste
 | [0024](0024-gifts-and-decorating-home.md) | Gifts from friends and decorating your Home | Accepted |
 | [0025](0025-eight-lures-no-ghost-lures.md) | Eight lures every day, and no ghost lures in the scene | Accepted |
 | [0026](0026-end-summary-gift-first-folded-result.md) | An end summary that leads to the gift, and a result in clear groups | Accepted |
+| [0027](0027-calmer-home-adaptive-yard-gold-journey.md) | A calmer Home, a yard that fills any window, and the sub goal along the way | Accepted |

@@ -119,7 +119,7 @@ async function start(): Promise<void> {
   if (goalLine && goalFill && goalText && goal) {
     goalLine.hidden = false;
     goalFill.style.width = `${Math.min(100, Math.round((friends / goal) * 100))}%`;
-    goalText.textContent = goalMet ? `Sub goal reached: ${friends} friends!` : `Sub goal: ${friends}/${goal} friends`;
+    goalText.textContent = goalMet ? `Goal reached: today's card is gold for all!` : `Sub goal: ${friends}/${goal} friends · gold card for all`;
     goalLine.classList.toggle('is-met', goalMet);
   }
   if (startButton && finished) startButton.textContent = befriended ? 'Visit your friend' : 'See what it wanted';

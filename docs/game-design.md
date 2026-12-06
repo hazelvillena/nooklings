@@ -13,7 +13,7 @@
 
 ## Keep it simple
 
-Two tabs: **Play** (the puzzle, tips from other players folded under your offers, then your result) and **Home** (your friends wandering about, then Friends, Guide and Places as three views). Every button says what it does. See ADR 0023.
+Two tabs: **Play** (the puzzle, tips from other players folded under your offers, then your result) and **Home** (your friends wandering about, then Friends, Names and Places as three views). Every button says what it does. See ADR 0023 and ADR 0027.
 
 ## The reward loop
 
