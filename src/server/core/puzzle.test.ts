@@ -523,8 +523,11 @@ void describe('Wild Saturday', () => {
   void it('drops the field note on Saturdays only; every day has the same 8 lures', () => {
     assert.equal(twistFor('2026-12-12'), 'wild');
     assert.equal(luresFor('2026-12-12').length, 8);
-    assert.deepEqual(luresFor('2026-12-10'), BASKET);
+    assert.deepEqual([...luresFor('2026-12-10')].sort(), [...BASKET].sort());
     assert.equal(BASKET.length, 8);
+    // A new order each day, the same all day.
+    assert.notDeepEqual(luresFor('2026-12-10'), luresFor('2026-12-11'));
+    assert.deepEqual(luresFor('2026-12-10'), luresFor('2026-12-10'));
     assert.equal(getClue('2026-12-12'), '');
     assert.notEqual(getClue('2026-12-10'), '');
     assert.equal(triesFor('2026-12-12'), 5);

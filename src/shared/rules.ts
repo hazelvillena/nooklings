@@ -1,8 +1,10 @@
+import { createRandom, hashString, shuffled } from './random';
+
 /**
  * Core puzzle rules: the lures, how a nookling reacts to an offer, and the
  * fixed phrases players can leave as field notes. Pure code, shared by the
  * browser and the server.
- */
+*/
 
 /** Every lure in the game: all eight are in the basket every day. */
 export const LURES = ['berry', 'acorn', 'bell', 'feather', 'honey', 'lamp', 'ribbon', 'pinecone'] as const;
@@ -69,9 +71,13 @@ export function twistFor(seed: string): Twist {
   return weekday === 0 ? 'stumper' : weekday === 3 ? 'whisper' : weekday === 5 ? 'four' : weekday === 6 ? 'wild' : 'none';
 }
 
-/** Today's basket: the same 8 lures every day. */
-export function luresFor(_seed: string): readonly Lure[] {
-  return BASKET;
+/**
+ * Today's basket: the same 8 lures every day, in a new order each day, so
+ * the basket is read fresh instead of tapped from memory. The order is the
+ * same for everyone and stays put all day (keys 1-8 follow it).
+ */
+export function luresFor(seed: string): readonly Lure[] {
+  return shuffled(createRandom(hashString(`basket:${seed}`)), BASKET);
 }
 
 /** True when every lure in the offer is in today's basket. */
