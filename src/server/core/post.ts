@@ -129,6 +129,8 @@ export async function createDailyPost(date = getUtcDate(), options: CreateOption
       ? `Nooklings · practice · Something is rustling in the ${place.name.toLowerCase()}`
       : `Nooklings · ${dayLabel} · Something is rustling in the ${place.name.toLowerCase()}${twistTitle}`,
     textFallback: { text: 'A shy new nookling is hiding today. Open the post to make a friend.' },
+    // The feed card's own copy of the day, for when the game's server can't answer.
+    postData: { date, seed },
   });
 
   // One pinned comment per post. Scores are posted as replies to it, and it

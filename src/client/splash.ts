@@ -1,4 +1,5 @@
-import { requestExpandedMode, showToast } from '@devvit/web/client';
+import { context, requestExpandedMode, showToast } from '@devvit/web/client';
+import { readPostData } from '../shared/postData';
 import { emptyHedge, generateDay, getUtcDate, HIDEOUT_LABELS, LURES, arrivalLabel, pickedPlace, specialDay, specialPhrase, slotsFor, triesFor, TWISTS, twistFor, type Hedge } from '../shared/nooklings';
 import { Scene } from './scene';
 import { applyTheme } from './design/theme';
@@ -32,7 +33,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-type FeedState = { seed: string; date: string; hedge: Hedge; players: number; friends: number; befriended: boolean; finished: boolean; streak: number; latest: string; yesterday: string; nickname: string; goal: number; goalMet: boolean };
+/** known is false when neither the server nor the post said which day it is. */
+type FeedState = { known: boolean; seed: string; date: string; hedge: Hedge; players: number; friends: number; befriended: boolean; finished: boolean; streak: number; latest: string; yesterday: string; nickname: string; goal: number; goalMet: boolean };
 
 /** "Thu, Dec 3" from "2026-12-03"; falls back to the raw seed for demo posts. */
 function formatDate(date: string): string {
@@ -41,7 +43,23 @@ function formatDate(date: string): string {
   return new Date(parsed).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
 }
 
+const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
+
+/** Ask the game's server for today's state; one retry, since a feed card can load before the server is warm. */
 async function load(): Promise<FeedState> {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    if (attempt) await wait(800);
+    const state = await fetchState();
+    if (state) return state;
+  }
+  // The post knows its own day; never guess one from the clock.
+  const own = readPostData(context?.postData);
+  const blank = { hedge: emptyHedge(), players: 0, friends: 0, befriended: false, finished: false, streak: 0, latest: '', yesterday: '', nickname: '', goal: 0, goalMet: false };
+  if (own) return { known: true, seed: own.seed, date: own.date, ...blank };
+  return { known: false, seed: getUtcDate(), date: '', ...blank };
+}
+
+async function fetchState(): Promise<FeedState | undefined> {
   try {
     const response = await fetch('/api/puzzle');
     const body: unknown = await response.json();
@@ -67,17 +85,16 @@ async function load(): Promise<FeedState> {
       const nickname = isRecord(body.nickname) && typeof body.nickname.name === 'string' ? body.nickname.name : '';
       const goal = isRecord(body.goal) && typeof body.goal.target === 'number' ? body.goal.target : 0;
       const goalMet = isRecord(body.goal) && body.goal.met === true;
-      return { seed: body.seed, date, hedge, players, friends, befriended, finished, streak, latest, yesterday, nickname, goal, goalMet };
+      return { known: true, seed: body.seed, date, hedge, players, friends, befriended, finished, streak, latest, yesterday, nickname, goal, goalMet };
     }
   } catch {
-    // Fall back to today's date so the card is never blank.
+    // Offline or not ready; the caller retries, then falls back.
   }
-  const today = getUtcDate();
-  return { seed: today, date: today, hedge: emptyHedge(), players: 0, friends: 0, befriended: false, finished: false, streak: 0, latest: '', yesterday: '', nickname: '', goal: 0, goalMet: false };
+  return undefined;
 }
 
 async function start(): Promise<void> {
-  const { seed, date, players, friends, befriended, finished, streak, latest, yesterday, nickname, goal, goalMet } = await load();
+  const { known, seed, date, players, friends, befriended, finished, streak, latest, yesterday, nickname, goal, goalMet } = await load();
   const day = generateDay(seed);
   const { creature, place, hideout } = day;
   applyTheme(place, creature);
@@ -91,6 +108,13 @@ async function start(): Promise<void> {
   const tries = triesFor(seed);
   const slots = slotsFor(seed);
   // Small and soft: when and where, plus the day's twist as one accent chip.
+  // Unknown day: no date, no twist, just the invitation.
+  if (!known) {
+    dateLine?.setAttribute('hidden', '');
+    if (hookLine) hookLine.textContent = "Who's hiding today?";
+    if (line) line.textContent = 'A shy nookling is hiding today. Tap to play.';
+    return;
+  }
   if (dateLine) dateLine.textContent = `${formatDate(date)} · ${place.name}${pickedPlace(seed) ? ", the sub's pick" : ''}`;
   if (twistChip && twist !== 'none') {
     twistChip.hidden = false;

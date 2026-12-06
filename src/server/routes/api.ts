@@ -29,6 +29,7 @@ import {
 import { getAnswer, getClue } from '../core/puzzle';
 import { welcomeFor } from '../../shared/welcome';
 import { loadAnswerSalt } from '../core/secret';
+import { readPostData } from '../../shared/postData';
 import { gameByline } from '../../shared/nooklings';
 import { getPostDate, getPostSeed, getRootCommentId, isDemoPost, previousDailySeed } from '../core/post';
 import { finalNames, namesFor, namingUrl, refreshNames, TALLY_MARK, updateTally } from '../core/naming';
@@ -86,6 +87,16 @@ function isCommentId(id: string): id is `t1_${string}` {
   return id.startsWith('t1_');
 }
 
+/** Give an older post its date and seed, so its feed card can always show the right day. */
+async function backfillPostData(postId: string, date: string, seed: string): Promise<void> {
+  try {
+    const post = await reddit.getPostById(postId as `t3_${string}`);
+    await post.setPostData({ date, seed });
+  } catch (error) {
+    console.warn('Could not save post data:', error);
+  }
+}
+
 api.get('/puzzle', async (c) => {
   const ids = requireIds();
   if (!ids) return c.json({ error: 'Sign in and open Nooklings from its post to play.' }, 401);
@@ -101,6 +112,8 @@ api.get('/puzzle', async (c) => {
     hasLeftNote(postId, userId),
   ]);
   const goal = await getGoal(postId, seed);
+  // Posts made before post data existed get theirs on the first visit.
+  if (!readPostData(context.postData)) void backfillPostData(postId, date, seed);
   const subreddit = context.subredditName ?? '';
   const [streak, joined, names, url, shared, myName, myPlace, myNameBacked] = await Promise.all([
     getStreak(userId, date),
