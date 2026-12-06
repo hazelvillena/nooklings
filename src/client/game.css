@@ -1606,7 +1606,7 @@ button.guide-row:focus-visible {
 }
 
 /* Page 2 icons sit on paper, not on the place's ground. */
-#intro .steps.intro-together li {
+#intro .steps.intro-together {
   grid-template-columns: 48px 1fr;
 }
 
@@ -1646,8 +1646,17 @@ button.guide-row:focus-visible {
   background: var(--color-ink);
 }
 
+/* One shared icon column: every picture is the same width and every line
+   of text starts on the same edge, centred on its picture. */
+#intro .steps {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  align-items: center;
+}
+
 #intro .steps li {
-  grid-template-columns: minmax(84px, max-content) 1fr;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
 }
 
 #intro .step-row {
@@ -1856,8 +1865,11 @@ button.guide-row:focus-visible {
     padding-top: var(--space-4);
   }
 
+  #intro .steps {
+    column-gap: var(--space-3);
+  }
+
   #intro .steps li {
-    grid-template-columns: minmax(80px, max-content) 1fr;
     gap: var(--space-3);
     font-size: var(--text-sm);
   }
