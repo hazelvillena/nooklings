@@ -1686,6 +1686,7 @@ async function fetchJournal(): Promise<JournalEntry[]> {
   yard = readYard(isRecord(reply) ? reply.yard : undefined);
   yardLoaded = true;
   subGuide = isRecord(reply) && Array.isArray(reply.guide) ? reply.guide.filter(isGuideEntry) : [];
+  welcomeEntries = isRecord(reply) && Array.isArray(reply.welcome) ? reply.welcome.filter(isJournalEntry).map((entry) => ({ ...entry, welcome: true })) : [];
   return isRecord(reply) && Array.isArray(reply.entries) ? reply.entries.filter(isJournalEntry) : [];
 }
 
@@ -1747,12 +1748,16 @@ let homeScene: HomeScene | undefined;
 let newFriendSeed: string | undefined;
 
 function friendLine(friend: Friend): string {
+  if (welcomeEntries.some((entry) => entry.seed === friend.seed)) return `${friend.name}, a welcome friend. It makes room when yours move in.`;
   const met = new Date(`${friend.met}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
   return `${friend.name}, ${friend.creature.temperament}. Met ${met} in ${friend.place}.`;
 }
 
 /** Your home: every befriended nookling lives here, keepsakes from places you've visited. */
-function renderHome(entries: readonly JournalEntry[]): void {
+function renderHome(given: readonly JournalEntry[]): void {
+  // Welcome friends live here too until real friends take their places.
+  const real = given.filter((entry) => !entry.welcome);
+  const entries = [...real, ...welcomeEntries];
   const friends: Friend[] = entries
     .filter((entry) => entry.befriended)
     .map((entry) => {
@@ -1768,7 +1773,7 @@ function renderHome(entries: readonly JournalEntry[]): void {
         ...(wear ? { wear } : {}),
       };
     });
-  const visited = atlasProgress(entries.map((entry) => entry.seed))
+  const visited = atlasProgress(real.map((entry) => entry.seed))
     .filter((progress) => progress.visits > 0)
     .map((progress) => progress.place);
   homeScene ??= new HomeScene(els.home, {
@@ -1798,8 +1803,10 @@ function renderHome(entries: readonly JournalEntry[]): void {
   if (arrived) els.homeCaption.textContent = `${arrived.name} moved in! Tap a friend to say hi.`;
   else if (sighted) els.homeCaption.textContent = 'Its card is in Friends. A new one comes tomorrow.';
   else if (friends.length === 0) els.homeCaption.textContent = 'Befriend today’s nookling and it moves in here.';
+  else if (!real.some((entry) => entry.befriended)) els.homeCaption.textContent = 'Welcome friends keep it warm until yours move in.';
   else {
-    els.homeCaption.textContent = `${friends.length} ${friends.length === 1 ? 'friend lives' : 'friends live'} here. Tap one to say hi.`;
+    const mine = real.filter((entry) => entry.befriended).length;
+    els.homeCaption.textContent = `${mine} ${mine === 1 ? 'friend lives' : 'friends live'} here. Tap one to say hi.`;
   }
   if (newGiftSeed) {
     const keepsake = keepsakesFor(entries).find((item) => item.seed === newGiftSeed);
@@ -1833,6 +1840,9 @@ function keepsakeLine(keepsake: Keepsake): string {
 }
 
 let journalCache: readonly JournalEntry[] = [];
+
+/** The game's welcome friends, sent with your journal while you have few of your own. */
+let welcomeEntries: JournalEntry[] = [];
 
 /** The accessory a friend wears, if the gift it brought was one. */
 function wornBy(seed: string): Wearable | undefined {
@@ -2073,7 +2083,7 @@ async function loadJournal(): Promise<void> {
     els.journalIntro.hidden = entries.length > 0 && !gold;
     els.journalIntro.classList.toggle('gold-legend', entries.length > 0);
     els.journalIntro.replaceChildren(
-      ...(entries.length ? [goldChip(), 'Gold: the sub reached its goal together that day'] : ['Empty for now. Meet today’s nookling to add your first card.'])
+      ...(entries.length ? [goldChip(), 'Gold: the sub reached its goal together that day'] : ['Meet today’s nookling to add your first card.'])
     );
     entries.forEach((entry, index) => {
       const { creature, place } = generateDay(entry.seed);
@@ -2101,6 +2111,18 @@ async function loadJournal(): Promise<void> {
         )
       );
     });
+    // Welcome friends follow your own cards, stamped so they never pass for yours.
+    for (const entry of welcomeEntries) {
+      const { creature, place } = generateDay(entry.seed);
+      els.journal.append(
+        h('div', { className: `card card-welcome card-${creature.rarity}`, style: { '--card-ground': place.ground }, attrs: { 'data-rarity': creature.rarity } }, [
+          gridCanvas(dressedGrid(creature, 'idle', wornBy(entry.seed)), 2, creature.name),
+          h('span', { className: 'card-name', text: creature.name }),
+          h('span', { className: 'card-meta' }, [h('span', { className: 'card-date', text: 'Welcome friend' })]),
+          h('span', { className: 'stamp', text: 'WELCOME' }),
+        ])
+      );
+    }
     renderGuide(entries);
     // One open slot says when the next card can arrive.
     els.journal.append(

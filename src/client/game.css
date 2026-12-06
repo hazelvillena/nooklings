@@ -2183,3 +2183,14 @@ button.guide-row:focus-visible {
 .together-intro + .folds {
   margin-top: var(--space-2);
 }
+
+/* Welcome friends: the game's, not yours. A dashed edge and a soft stamp. */
+.card-welcome {
+  border-style: dashed;
+  box-shadow: none;
+}
+
+.card-welcome .stamp {
+  color: var(--color-ink-soft);
+  border-color: var(--color-ink-soft);
+}

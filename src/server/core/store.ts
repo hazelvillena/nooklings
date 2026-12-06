@@ -303,8 +303,9 @@ export async function chooseGift(userId: string, seed: string, gift: unknown, x:
 }
 
 /** Move gifts already in the yard. Unknown friends are ignored. */
-export async function moveGifts(userId: string, moves: Record<string, { x: number; y: number }>): Promise<Yard> {
-  const yard = await getYard(userId);
+/** extra: gifts not stored yet (the welcome yard) that may be moved too. */
+export async function moveGifts(userId: string, moves: Record<string, { x: number; y: number }>, extra: Yard = {}): Promise<Yard> {
+  const yard = { ...extra, ...(await getYard(userId)) };
   const changed: Record<string, string> = {};
   for (const [seed, move] of Object.entries(moves)) {
     const current = yard[seed];

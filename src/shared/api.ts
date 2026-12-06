@@ -28,6 +28,8 @@ export type JournalEntry = {
   nicknameBy?: string;
   /** The sub reached that day's goal, so everyone's card for it is gold. */
   gold?: boolean;
+  /** A welcome friend from the game, not one you made (see welcome.ts). */
+  welcome?: boolean;
 };
 
 /** One page of the sub's field guide: a nookling the community named. */

@@ -38,6 +38,7 @@ import {
   type PlayerGame,
   type PublicNote,
 } from '../../src/shared/nooklings';
+import { welcomeFor } from '../../src/shared/welcome';
 
 export type MockReply = { status: number; body: unknown };
 
@@ -247,7 +248,10 @@ export function createMockApi(initialSeed = getUtcDate(), options: { newSub?: bo
         }
         return ok({ likes: note.likes });
       }
-      if (path === '/api/journal') return ok({ entries: journal, guide: guideFor(seedDate(seed) ?? getUtcDate()), flair, yard });
+      if (path === '/api/journal') {
+        const welcome = welcomeFor(journal.filter((entry) => entry.befriended).length, seedDate(seed) ?? getUtcDate());
+        return ok({ entries: journal, welcome: welcome.entries, guide: guideFor(seedDate(seed) ?? getUtcDate()), flair, yard: { ...welcome.yard, ...yard } });
+      }
       if (path === '/api/gift' && method === 'POST') {
         const get = (name: string): unknown => (typeof input === 'object' && input !== null ? Reflect.get(input, name) : undefined);
         const friend = get('seed');
@@ -262,7 +266,7 @@ export function createMockApi(initialSeed = getUtcDate(), options: { newSub?: bo
         const moves = typeof input === 'object' && input !== null ? Reflect.get(input, 'moves') : undefined;
         if (typeof moves !== 'object' || moves === null) return fail(400, 'Nothing to move.');
         for (const [friend, move] of Object.entries(moves)) {
-          const current = yard[friend];
+          const current = yard[friend] ?? welcomeFor(journal.filter((entry) => entry.befriended).length, getUtcDate()).yard[friend];
           if (!current || typeof move !== 'object' || move === null) continue;
           yard[friend] = { gift: current.gift, ...clampSpot(Number(Reflect.get(move, 'x')), Number(Reflect.get(move, 'y'))) };
         }

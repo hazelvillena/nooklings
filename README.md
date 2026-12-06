@@ -61,7 +61,7 @@ One puzzle, the whole sub at once, and each visitor makes it better for the next
 
 ## Home
 
-- **Your yard.** A meadow around a big old stump where every friend wanders about. Tap one to say hi.
+- **Your yard.** A meadow around a big old stump where every friend wanders about. Tap one to say hi. New players find three welcome nooklings there, each with a gift out, who make room as real friends move in.
 - **Gifts.** Each friend brings a gift: pick one of two. A keepsake for the yard, an accessory it wears (a bow, halo, flower crown or leaf hat), or the next upgrade for your stump (a round window, a moss roof, a lantern...). The small **Arrange** tag in the yard's corner lets you drag keepsakes anywhere.
 - **Friends, Names and Places.** Your friend cards; every nookling the sub has named; and 13 places with 3 nooks each, where finding all three earns the place's painted postcard.
 - **Streaks** grow with every friend and quietly restart after a missed day.

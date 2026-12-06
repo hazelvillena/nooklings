@@ -27,6 +27,7 @@ import {
   type GuideEntry,
 } from '../../shared/nooklings';
 import { getAnswer, getClue } from '../core/puzzle';
+import { welcomeFor } from '../../shared/welcome';
 import { loadAnswerSalt } from '../core/secret';
 import { gameByline } from '../../shared/nooklings';
 import { getPostDate, getPostSeed, getRootCommentId, isDemoPost, previousDailySeed } from '../core/post';
@@ -327,9 +328,13 @@ api.get('/journal', async (c) => {
     redis.get(keys.flair(userId)),
     getYard(userId),
   ]);
+  // A player with few friends finds welcome friends at home (welcome.ts).
+  // Where they were arranged to is kept in the yard; the rest come from here.
+  const welcome = welcomeFor(entries.filter((entry) => entry.befriended).length, getUtcDate());
   return c.json({
     flair: Boolean(flair),
-    yard,
+    yard: { ...welcome.yard, ...yard },
+    welcome: welcome.entries,
     entries: entries.map((entry) => {
       const nickname = names[entry.seed];
       return {
@@ -371,7 +376,10 @@ api.post('/yard', async (c) => {
     const y = Number(field(move, 'y'));
     if (Number.isFinite(x) && Number.isFinite(y)) moves[seed] = { x, y };
   }
-  return c.json({ yard: await moveGifts(userId, moves) });
+  // Welcome friends' keepsakes can be arranged too, while they're home.
+  const journal = await getJournal(userId);
+  const welcome = welcomeFor(journal.filter((entry) => entry.befriended).length, getUtcDate());
+  return c.json({ yard: await moveGifts(userId, moves, welcome.yard) });
 });
 
 /** Say so on the pinned comment when the sub reaches today's goal. Best effort. */
