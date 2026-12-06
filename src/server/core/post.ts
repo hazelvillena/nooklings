@@ -105,7 +105,9 @@ export async function createDailyPost(date = getUtcDate(), options: CreateOption
   // Tomorrow's choices: places not seen today or the two days before.
   const choices = options.demo ? [] : placeChoices([seed, ...(await recentSeeds(date))]).map((option) => option.name);
   const twist = twistFor(seed);
-  const twistTitle = twist === 'none' ? '' : ` (${TWISTS[twist].name})`;
+  const twistTitle = twist === 'none' ? '' : ` · ${TWISTS[twist].name}`;
+  // "Mon, Dec 7": the day as players say it, from the post's date.
+  const dayLabel = new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
   const twistNote = twist === 'none' ? '' : `**Today is ${TWISTS[twist].name}.** ${TWISTS[twist].rule}\n\n`;
 
   // Close yesterday's naming vote before today's post goes up, and set
@@ -118,9 +120,9 @@ export async function createDailyPost(date = getUtcDate(), options: CreateOption
 
   const post = await reddit.submitCustomPost({
     title: options.demo
-      ? `Nooklings practice: something is rustling in the ${place.name.toLowerCase()}`
-      : `Nooklings ${date}: something is rustling in the ${place.name.toLowerCase()}${picked ? ', where the sub sent us' : ''}${twistTitle}`,
-    textFallback: { text: 'A new nookling is hiding today. Open the post to coax it out.' },
+      ? `Nooklings · practice · Something is rustling in the ${place.name.toLowerCase()}`
+      : `Nooklings · ${dayLabel} · Something is rustling in the ${place.name.toLowerCase()}${twistTitle}`,
+    textFallback: { text: 'A shy new nookling is hiding today. Open the post to make a friend.' },
   });
 
   // One pinned comment per post. Scores are posted as replies to it, and it
