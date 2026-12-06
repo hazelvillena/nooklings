@@ -32,5 +32,6 @@ You are working on **Nooklings**, a Devvit Web daily game that runs on Reddit.co
 - `npm run type-check`, `npm run lint`, `npm test`
 - `npm run build` then `npm run preview` for a local preview with fake data
 - `npm run dev` to playtest on Reddit (needs `devvit login`)
+- After any art change, redraw the art library: `node tools/library/render.mjs` with the preview running (see `docs/library.md`)
 
 Docs: https://developers.reddit.com/docs/llms.txt

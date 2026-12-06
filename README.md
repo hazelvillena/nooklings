@@ -110,4 +110,4 @@ On a new install, set the answer key once with `npx devvit settings set answerSa
 
 ## Docs
 
-Game design, architecture, the design system and every decision record live in [`docs/`](docs/README.md). Started from Reddit's [daily game demo](https://github.com/sir-axolotl-alot/devvit-daily-game-demo) (BSD-3-Clause, see `LICENSE`).
+Game design, architecture, the design system, the [art library](docs/library.md) and every decision record live in [`docs/`](docs/README.md). Started from Reddit's [daily game demo](https://github.com/sir-axolotl-alot/devvit-daily-game-demo) (BSD-3-Clause, see `LICENSE`).
