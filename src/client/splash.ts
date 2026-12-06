@@ -133,7 +133,7 @@ async function start(): Promise<void> {
     goalFill.style.width = `${Math.min(100, Math.round((friends / goal) * 100))}%`;
     goalText.textContent = goalMet
       ? `The sub hit its goal: today's card is gold for everyone!`
-      : `Sub goal: ${friends} of ${goal} friends. Hit it and everyone's card turns gold.`;
+      : `Sub goal: ${friends} of ${goal} friends · everyone's card turns gold`;
     if (goalShort) goalShort.textContent = goalMet ? 'Goal hit: gold card for all!' : `Sub goal ${friends}/${goal} · gold for all`;
     goalLine.classList.toggle('is-met', goalMet);
   }

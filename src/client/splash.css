@@ -62,9 +62,8 @@ body {
   font-weight: var(--weight-bold);
   line-height: 18px;
   white-space: nowrap;
-  color: var(--accent-ink);
-  background: var(--accent);
-  border: 1px solid var(--color-ink);
+  color: var(--accent);
+  border: 1px solid var(--accent);
 }
 
 .feed-chip[hidden] {
@@ -154,32 +153,50 @@ body {
     grid-column: 1;
   }
 
+  .feed-bar {
+    column-gap: var(--space-7);
+  }
+
   .feed-cta {
     grid-column: 2;
     grid-row: 1 / -1;
     margin: 0;
-    font-size: var(--text-lg);
-    padding: var(--space-4) var(--space-7);
+    font-size: var(--text-md);
+    padding: var(--space-4) var(--space-6);
   }
 
-  /* Wide: the bar first, then the full sentence on the same line. */
+  .feed-hook {
+    margin-top: var(--space-3);
+  }
+
+  /* Wide: the bar first, then the sentence, on one line that trims
+     rather than wraps. */
   .feed-bar .feed-goal {
     flex-direction: row;
     align-items: center;
     gap: var(--space-3);
+    margin-top: var(--space-4);
   }
 
   .feed-goal-track {
     order: -1;
-    flex: 0 0 56px;
+    flex: 0 0 80px;
+  }
+
+  .goal-long {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
 
   .feed-hook {
-    font-size: var(--text-2xl);
+    font-size: var(--text-xl);
   }
 
   .feed-bar .feed-lede {
-    font-size: var(--text-md);
+    margin-top: var(--space-2);
+    font-size: var(--text-sm);
+    color: var(--color-ink-soft);
   }
 
   #line .line-long,
