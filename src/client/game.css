@@ -2084,6 +2084,13 @@ button.guide-row:focus-visible {
     min-height: 0;
     overflow-y: auto;
     padding: var(--space-7);
+    /* A soft shadow at the bottom while there's more below, so a result
+       that runs past the window reads as "scroll on", not cut off. The
+       paper strip scrolls with the content and covers it at the end. */
+    background:
+      linear-gradient(transparent, var(--color-paper) 60%) center bottom / 100% 48px no-repeat local,
+      linear-gradient(transparent, color-mix(in srgb, var(--color-ink) 18%, transparent)) center bottom / 100% 20px no-repeat scroll,
+      var(--color-paper);
   }
 
   .stage .status {
