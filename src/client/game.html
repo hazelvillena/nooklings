@@ -196,11 +196,18 @@
           </div>
 
           <section class="view" id="view-friends" role="tabpanel" aria-labelledby="seg-friends">
-            <p class="hint" id="journal-intro"></p>
-            <p class="rank" id="rank" hidden>
-              <span class="rank-text"><strong id="rank-flair"></strong> <span id="rank-next"></span></span>
+            <!-- Your collection at a glance: three numbers, then your rank. -->
+            <dl class="home-stats" id="home-stats" hidden></dl>
+            <div class="rank" id="rank" hidden>
+              <span class="rank-badge" id="rank-badge"></span>
+              <span class="rank-text">
+                <strong class="rank-title" id="rank-flair"></strong>
+                <span class="meter-track rank-track"><span class="meter-fill" id="rank-fill"></span></span>
+                <span class="rank-next" id="rank-next"></span>
+              </span>
               <button class="link-button" id="flair-toggle" type="button" aria-pressed="false">Wear it as flair</button>
-            </p>
+            </div>
+            <p class="hint" id="journal-intro"></p>
             <div class="journal" id="journal"></div>
           </section>
           <section class="view" id="view-guide" role="tabpanel" aria-labelledby="seg-guide" hidden>

@@ -1252,12 +1252,53 @@
   display: none;
 }
 
+.home-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin: 0 0 var(--space-5);
+}
+
+.home-stats[hidden] {
+  display: none;
+}
+
+.home-stat {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  background: var(--color-highlight);
+  border: var(--border);
+}
+
+.home-stat canvas {
+  width: 18px;
+  height: auto;
+}
+
+.home-stat dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-stat dt {
+  grid-column: 1 / -1;
+  font-size: var(--text-xs);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--color-ink-soft);
+}
+
+/* Your field rank: a rosette, the title, and how far to the next one. */
 .rank {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-5);
+  align-items: center;
+  gap: var(--space-4) var(--space-5);
   margin: 0 0 var(--space-6);
   font-size: var(--text-sm);
 }
@@ -1266,15 +1307,53 @@
   display: none;
 }
 
+.rank-badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  background: var(--color-sticky);
+  border: var(--border);
+}
+
+.rank-badge canvas {
+  width: 24px;
+  height: auto;
+}
+
 .rank-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
   color: var(--color-ink-soft);
 }
 
-.rank-text strong {
+.rank-title {
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  font-weight: var(--weight-regular);
   color: var(--color-ink);
 }
 
+.rank-next {
+  font-size: var(--text-xs);
+}
+
+.rank-track {
+  display: block;
+}
+
+.rank-track .meter-fill {
+  display: block;
+  background: var(--color-curious);
+}
+
 .rank .link-button {
+  flex: none;
+  align-self: flex-start;
   margin: 0;
 }
 

@@ -1458,6 +1458,24 @@ function isGuideEntry(value: unknown): value is GuideEntry {
 /** True while the player wears their field rank as flair in this sub. */
 let wearingFlair = false;
 
+/** Three numbers for your collection: friends, spotted, and the day streak. */
+function renderHomeStats(friends: number, spotted: number): void {
+  const stats = $('#home-stats');
+  stats.hidden = friends + spotted === 0;
+  const streak = Math.max(0, puzzle.streak);
+  const tile = (icon: FactIcon, value: number, label: string): HTMLElement =>
+    h('div', { className: `home-stat home-stat-${icon}` }, [
+      gridCanvas(iconGrid(icon), 2, ''),
+      h('dd', { text: String(value) }),
+      h('dt', { text: label }),
+    ]);
+  stats.replaceChildren(
+    tile('nature', friends, friends === 1 ? 'Friend' : 'Friends'),
+    tile('spotted', spotted, 'Spotted'),
+    tile('streak', streak, 'Streak')
+  );
+}
+
 /** Your field rank from friends made, and the opt-in to wear it as flair. */
 let rankFriends = 0;
 
@@ -1466,10 +1484,15 @@ function renderRank(friends: number): void {
   const rank = fieldRank(friends);
   els.rank.hidden = !rank;
   if (!rank) return;
-  els.rankFlair.textContent = `${rank.title}.`;
+  els.rankFlair.textContent = rank.title;
+  $('#rank-badge').replaceChildren(gridCanvas(iconGrid('rank'), 3, ''));
+  // Progress from this rank to the next one.
+  const start = FIELD_RANKS.find((step) => step.title === rank.title)?.at ?? 0;
+  const progress = rank.next ? (friends - start) / Math.max(1, rank.next.at - start) : 1;
+  $('#rank-fill').style.setProperty('--value', `${Math.round(Math.min(1, Math.max(0, progress)) * 100)}%`);
   els.rankNext.textContent = rank.next
-    ? `${rank.next.at - friends} more ${rank.next.at - friends === 1 ? 'friend' : 'friends'} to ${rank.next.title}.`
-    : 'The highest rank in the woods.';
+    ? `${rank.next.at - friends} more to ${rank.next.title}`
+    : 'The highest rank in the woods';
   els.flairToggle.setAttribute('aria-pressed', String(wearingFlair));
   els.flairToggle.textContent = wearingFlair ? 'Take off flair' : 'Wear it as flair';
   els.flairToggle.title = wearingFlair ? 'Shown next to your name in this sub. Tap to take it off.' : 'Show your rank next to your name in this sub';
@@ -1847,8 +1870,11 @@ async function loadJournal(): Promise<void> {
       ? `${atlas.explored} of ${atlas.total} fully explored. Find all 3 nooks in a place (the dots on its card) to earn its painted postcard.${atlas.visited < atlas.total ? ' Dashed cards are places you haven’t been to yet.' : ''}`
       : 'Each place you visit gets a postcard here.';
     renderAtlas(els.atlas, entries, (place) => openPlace(place, entries));
+    renderHomeStats(friends, entries.length - friends);
+    const gold = entries.some((entry) => entry.gold);
+    els.journalIntro.hidden = entries.length > 0 && !gold;
     els.journalIntro.textContent = entries.length
-      ? `${friends} befriended, ${entries.length - friends} spotted.${puzzle.streak > 1 ? ` ${puzzle.streak}-day streak.` : ''}${entries.some((entry) => entry.gold) ? ' Gold cards are days the sub hit its goal together.' : ''}`
+      ? 'Gold cards are days the sub hit its goal together.'
       : 'Empty for now. Meet today’s nookling to add your first card.';
     entries.forEach((entry, index) => {
       const { creature, place } = generateDay(entry.seed);
