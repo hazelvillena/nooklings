@@ -1822,7 +1822,6 @@ function setArranging(on: boolean): void {
   arranging = on;
   els.arrangeButton.textContent = on ? 'Done' : 'Arrange';
   els.arrangeButton.setAttribute('aria-pressed', String(on));
-  els.arrangeButton.classList.toggle('button-primary', on);
   els.yard.classList.toggle('is-arranging', on);
   els.giftOffer.hidden = on || waitingGifts(journalCache).length === 0;
   homeScene?.setArranging(on);

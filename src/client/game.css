@@ -1182,6 +1182,7 @@
 }
 
 .yard {
+  position: relative;
   box-shadow: none;
 }
 
@@ -1196,21 +1197,49 @@
   touch-action: none;
 }
 
+/* One quiet line under the yard: who lives here. */
 .yard-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-5);
   margin-top: var(--space-3);
 }
 
 .yard-row .caption {
-  flex: 1;
   margin: 0;
-  text-align: left;
+  font-size: var(--text-sm);
+  color: var(--color-ink-soft);
+  text-align: center;
 }
 
+/* Arrange: a small tag tucked in the yard's corner, so the yard stays
+   the picture and the control stays out of the way. */
 .yard-arrange {
-  flex: none;
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  z-index: 1;
+  padding: var(--space-1) var(--space-3);
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border: var(--border-width) solid var(--color-ink);
+  opacity: 0.85;
+  cursor: pointer;
+}
+
+.yard-arrange:hover,
+.yard-arrange:focus-visible {
+  opacity: 1;
+}
+
+.yard-arrange[hidden] {
+  display: none;
+}
+
+.yard-arrange[aria-pressed='true'] {
+  color: var(--color-paper);
+  background: var(--color-ink);
+  opacity: 1;
 }
 
 .segments {
@@ -1835,13 +1864,14 @@ button.guide-row:focus-visible {
 
   .stage.is-home .yard-row {
     margin: 0;
-    padding: var(--space-5) var(--space-6);
+    padding: var(--space-4) var(--space-6);
     background: var(--color-paper);
     border-top: var(--border);
   }
 
-  .stage.is-home .yard-row .caption {
-    font-size: var(--text-md);
+  .stage.is-home .yard-arrange {
+    top: var(--space-5);
+    right: var(--space-5);
   }
 
   .stage.is-home ~ .board .segments {
