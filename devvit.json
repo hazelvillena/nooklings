@@ -76,5 +76,15 @@
   "scripts": {
     "build": "vite build",
     "dev": "vite build --watch"
+  },
+  "settings": {
+    "global": {
+      "answerSalt": {
+        "type": "string",
+        "label": "Answer key",
+        "helpText": "A long random secret that turns each day's seed into its answer. Set it with: npx devvit settings set answerSalt",
+        "isSecret": true
+      }
+    }
   }
 }

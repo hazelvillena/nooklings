@@ -16,7 +16,8 @@ src/
     atlas.ts           Places collection: visits, nooks found, discoveries
   server/
     index.ts           Hono app: /api, /internal (menus, triggers)
-    core/puzzle.ts     The secret answer: seed + server-only salt
+    core/puzzle.ts     The secret answer: seed + the answerSalt secret setting
+    core/secret.ts     Loads answerSalt once; the game answers 503 until it is set
     core/post.ts       Creating daily/practice posts and the pinned comment
     core/store.ts      Every Redis key and read/write
     routes/api.ts      Game API

@@ -17,7 +17,7 @@ Rules: [redditgameofday2026.devpost.com/rules](https://redditgameofday2026.devpo
 | Item | Status | Notes |
 | --- | --- | --- |
 | Demo video under 1 minute, public on YouTube or Vimeo | Script ready: [demo-video.md](demo-video.md) | Must show it running on Reddit, on a phone |
-| Public code repo | Keep private for now | The answer salt is in the code and its history, so a public repo would let anyone compute the answers. Skip this optional item, or move the salt to a Devvit secret first |
+| Public code repo | Ready once the secret is set | The answer key now lives in the app's secret setting `answerSalt` (ADR 0029), not in the code. The old key in git history no longer matches any answer once a new secret is set, so the repo can be shared |
 | Developer feedback survey | Hazel | Eligible for a $200 Feedback award |
 
 ## Judges' tips, and how we meet them
@@ -57,7 +57,7 @@ From Reddit's developer docs ([view modes](https://github.com/reddit/devvit-docs
 2. **Demo post:** in the test subreddit, install [devvit-dev-bot](https://developers.reddit.com/apps/devvit-dev-bot), create today's post from the subreddit menu, and play it once. Keep a few days of posts so judges see it's daily. Copy the post's link.
 3. **Final build:** run `npx devvit upload` once more on Monday with the final code. Don't run `devvit publish`.
 4. **Video (optional, recommended):** record under 1 minute on a phone playing on Reddit: feed card, one game, the reward card, Home. Upload to YouTube as **Public**.
-5. **Repo (optional):** skip it and keep the repo private, since the answer salt is in the code. If you want to share it, ask Claude to move the salt to a Devvit secret first.
+5. **Repo (optional):** the answer key is a Devvit secret setting (`npx devvit settings set answerSalt`), so the public repo doesn't reveal answers. Share the link once the secret is set.
 6. **Devpost:** on the [hackathon page](https://redditgameofday2026.devpost.com/), join if you haven't, then start a submission. Fill in the name and tagline, paste the description below, add screenshots, and give the app listing link, the demo post link, the video link and the repo link where the form asks for them. Save a draft early; it can't be edited after the deadline.
 7. **Survey (optional):** fill in the developer feedback survey linked from the hackathon page for a chance at a $200 award.
 8. Submit before **Tue Dec 8, 6 PM PT (9 PM ET)**.

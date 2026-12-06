@@ -1,6 +1,9 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { getAnswer, getClue } from './puzzle';
+import { getAnswer, getClue, useAnswerSalt } from './puzzle';
+
+// Tests use their own key; the real one is a secret setting on Reddit.
+useAnswerSalt('test-salt-not-the-real-one');
 import {
   clampSpot,
   defaultSpot,

@@ -24,6 +24,7 @@ import {
   nameRefusal,
 } from '../../shared/nooklings';
 import { getAnswer, getClue } from '../core/puzzle';
+import { loadAnswerSalt } from '../core/secret';
 import { getPostDate, getPostSeed, getRootCommentId, isDemoPost, previousDailySeed } from '../core/post';
 import { finalNames, namesFor, namingUrl, refreshNames, TALLY_MARK, updateTally } from '../core/naming';
 import {
@@ -83,6 +84,7 @@ function isCommentId(id: string): id is `t1_${string}` {
 api.get('/puzzle', async (c) => {
   const ids = requireIds();
   if (!ids) return c.json({ error: 'Sign in and open Nooklings from its post to play.' }, 401);
+  if (!(await loadAnswerSalt())) return c.json({ error: 'Nooklings is still being set up here. Try again in a few minutes.' }, 503);
   const { postId, userId } = ids;
 
   const seed = await getPostSeed(postId);
@@ -141,6 +143,7 @@ api.get('/puzzle', async (c) => {
 api.post('/offer', async (c) => {
   const ids = requireIds();
   if (!ids) return c.json({ error: 'Sign in to play.' }, 401);
+  if (!(await loadAnswerSalt())) return c.json({ error: 'Nooklings is still being set up here. Try again in a few minutes.' }, 503);
   const { postId, userId } = ids;
 
   const body: unknown = await c.req.json();
