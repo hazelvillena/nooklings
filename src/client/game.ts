@@ -510,7 +510,7 @@ function renderBasket(): void {
   const ready = Boolean(dish) && !busy && !game.finished && !repeat;
   if (ready && els.offerButton.disabled) replay(els.offerButton, 'is-ready');
   els.offerButton.disabled = !ready;
-  els.offerButton.textContent = busy ? '...' : repeat ? 'Tried that' : ready ? 'Offer!' : `Pick ${slots() - filledCount()}`;
+  els.offerButton.textContent = busy ? '...' : repeat ? 'Already tried' : ready ? 'Offer!' : `Pick ${slots() - filledCount()}`;
   els.offerButton.title = repeat ? 'You already offered exactly this. Change one lure or its spot.' : '';
 }
 
@@ -564,11 +564,11 @@ function renderResult(celebrate = false): void {
   const percent = stats.players ? Math.round((stats.befriended / stats.players) * 100) : 100;
   const streak = puzzle.streak > 1 ? ` ${puzzle.streak}-day streak!` : '';
   if (game.befriended) {
-    els.resultTitle.textContent = `It trusts you! ${game.rows.length} of ${maxTries()} offers`;
-    els.resultCopy.textContent = `${percent}% of today's ${stats.players} visitors made friends with it.${streak}`;
+    els.resultTitle.textContent = `${todayName()} is your friend!`;
+    els.resultCopy.textContent = `You won its trust in ${game.rows.length} of ${maxTries()} offers. ${percent}% of today's ${stats.players} visitors made friends with it.${streak}`;
   } else {
-    els.resultTitle.textContent = `It slipped back inside`;
-    els.resultCopy.textContent = `It's saved as spotted under Home. ${percent}% of visitors befriended it today.`;
+    els.resultTitle.textContent = `${todayName()} slipped away`;
+    els.resultCopy.textContent = `You're out of offers for today. Here's what it wanted. It's saved in Home as spotted, and a new nookling arrives at ${arrivalLabel()}.`;
   }
 
   // One row per offer count, then X for visitors it never trusted.
@@ -1079,7 +1079,7 @@ async function offer(): Promise<void> {
       const before = Math.max(0, ...game.rows.slice(0, -1).map(hearts));
       const mood =
         loved === 2 && before < 2
-          ? 'So close! It is almost out.'
+          ? 'So close! One lure to go.'
           : loved > before
             ? 'It edges a little closer.'
             : loved && loved === before
@@ -1087,10 +1087,10 @@ async function offer(): Promise<void> {
               : loved < before
                 ? 'It shrinks back a little. An earlier offer was warmer.'
                 : result.reactions.includes('curious')
-                  ? 'It sniffs the air, curious.'
+                  ? 'It sniffs the air: right lures, wrong spots. Try moving them.'
                   : result.reactions.includes('hush')
-                    ? 'Not a single heart. Try moving things around.'
-                    : 'It watches you warily.';
+                    ? 'Not a single heart. Try other lures or other spots.'
+                    : 'It watches you warily. None of those, so try other lures.';
       setStatus(`${mood} ${left} ${left === 1 ? 'offer' : 'offers'} left.${kept.size ? ` Your ${kept.size === 1 ? 'heart stays' : 'hearts stay'} in place.` : ''}`);
       if (game.rows.length === 1) coachFirstOffer(result);
       if (game.rows.length === tipsUnlockAfter(puzzle.seed)) void loadNotes(true);
@@ -1181,7 +1181,11 @@ function renderReward(celebrate: boolean): void {
 /** A fresh finish: the result opens on the reward card, and the friend is already home. */
 function finishDay(befriended: boolean): void {
   newFriendSeed = puzzle.seed;
-  setStatus(befriended ? `${todayName()} moved into your Home!` : `${todayName()} went in your journal as spotted.`);
+  setStatus(
+    befriended
+      ? `${todayName()} moved into your Home, and it brought you a gift. Open Home to pick it.`
+      : `${todayName()} slipped away for today. It's saved in Home as spotted.`
+  );
   els.journalBadge.textContent = '+1';
   els.journalBadge.hidden = false;
   replay(els.journalBadge, 'is-new');
@@ -1232,7 +1236,7 @@ async function loadNotes(badgeOnly = false): Promise<void> {
         els.notesBadge.textContent = String(notes.length);
         els.notesBadge.hidden = false;
         replay(els.notesBadge, 'is-new');
-        setStatus(`${els.status.textContent ?? ''} Stuck? ${notes.length} tips unlocked.`);
+        setStatus(`${els.status.textContent ?? ''} Stuck? ${notes.length} ${notes.length === 1 ? 'tip' : 'tips'} from earlier visitors just opened below.`);
       }
       return;
     }
@@ -2009,12 +2013,12 @@ function bindControls(): void {
     paintSound();
     sound.tap();
   });
-  // The lures lying in the scene were left by earlier visitors; say so once if tapped.
+  // Tapping the scene does nothing by itself; say once where to start.
   let sceneHintShown = false;
   els.scene.addEventListener('click', () => {
-    if (busy || game.finished || sceneHintShown) return;
+    if (busy || game.finished || sceneHintShown || game.rows.length) return;
     sceneHintShown = true;
-    setStatus('Those lures were left by earlier visitors. Pick yours from the basket below.');
+    setStatus(`Start in the basket below: pick ${slots()} lures in the order you think it wants, then tap Offer.`);
   });
   // Impatient? A tap anywhere while the nookling reacts shows the rest at once.
   document.addEventListener('pointerdown', () => {

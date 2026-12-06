@@ -9,7 +9,7 @@ Playtesters found plain days a little easy. With 7 lures the basket also left an
 
 ## Decision
 
-- All 8 lures (the pinecone included) are in the basket every day, in a new order each day (the same for everyone, steady all day): 336 possible answers instead of 210. Phones show them in one row of 8, small phones and the desktop board in two rows of 4.
+- All 8 lures (the pinecone included) are in the basket every day, in a new order each day (the same for everyone, steady all day): 336 possible answers instead of 210. Every screen shows them in two rows of 4, so names fit and tiles stay easy to tap.
 - Wednesday Whisper goes from 6 to 7 offers, because hearts alone give little to go on with 8 lures.
 - Wild Saturday keeps being the hard day through its missing field note; it no longer adds a lure.
 - The scene no longer draws other visitors' lures. The status line says how many have visited instead.

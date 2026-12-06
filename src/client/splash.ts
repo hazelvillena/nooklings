@@ -122,7 +122,7 @@ async function start(): Promise<void> {
     goalText.textContent = goalMet ? `Sub goal reached: ${friends} friends!` : `Sub goal: ${friends}/${goal} friends`;
     goalLine.classList.toggle('is-met', goalMet);
   }
-  if (startButton && finished) startButton.textContent = befriended ? 'Visit home' : 'See your day';
+  if (startButton && finished) startButton.textContent = befriended ? 'Visit your friend' : 'See what it wanted';
 }
 
 void start();

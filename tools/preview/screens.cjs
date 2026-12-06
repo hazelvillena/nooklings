@@ -107,7 +107,7 @@ async function inView(p, selector) {
         await f.first().click();
       }
       for (const l of picks) {
-        await p.locator('#basket button').nth(LURES.indexOf(l)).dispatchEvent('pointerdown');
+        await p.locator(`#basket button[aria-label^="${l[0].toUpperCase()}${l.slice(1)}"]`).dispatchEvent('pointerdown');
         await p.waitForTimeout(60);
       }
       await p.click('#offer-button');

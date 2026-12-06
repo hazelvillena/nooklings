@@ -26,7 +26,7 @@ Open the post and tap **Coax it out**. On a phone the game opens full screen; on
    | ? | It wants this lure, but in another spot | wiggles |
    | z | Not interested at all | ducks |
 
-4. **Deduce and try again.** You have 5 offers. Hearts stay in place for your next offer, the basket remembers what you learned (faded lures are ones it didn't want), and the nookling leans further out of its nook the closer you get. A daily **field note** gives one true hint, such as "It saves something sweet for last". The answer is never sent to your device until you've finished.
+4. **Deduce and try again.** You have 5 offers. Hearts stay in place for your next offer, the basket remembers what you learned (lures it didn't want fade out), and the nookling leans further out of its nook the closer you get. A daily **field note** gives one true hint, such as "It saves something sweet for last". The answer is never sent to your device until you've finished.
 5. **Befriend it.** Get all three right and it hops out to join you. Its card shows its name, rarity (common, uncommon, rare or legendary), size, nature and where you found it. If you run out of offers you see what it wanted, and it's still logged as **spotted**.
 6. **Share and help the sub.** Share your result as a reply under the post's pinned comment (no spoilers: just the colored marks), suggest or back a name, vote on tomorrow's place, and leave a tip for the next visitor.
 

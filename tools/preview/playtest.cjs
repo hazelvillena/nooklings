@@ -15,7 +15,11 @@ const fs = require('node:fs');
 const base = 'http://localhost:5178';
 const out = process.argv[2] ?? '/tmp/playtest';
 fs.mkdirSync(out, { recursive: true });
-const LURES = ['berry', 'acorn', 'bell', 'feather', 'honey', 'lamp', 'ribbon'];
+const LURES = ['berry', 'acorn', 'bell', 'feather', 'honey', 'lamp', 'ribbon', 'pinecone'];
+// The basket is in a new order each day, so tiles are found by name.
+const tile = (page, lure) => page.locator(`#basket button[aria-label^="${lure[0].toUpperCase()}${lure.slice(1)}"]`);
+const basketIndex = (page, lure) =>
+  page.evaluate((name) => [...document.querySelectorAll('#basket button')].findIndex((el) => el.getAttribute('aria-label').toLowerCase().startsWith(name)), lure);
 const report = [];
 const note = (line) => {
   report.push(line);
@@ -74,10 +78,7 @@ async function clearDish(page) {
 
 async function pick(page, lures) {
   for (const lure of lures) {
-    await page
-      .locator('#basket button')
-      .nth(LURES.indexOf(lure))
-      .dispatchEvent('pointerdown');
+    await tile(page, lure).dispatchEvent('pointerdown');
     await sleep(page, 120);
   }
 }
@@ -164,10 +165,7 @@ async function winPath(browser, device) {
   const wrong = LURES.filter((l) => !right.includes(l));
   await pick(p, [wrong[0], right[1]]);
   await shot(p, `${device}-03-two-picked`);
-  await p
-    .locator('#basket button')
-    .nth(LURES.indexOf(right[1]))
-    .dispatchEvent('pointerdown'); // tap again: undo
+  await tile(p, right[1]).dispatchEvent('pointerdown'); // tap again: undo
   await sleep(p, 200);
   const afterUndo = await p.evaluate(
     () =>
@@ -358,7 +356,7 @@ async function stressScreensAndInput(browser) {
     await openGame(p, '2026-12-08');
     const right = await answer();
     for (const lure of right)
-      await p.keyboard.press(String(LURES.indexOf(lure) + 1));
+      await p.keyboard.press(String((await basketIndex(p, lure)) + 1));
     await shot(p, 'stress-keyboard-picked');
     await p.keyboard.press('Enter');
     await sleep(p, 6000);

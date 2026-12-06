@@ -230,7 +230,8 @@
 .basket {
   container-type: inline-size;
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
+  /* Eight lures in two rows of four: big enough to tap, names in full. */
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-3);
 }
 
