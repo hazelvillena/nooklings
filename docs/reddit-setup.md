@@ -41,12 +41,23 @@ It prints a link to the test subreddit. Open it, then use the subreddit's **...*
 
 To use a different small subreddit you moderate, run `npx devvit playtest <subreddit>`, or set `"dev": { "subreddit": "<name>" }` in `devvit.json`.
 
-## 5. For judging
+## 5. Set the answer key (once)
 
-The rules ask for a demo post that judges can open:
+Each day's answer is salted with a secret app setting, not with anything in the code (ADR 0029). Until it is set, the game answers 503.
 
-- Devpost asks for a public post, so make the test subreddit the CLI created **public** (Mod Tools, General settings, Community type) while it has under 200 members. Also install [devvit-dev-bot](https://developers.reddit.com/apps/devvit-dev-bot) there so admins can always join.
-- Create a daily post there and play it once so the hedge, tips and pinned comment aren't empty. Seed a few days of posts before submitting.
+```bash
+npx devvit settings set answerSalt   # paste a long random value, e.g. from: openssl rand -hex 32
+```
+
+It is global to the app, so every subreddit it's installed in uses it. Never commit or share the value.
+
+## 6. For judging
+
+Our subreddits: **r/nooklings** (public, the demo) and **r/nooklings_game_dev2** (private, the CLI's test sub).
+
+- Install a new build in the demo sub with `npx devvit install nooklings`. Installing creates today's post at once; the menu's **Nooklings: open today's post** finds or creates it later.
+- Also install [devvit-dev-bot](https://developers.reddit.com/apps/devvit-dev-bot) there so admins can always join, and keep it under 200 members.
+- Play the post once so the hedge, tips and pinned comment aren't empty, and keep a few days of posts before submitting.
 - Run `npx devvit upload` again before submitting so the listing has the final build. **Don't publish**: apps stay unpublished during the hackathon.
 
 ## Troubleshooting
@@ -56,4 +67,5 @@ The rules ask for a demo post that judges can open:
 | `devvit: not logged in` | `npm run login` again |
 | App name taken on upload | Change `name` in `devvit.json` (e.g. `nooklings-game`) |
 | `Playtest can only be used in a small test subreddit` | Use the test subreddit the CLI made, or another small one |
+| The game says it's still being set up (503) | Set `answerSalt` (step 5) |
 | The daily post didn't appear at 00:00 UTC | The scheduler runs only on installed, uploaded builds; use the menu action meanwhile |

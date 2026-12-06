@@ -19,6 +19,7 @@ src/
     core/puzzle.ts     The secret answer: seed + the answerSalt secret setting
     core/secret.ts     Loads answerSalt once; the game answers 503 until it is set
     core/post.ts       Creating daily/practice posts and the pinned comment
+    core/naming.ts     Crowd names, place votes and the pinned-comment tally
     core/store.ts      Every Redis key and read/write
     routes/api.ts      Game API
     routes/menu.ts     Moderator menu actions
@@ -33,7 +34,9 @@ src/
     postcards.ts       Hazel's postcard art, inlined into a lazy chunk
     assets/postcards/  Postcard WebP files
     scene.ts           Animated pixel scene at device resolution (world, creature, reactions)
-    pixels.ts          Pixel grids: nooklings, lures, outlines
+    pixels.ts          Pixel grids: nooklings, lures (12x12), outlines
+    decor.ts           Gifts: keepsakes, accessories and stump upgrades
+    icons.ts           Small pixel icons (facts, rank, onboarding)
     journeys.ts        Analytics events
     design/            Design system: tokens, components, theme, motion, dom, sound
 tools/preview/         Local preview server + headless screenshot driver
@@ -54,7 +57,7 @@ tools/preview/         Local preview server + headless screenshot driver
 | POST | /api/name | `{ name }` -> posts `Name: X` as the player's reply under the pinned comment, once a day |
 | POST | /api/place | `{ place }` -> counts as a vote for that place (no comment), once a day |
 | POST | /api/offer | `{ offer: Lure[3] }` -> reactions, game, stats, hedge |
-| GET | /api/notes | Top tips (locked until 2 offers): in-game likes plus upvoted tip comments |
+| GET | /api/notes | Top tips (locked until 2 offers are left): in-game likes plus upvoted tip comments |
 | POST | /api/notes | Leave a tip `{ template, lure?, slot? }` (after finishing); also posted as a spoiler comment |
 | POST | /api/notes/:id/like | Like a note once |
 | DELETE | /api/notes/:id/like | Take back a like on a tip |

@@ -21,7 +21,7 @@ Two tabs: **Play** (the puzzle, tips from other players folded under your offers
 | --- | --- |
 | Seconds | Each reaction mark, a trust heart popping, the creature edging out |
 | Today | The reward card: a new nookling (or a spotted one), its rarity, and ribbons for a new place or nook |
-| Home | Every befriended nookling moves into your **home**, a meadow around a big old stump, and wanders about. Tap one to say hi. Each place you visit leaves a keepsake there (a pine, a mushroom, reeds...), so the home grows with you. Every friend also brings a **gift**: pick one of two. One is a keepsake from where you met; the other is the friend's own pick: a keepsake, an **accessory** it wears (bow, halo, flower crown, leaf hat) or the next **stump upgrade** (window, moss roof, lantern...). **Arrange** drags keepsakes anywhere in the yard (ADR 0024, ADR 0028) |
+| Home | Every befriended nookling moves into your **home**, a meadow around a big old stump, and wanders about. Tap one to say hi. Each place you visit leaves a keepsake there (a pine, a mushroom, reeds...), so the home grows with you. Every friend also brings a **gift**: pick one of two. One is a keepsake from where you met; the other is the friend's own pick: a keepsake, an **accessory** it wears (bow, halo, flower crown, leaf hat) or the next **stump upgrade** (window, moss roof, lantern...). **Arrange**, a small tag in the yard's corner, drags keepsakes anywhere in the yard (ADR 0024, ADR 0028) |
 | Weeks | Two collections: **Friends** you've befriended, and **Places**: 13 places with 3 nooks each. Find all 3 in a place to earn its postcard, drawn from that place with the friends you made there |
 | Together | The hedge fills with everyone's misses, tips help the next visitor, scores and names gather under one pinned comment, and **Join r/…** brings tomorrow's nookling to your feed |
 
@@ -43,7 +43,7 @@ Two tabs: **Play** (the puzzle, tips from other players folded under your offers
 ## Network effects (each player makes it better for the next)
 
 - **Growing hedge:** every lure from a missed offer falls into the hedge and stays for everyone. Bare at midnight, full by evening. All of them, not only the ignored ones, so the hedge is a trace of the crowd and never a free hint.
-- **Field notes (Tips tab):** after finishing, leave one note from fixed phrases ("The honey goes first."). Notes unlock for others after 3 offers; likes rank them.
+- **Field notes (tips):** after finishing, leave one note from fixed phrases ("The honey goes first."). They fold under your offers in Play and unlock once you have 2 offers left (after the 3rd offer on a normal day); likes rank them.
 - **Score replies:** results post as the player's reply under the post's one pinned comment, so the thread is a conversation, not spam.
 - **Crowd naming:** players reply to the pinned comment with `Name: Something`. The result screen has a **Name it** row (folded, showing the leading name): the sub's top three with their votes (tap one to back it) and a one-word field to suggest your own. Suggesting posts `Name: X` as your own reply under the pinned comment, so upvotes and mods there decide; backing adds a vote to that name without another comment, and can move to a different name until the day ends. When the next nookling arrives, the top-voted name is locked in: it replaces the field name in Home and on cards, is announced on that post's pinned comment, and is credited in the next day's post. Suggestions are one word, letters only, with a small blocklist; Reddit's own moderation removes the rest.
 - **Sub goal:** every day the sub has a shared target of friends made (a little above yesterday's). The result and the feed card show the bar; when it's reached, the pinned comment says so and that day's card turns gold in everyone's Home.
@@ -75,7 +75,7 @@ Daily posts rotate place, body and crown: every run of 13 days visits all 13 pla
 
 ## Weekly twist
 
-Sunday Stumper gives 4 offers. Wednesday Whisper shows only hearts (anything else is a quiet ·) and gives 6. Four-spot Friday wants 4 lures in 4 spots, with the usual 5 offers. Wild Saturday is the hard one: a pinecone joins the basket (8 lures) and there is no field note, with 5 offers. A careful player still wins about 9 days in 10 on Sunday and Wednesday, every time on Friday, and about 95% on Saturday, mostly in 4 offers (simulated in the unit tests). See ADR 0017, ADR 0020 and ADR 0021.
+Sunday Stumper gives 4 offers. Wednesday Whisper shows only hearts (anything else is a quiet ·) and gives 7. Four-spot Friday wants 4 lures in 4 spots, with the usual 5 offers. Wild Saturday is the hard one: no field note, with 5 offers. A careful player still wins about 9 days in 10 on Sunday and Wednesday, every time on Friday, and about 95% on Saturday, mostly in 4 offers (simulated in the unit tests). See ADR 0017, ADR 0020 and ADR 0021.
 
 ## Sound and tips
 
@@ -87,7 +87,7 @@ The pinned comment and the result screen offer the places not seen in the last t
 
 ## Honest tips
 
-A tip can only claim what its writer saw: "The berry goes first" needs a heart for the berry in the first spot in their own offers, "Don't bother with the acorn" needs a z for it, and so on (`noteIsBacked` in `shared/rules.ts`, checked on the server too). The form only offers lures that qualify. Mid-game, tips in the Tips tab stay blurred until tapped, like a spoiler tag.
+A tip can only claim what its writer saw: "The berry goes first" needs a heart for the berry in the first spot in their own offers, "Don't bother with the acorn" needs a z for it, and so on (`noteIsBacked` in `shared/rules.ts`, checked on the server too). The form only offers lures that qualify. Mid-game, tips stay blurred until tapped, like a spoiler tag.
 
 ## Arrival time
 

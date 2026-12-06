@@ -6,11 +6,11 @@ Rules: [redditgameofday2026.devpost.com/rules](https://redditgameofday2026.devpo
 
 | Item | Status | Notes |
 | --- | --- | --- |
-| Devvit Web game using Interactive Posts | Built | Runs in preview; needs a Reddit playtest |
+| Devvit Web game using Interactive Posts | Built | Installed on r/nooklings and r/nooklings_game_dev2 |
 | Text description of features | Draft below | Paste into Devpost |
-| README.md in the repo root | Done | Add the demo post and listing links under "Play it" once they exist |
-| App listing link `developers.reddit.com/apps/{app}` | Waiting on login | The first `npx devvit upload` creates it; see [setup](reddit-setup.md) |
-| Demo post in the test subreddit | Waiting on login | Devpost asks for a public post: make the test subreddit public (under 200 members) and also install devvit-dev-bot there. Judges score from this link, so it must explain itself |
+| README.md in the repo root | Done | Links point at r/nooklings |
+| App listing link | Done | [developers.reddit.com/apps/nooklings-game](https://developers.reddit.com/apps/nooklings-game) |
+| Demo post | Installed | Public sub [r/nooklings](https://www.reddit.com/r/nooklings); today's post link: _to add_. Also install devvit-dev-bot there. Judges score from this link, so it must explain itself |
 
 ## Optional
 
@@ -24,7 +24,7 @@ Rules: [redditgameofday2026.devpost.com/rules](https://redditgameofday2026.devpo
 
 | Tip | Where |
 | --- | --- |
-| Intuitive onboarding, contextual hints, no walls of text | Three-line first-visit card; legend always on screen; tips unlock after 3 offers |
+| Intuitive onboarding, contextual hints, no walls of text | Two short pages on the first visit (the rules, then how the sub plays together); legend always on screen; a one-time hint after the first offer; tips unlock with 2 offers left |
 | Visual craft: identity, contrast, legible text, uncluttered controls, responsive feedback | One pixel font, ink on cream, coral/yellow/grey feedback; every tap reacts |
 | Calibrated daily content, fair and solvable | 336 answers (8 lures), 5 offers and a daily field note, Wordle-style feedback; simulated: careful players win 96% of days, most in 3 or 4 offers. Wild Saturday is the weekly peak: no field note, about 95% for careful players |
 | Minimal start screen: name, description, date, attribution, stats | Feed card: date and place, name, one-line description, visitors and % befriended |
@@ -47,14 +47,14 @@ From Reddit's developer docs ([view modes](https://github.com/reddit/devvit-docs
 | No scroll traps, zoom or pan interference; users can scroll past the post | No touch or wheel handlers that block scrolling anywhere |
 | Load initial content in under 1 second | Feed card: first paint 0.85 s and loaded 0.87 s on throttled mobile (slow 4G, 4x CPU), 94 KB |
 | Works across platforms with responsive design | Checked at 360, 390, 768, 820, 1000 and 1280 px wide |
-| Custom launch screen; immediately understandable | Feed card with date, name, one-line description, stats; three-line onboarding |
-| Audio only after interaction, with mute | No audio |
+| Custom launch screen; immediately understandable | Feed card with date, name, one-line description, stats; two-page onboarding |
+| Audio only after interaction, with mute | Soft synth sounds start only after a tap; the ♪ button mutes |
 | Test as developer, moderator and regular user | To do during the Reddit playtest |
 
 ## How to submit (Hazel does this; I won't submit)
 
 1. **Reddit setup**, once: follow [reddit-setup.md](reddit-setup.md). The first `npx devvit upload` gives the **app listing link** and the **private test subreddit**.
-2. **Demo post:** in the test subreddit, install [devvit-dev-bot](https://developers.reddit.com/apps/devvit-dev-bot), create today's post from the subreddit menu, and play it once. Keep a few days of posts so judges see it's daily. Copy the post's link.
+2. **Demo post:** in r/nooklings (public), install [devvit-dev-bot](https://developers.reddit.com/apps/devvit-dev-bot), create today's post from the subreddit menu, and play it once. Keep a few days of posts so judges see it's daily. Copy the post's link.
 3. **Final build:** run `npx devvit upload` once more on Monday with the final code. Don't run `devvit publish`.
 4. **Video (optional, recommended):** record under 1 minute on a phone playing on Reddit: feed card, one game, the reward card, Home. Upload to YouTube as **Public**.
 5. **Repo (optional):** the answer key is a Devvit secret setting (`npx devvit settings set answerSalt`), so the public repo doesn't reveal answers. Share the link once the secret is set.
@@ -90,7 +90,7 @@ Every day a new nookling hides somewhere new: a hedge, a stump, a fallen log, mo
 
 Every friend moves into your **Home**, a little meadow where they wander about. Each place you visit leaves a keepsake there, and finding all three nooks in a place earns its postcard.
 
-The week has a rhythm: Wednesday Whisper shows only hearts, Four-spot Friday asks for four lures, Wild Saturday adds a pinecone and takes away the hint, and Sunday Stumper gives only four offers.
+The week has a rhythm: Wednesday Whisper shows only hearts, Four-spot Friday asks for four lures, Wild Saturday takes away the hint, and Sunday Stumper gives only four offers.
 
 **It gets better with more people.**
 - Lures from everyone's offers stay in the scene, so the hedge fills up through the day.

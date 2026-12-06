@@ -33,3 +33,4 @@ One file per decision, numbered, never rewritten; supersede with a new ADR inste
 | [0027](0027-calmer-home-adaptive-yard-gold-journey.md) | A calmer Home, a yard that fills any window, and the sub goal along the way | Accepted |
 | [0028](0028-accessories-and-stump-upgrades.md) | Gifts that friends wear, and a stump that grows | Accepted |
 | [0029](0029-answer-key-as-secret-setting.md) | The answer key is a secret setting, not code | Accepted |
+| [0030](0030-two-page-onboarding-and-shaded-lures.md) | Two-page onboarding, and shaded lures | Accepted |
