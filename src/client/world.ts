@@ -484,22 +484,46 @@ function propGrid(prop: Prop, place: Place, random: () => number): Grid {
   return outline(g, place.outline);
 }
 
-/** Scatter props around the edges, keeping the hideout and path clear. */
-function paintProps(grid: Grid, place: Place, random: () => number): void {
-  const spots: { x: number; y: number; prop: Prop }[] = [];
+/**
+ * Scatter props around the edges. A prop is only placed where every one of
+ * its pixels (and a small margin) lands on open ground: never on the
+ * hideout, the path or water, so nothing overlaps or floats.
+ */
+function paintProps(grid: Grid, place: Place, random: () => number, hideout: Grid): void {
+  const spots: { x: number; y: number; prop: Prop; art: Grid }[] = [];
   const scattered = place.props.filter((prop) => prop !== 'pole');
+  const blocked = (wx: number, wy: number): boolean => {
+    if (wx < -8 || wx >= WORLD_WIDTH + 8 || wy < 0 || wy >= WORLD_HEIGHT + 8) return false;
+    if (get(hideout, wx, wy)) return true;
+    const ground = get(grid, wx, wy);
+    return ground === place.path || ground === place.waterColor || ground === CREAM;
+  };
+  const taken = emptyGrid(WORLD_WIDTH + 16, WORLD_HEIGHT + 16);
+  const clear = (art: Grid, x: number, y: number): boolean => {
+    for (let ay = 0; ay < art.length; ay += 1) {
+      for (let ax = 0; ax < (art[ay]?.length ?? 0); ax += 1) {
+        if (!art[ay]?.[ax]) continue;
+        for (const [mx, my] of [[0, 0], [-2, 0], [2, 0], [0, 3]] as const) {
+          if (blocked(x + ax + mx, y + ay + my) || get(taken, x + ax + mx + 8, y + ay + my + 8)) return false;
+        }
+      }
+    }
+    return true;
+  };
+  const take = (art: Grid, x: number, y: number): void =>
+    art.forEach((row, ay) => row.forEach((color, ax) => color && set(taken, x + ax + 8, y + ay + 8, color)));
   let attempts = 0;
-  while (spots.length < 16 && attempts < 300) {
+  while (spots.length < 16 && attempts < 400) {
     attempts += 1;
     const x = Math.floor(random() * (WORLD_WIDTH - 20)) - 4;
     const y = Math.floor(10 + random() * (WORLD_HEIGHT - 40));
-    const cx = x + 14;
-    const feet = y + 32;
-    const nearHideout = Math.abs(cx - HOLE.x) < 52 && feet > HOLE.y - 30 && feet < HOLE.y + 40;
-    const onPath = feet > HOLE_BOTTOM && Math.abs(cx - HOLE.x) < 24;
     const crowded = spots.some((spot) => Math.abs(spot.x - x) < 18 && Math.abs(spot.y - y) < 14);
-    if (nearHideout || onPath || crowded) continue;
-    spots.push({ x, y, prop: pick(random, scattered) });
+    if (crowded) continue;
+    const prop = pick(random, scattered);
+    const art = propGrid(prop, place, random);
+    if (!clear(art, x, y)) continue;
+    take(art, x, y);
+    spots.push({ x, y, prop, art });
   }
   // Poles are landmarks, not scatter: two of them, carrying wires across the sky.
   if (place.props.includes('pole')) {
@@ -508,12 +532,11 @@ function paintProps(grid: Grid, place: Place, random: () => number): void {
       set(grid, x, wireY(x), STONE.shade);
       set(grid, x, wireY(x) + 4, STONE.shade);
     }
-    for (const x of [6, WORLD_WIDTH - 34]) spots.push({ x, y: wireY(x + 14) - 3, prop: 'pole' });
+    for (const x of [6, WORLD_WIDTH - 34]) spots.push({ x, y: wireY(x + 14) - 3, prop: 'pole', art: propGrid('pole', place, random) });
   }
   spots
     .sort((a, b) => a.y - b.y)
-    .forEach(({ x, y, prop }) => {
-      const art = propGrid(prop, place, random);
+    .forEach(({ x, y, art }) => {
       propShadow(grid, art, x, y, place);
       stamp(grid, art, x, y);
     });
@@ -561,28 +584,29 @@ function hideoutGrid(hideout: Hideout, place: Place, random: () => number): { bo
       return { body: g, rimMaterial: BARK };
     }
     case 'log': {
-      // Short enough to sit whole in a phone's frame, end caps included.
-      rect(g, 48, 46, 150, 84, BARK.base);
-      ellipse(g, 48, 65, 7, 19, BARK.base);
-      ellipse(g, 150, 65, 9, 19, '#e0b07a');
-      ellipse(g, 150, 65, 6, 13, BARK.light);
-      ellipse(g, 150, 65, 3, 7, '#e0b07a');
-      shadeShape(g, BARK.base, BARK, 99, 65, 58, 19);
-      for (let x = 54; x < 144; x += 9) rect(g, x, 50 + (x % 3), x + 4, 50 + (x % 3), BARK.shade);
-      for (let x = 52; x < 144; x += 11) rect(g, x, 79 - (x % 2), x + 5, 79 - (x % 2), BARK.shade);
-      ellipse(g, 66, 45, 9, 3, place.hedgeLight);
-      ellipse(g, 132, 46, 6, 2.5, place.hedge);
+      // Short enough to sit whole in a phone's frame (about 100 art pixels
+      // with its end caps), so the nook is always centered and never cut.
+      rect(g, 58, 46, 141, 84, BARK.base);
+      ellipse(g, 58, 65, 7, 19, BARK.base);
+      ellipse(g, 141, 65, 9, 19, '#e0b07a');
+      ellipse(g, 141, 65, 6, 13, BARK.light);
+      ellipse(g, 141, 65, 3, 7, '#e0b07a');
+      shadeShape(g, BARK.base, BARK, 99, 65, 50, 19);
+      for (let x = 63; x < 134; x += 9) rect(g, x, 50 + (x % 3), x + 4, 50 + (x % 3), BARK.shade);
+      for (let x = 61; x < 134; x += 11) rect(g, x, 79 - (x % 2), x + 5, 79 - (x % 2), BARK.shade);
+      ellipse(g, 72, 45, 8, 3, place.hedgeLight);
+      ellipse(g, 124, 46, 6, 2.5, place.hedge);
       return { body: g, rimMaterial: BARK };
     }
     case 'rocks': {
       const boulders = [
-        [HOLE.x - 34, 70, 18, 14],
-        [HOLE.x + 34, 72, 19, 14],
+        [HOLE.x - 30, 70, 17, 14],
+        [HOLE.x + 30, 72, 18, 14],
         [HOLE.x - 16, 46, 17, 13],
         [HOLE.x + 18, 44, 18, 14],
         [HOLE.x, 36, 14, 10],
-        [HOLE.x - 44, 88, 10, 7],
-        [HOLE.x + 46, 89, 10, 7],
+        [HOLE.x - 39, 88, 9, 7],
+        [HOLE.x + 40, 89, 9, 7],
       ];
       for (const [x = 0, y = 0, rx = 0, ry = 0] of boulders) {
         const one = emptyGrid(WORLD_WIDTH, WORLD_HEIGHT);
@@ -591,12 +615,13 @@ function hideoutGrid(hideout: Hideout, place: Place, random: () => number): { bo
         ellipse(one, x - rx * 0.3, y - ry * 0.7, rx * 0.5, ry * 0.25, place.hedgeLight);
         stamp(g, outline(one, place.outline));
       }
+      rockAccents(g, place, random);
       return { body: g, rimMaterial: STONE };
     }
     case 'roots': {
       rect(g, HOLE.x - 22, 0, HOLE.x + 22, 80, BARK.base);
       for (const side of [-1, 1]) {
-        for (let step = 0; step < 18; step += 1) {
+        for (let step = 0; step < 15; step += 1) {
           ellipse(g, HOLE.x + side * (24 + step * 1.6), 70 + step * 0.9, 5 - step * 0.2, 4, BARK.base);
         }
       }
@@ -608,6 +633,82 @@ function hideoutGrid(hideout: Hideout, place: Place, random: () => number): { bo
         ellipse(g, HOLE.x - 54 + index * 12.5, 0 + (index % 3) * 4, 6, 4, place.hedgeLight);
       }
       return { body: g, rimMaterial: BARK };
+    }
+  }
+}
+
+/**
+ * The same boulder pile turns up in several places, so each one marks it as
+ * its own: crystals grow from it in Crystal hollow, snow settles on it on
+ * Pine ridge, ivy and carved blocks cling to it in Mossy ruins, and reeds and
+ * still water ring it in the paddies. Accents stay on the stone's top and
+ * sides, clear of the opening.
+ */
+function rockAccents(g: Grid, place: Place, random: () => number): void {
+  const onStone = (x: number, y: number): boolean => {
+    const color = get(g, x, y);
+    return Boolean(color) && color !== place.outline && Math.hypot((x - HOLE.x) / (HOLE.rx + 6), (y - HOLE.y) / (HOLE.ry + 6)) > 1;
+  };
+  const topOf = (x: number): number => {
+    for (let y = 0; y < WORLD_HEIGHT; y += 1) if (onStone(x, y)) return y;
+    return -1;
+  };
+  switch (place.name) {
+    case 'Crystal hollow': {
+      for (const [x, height] of [[HOLE.x - 26, 9], [HOLE.x - 21, 6], [HOLE.x + 24, 11], [HOLE.x + 30, 7], [HOLE.x + 3, 6]] as const) {
+        const base = topOf(x) + 3;
+        if (base < 3) continue;
+        for (let y = base - height; y <= base; y += 1) {
+          const w = Math.min(2, Math.floor((y - (base - height)) / 2));
+          rect(g, x - w, y, x + w, y, y < base - height + 3 ? place.flowerCenter : place.flower);
+          set(g, x - w, y, '#ffffff');
+          set(g, x + w + 1, y, place.outline);
+          set(g, x - w - 1, y, place.outline);
+        }
+        set(g, x, base - height - 1, place.outline);
+      }
+      break;
+    }
+    case 'Pine ridge': {
+      for (let x = HOLE.x - 50; x <= HOLE.x + 50; x += 1) {
+        const top = topOf(x);
+        if (top < 0) continue;
+        const depth = 1 + Math.round((Math.sin(x / 4) + 1) * 0.8);
+        for (let y = top; y < top + depth; y += 1) if (onStone(x, y)) set(g, x, y, y === top ? '#ffffff' : CREAM);
+      }
+      break;
+    }
+    case 'Mossy ruins': {
+      // Ivy hangs down the stones' faces, with a leaf every few pixels.
+      for (const x of [HOLE.x - 34, HOLE.x - 27, HOLE.x + 26, HOLE.x + 33, HOLE.x - 8, HOLE.x + 12]) {
+        const top = topOf(x);
+        if (top < 0) continue;
+        const length = 5 + Math.floor(random() * 7);
+        for (let y = top; y < top + length; y += 1) {
+          if (!onStone(x, y)) break;
+          set(g, x, y, place.hedge);
+          if ((y - top) % 3 === 1) {
+            set(g, x - 1, y, place.hedgeLight);
+            set(g, x + 1, y + 1, place.hedgeShade);
+          }
+        }
+      }
+      // Old carved seams: the stones were once a wall.
+      for (let x = HOLE.x - 40; x <= HOLE.x + 40; x += 1) {
+        for (const y of [52, 80]) if (onStone(x, y) && x % 9 !== 0) set(g, x, y, STONE.shade);
+      }
+      break;
+    }
+    case 'Paddy at dusk': {
+      // Rice shoots tuck in where the stones meet the flooded ground.
+      for (let x = HOLE.x - 48; x <= HOLE.x + 48; x += 5) {
+        let bottom = -1;
+        for (let y = WORLD_HEIGHT - 1; y >= 0; y -= 1) if (get(g, x, y)) { bottom = y; break; }
+        if (bottom < 0 || Math.abs(x - HOLE.x) < 16) continue;
+        for (let y = bottom - 3; y <= bottom; y += 1) set(g, x, y, place.hedgeLight);
+        set(g, x + 1, bottom - 4, place.hedgeLight);
+      }
+      break;
     }
   }
 }
@@ -635,9 +736,10 @@ export function buildWorld(seed: string, place: Place, hideout: Hideout): World 
   const ground = emptyGrid(WORLD_WIDTH, WORLD_HEIGHT);
   paintGround(ground, place, random);
   enrichGround(ground, seed, place, 0, 0, WORLD_WIDTH, WORLD_HEIGHT);
-  paintProps(ground, place, random);
   const { body, rimMaterial } = hideoutGrid(hideout, place, random);
   const shell = hideout === 'rocks' ? body : outline(body, place.outline);
+  paintProps(ground, place, random, shell);
+  propShadow(ground, shell, 0, 0, place);
   paintHole(shell, place);
   stamp(ground, outline(shell, place.outline));
   if (isSnowDay(seed)) paintSnow(ground, seed, place, 0, 0, WORLD_WIDTH, WORLD_HEIGHT);
