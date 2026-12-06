@@ -2,6 +2,11 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { getAnswer, getClue } from './puzzle';
 import {
+  clampSpot,
+  defaultSpot,
+  giftChoices,
+  GIFT_AREA,
+  isGift,
   colorDistance,
   evaluateOffer,
   atlasProgress,
@@ -579,5 +584,33 @@ void describe('name refusals and holiday wording', () => {
     assert.equal(specialPhrase('2026-12-24'), 'winter eve visitor');
     assert.equal(specialPhrase('2026-12-31'), 'last visitor of the year');
     assert.equal(specialPhrase('2026-10-31'), 'Halloween visitor');
+  });
+});
+
+void describe('gifts', () => {
+  void it('offers two different gifts, the first from the place, the same for everyone', () => {
+    for (let day = 1; day <= 60; day += 1) {
+      const seed = `2026-10-${String((day % 28) + 1).padStart(2, '0')}`;
+      const [first, second] = giftChoices(seed);
+      assert.ok(isGift(first) && isGift(second));
+      assert.notEqual(first, second);
+      assert.deepEqual(giftChoices(seed), [first, second]);
+    }
+  });
+
+  void it('has a place gift for every place', () => {
+    for (const place of PLACES) {
+      const seed = Array.from({ length: 400 }, (_, index) => `2026-${String((index % 12) + 1).padStart(2, '0')}-${String((index % 28) + 1).padStart(2, '0')}`).find((candidate) => generateDay(candidate).place.name === place.name);
+      if (seed) assert.ok(isGift(giftChoices(seed)[0]));
+    }
+  });
+
+  void it('keeps every spot inside the yard', () => {
+    assert.deepEqual(clampSpot(-50, 999), { x: GIFT_AREA.left, y: GIFT_AREA.bottom - 8 });
+    assert.deepEqual(clampSpot(Number.NaN, Number.NaN), { x: GIFT_AREA.left, y: GIFT_AREA.top });
+    for (let index = 0; index < 40; index += 1) {
+      const spot = defaultSpot(index);
+      assert.deepEqual(clampSpot(spot.x, spot.y), spot);
+    }
   });
 });

@@ -895,6 +895,39 @@
   box-shadow: none;
 }
 
+/* Arranging: the yard takes drags instead of scrolling the page. */
+.yard.is-arranging {
+  outline: var(--border-width) dashed var(--color-ink);
+  outline-offset: var(--space-2);
+}
+
+.yard.is-arranging #home {
+  cursor: grab;
+  touch-action: none;
+}
+
+.yard-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  margin-top: var(--space-3);
+}
+
+.yard-row .caption {
+  flex: 1;
+  margin: 0;
+  text-align: left;
+}
+
+.yard-arrange {
+  flex: none;
+}
+
+/* The way Home after a win, when a gift is waiting: a full button. */
+.result-footer .actions .home-gift {
+  margin: 0;
+}
+
 .segments {
   display: flex;
   margin: var(--space-7) 0 var(--space-6);
@@ -1292,6 +1325,37 @@ button.guide-row:focus-visible {
 /* ------------------------------------------------------------------ */
 
 @media (min-width: 640px) and (min-aspect-ratio: 1/1) {
+  /* Home open: the stage shows your yard, big enough to decorate. */
+  .stage.is-home .scene-frame,
+  .stage.is-home .status {
+    display: none;
+  }
+
+  .stage.is-home .home-stage {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--space-5);
+    min-height: 0;
+    padding: var(--space-6);
+    background: var(--color-paper-deep);
+  }
+
+  .stage.is-home .yard {
+    width: 100%;
+    max-height: 100%;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .stage.is-home .yard-row {
+    margin: 0;
+  }
+
+  .stage.is-home ~ .board .segments {
+    margin-top: 0;
+  }
+
   .shell {
     --pad: var(--space-7);
     --gap: var(--space-7);

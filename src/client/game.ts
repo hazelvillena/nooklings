@@ -48,12 +48,20 @@ import {
   type Nickname,
   type PuzzleResponse,
   type Reaction,
+  defaultSpot,
+  giftChoices,
+  isGift,
+  GIFT_LABELS,
+  TINTED_GIFTS,
+  type Gift,
+  type Yard,
 } from '../shared/nooklings';
 import { exitExpandedMode, navigateTo } from '@devvit/web/client';
 import { creatureGrid, gridCanvas, lureGrid, silhouette } from './pixels';
 import { Scene } from './scene';
 import { atlasSummary, placePicture, renderAtlas } from './atlas';
-import { HOME_CAPACITY, HomeScene, type Friend } from './home';
+import { HOME_CAPACITY, HomeScene, type Friend, type Keepsake } from './home';
+import { giftGrid } from './decor';
 import { journeys } from './journeys';
 import { h, query, replay } from './design/dom';
 import { haptic, motion, wait } from './design/motion';
@@ -114,6 +122,14 @@ const els = {
   home: $<HTMLCanvasElement>('#home'),
   homeCaption: $<HTMLParagraphElement>('#home-caption'),
   homeButton: $<HTMLButtonElement>('#home-button'),
+  giftOffer: $<HTMLElement>('#gift-offer'),
+  giftTitle: $<HTMLHeadingElement>('#gift-title'),
+  giftChoices: $<HTMLDivElement>('#gift-choices'),
+  giftMore: $<HTMLParagraphElement>('#gift-more'),
+  giftError: $<HTMLParagraphElement>('#gift-error'),
+  arrangeButton: $<HTMLButtonElement>('#arrange-button'),
+  yard: $<HTMLDivElement>('#yard'),
+  homeStage: $<HTMLDivElement>('#home-stage'),
   namingCopy: $<HTMLParagraphElement>('#naming-copy'),
   nameButton: $<HTMLButtonElement>('#name-button'),
   naming: $<HTMLElement>('#naming'),
@@ -1100,6 +1116,10 @@ async function offer(): Promise<void> {
 async function renderRibbons(): Promise<void> {
   els.revealRibbons.replaceChildren();
   const entries = await fetchJournal().catch(() => []);
+  // A new friend brought a gift: the way to Home becomes a real button.
+  const giftWaiting = game.befriended && !yard[puzzle.seed];
+  els.homeButton.textContent = giftWaiting ? `Open Home: ${todayName()} brought you a gift` : 'Visit your home';
+  els.homeButton.className = giftWaiting ? 'button home-gift' : 'link-button';
   const found = discoveriesFor(
     puzzle.seed,
     entries.map((entry) => entry.seed)
@@ -1347,9 +1367,24 @@ async function toggleFlair(): Promise<void> {
   els.rankNext.textContent = message;
 }
 
+/** Your yard: the gift each friend brought and where it stands. */
+let yard: Yard = {};
+
+function readYard(value: unknown): Yard {
+  const result: Yard = {};
+  if (!isRecord(value)) return result;
+  for (const [seed, spot] of Object.entries(value)) {
+    if (isRecord(spot) && isGift(spot.gift) && typeof spot.x === 'number' && typeof spot.y === 'number') {
+      result[seed] = { gift: spot.gift, x: spot.x, y: spot.y };
+    }
+  }
+  return result;
+}
+
 async function fetchJournal(): Promise<JournalEntry[]> {
   const reply = await api('/journal');
   wearingFlair = isRecord(reply) && reply.flair === true;
+  yard = readYard(isRecord(reply) ? reply.yard : undefined);
   subGuide = isRecord(reply) && Array.isArray(reply.guide) ? reply.guide.filter(isGuideEntry) : [];
   return isRecord(reply) && Array.isArray(reply.entries) ? reply.entries.filter(isJournalEntry) : [];
 }
@@ -1425,13 +1460,28 @@ function renderHome(entries: readonly JournalEntry[]): void {
   const visited = atlasProgress(entries.map((entry) => entry.seed))
     .filter((progress) => progress.visits > 0)
     .map((progress) => progress.place);
-  homeScene ??= new HomeScene(els.home, (friend) => {
-    els.homeCaption.textContent = friendLine(friend);
-    sound.loves();
-    haptic(8);
+  homeScene ??= new HomeScene(els.home, {
+    onTap: (friend) => {
+      els.homeCaption.textContent = friendLine(friend);
+      sound.loves();
+      haptic(8);
+    },
+    onMove: (keepsake) => {
+      const spot = yard[keepsake.seed];
+      if (!spot) return;
+      yard[keepsake.seed] = { ...spot, x: keepsake.x, y: keepsake.y };
+      movedKeepsakes.add(keepsake.seed);
+    },
+    onSelect: (keepsake) => {
+      els.homeCaption.textContent = keepsakeLine(keepsake);
+      sound.tap();
+    },
   });
   homeScene.set(friends, visited);
+  homeScene.setKeepsakes(keepsakesFor(entries));
   homeScene.start();
+  renderGiftOffer(entries);
+  els.arrangeButton.hidden = Object.keys(yard).length === 0;
   const arrived = friends.find((friend) => friend.isNew);
   const sighted = !arrived && newFriendSeed ? entries.find((entry) => entry.seed === newFriendSeed && !entry.befriended) : undefined;
   if (arrived) els.homeCaption.textContent = `${arrived.name} moved in! Tap a friend to say hi.`;
@@ -1441,7 +1491,138 @@ function renderHome(entries: readonly JournalEntry[]): void {
     const extra = friends.length > HOME_CAPACITY ? ` (${HOME_CAPACITY} are out in the yard today.)` : '';
     els.homeCaption.textContent = `${friends.length} ${friends.length === 1 ? 'friend lives' : 'friends live'} here. Tap one to say hi.${extra}`;
   }
+  if (newGiftSeed) {
+    const keepsake = keepsakesFor(entries).find((item) => item.seed === newGiftSeed);
+    if (keepsake) els.homeCaption.textContent = `${keepsakeLine(keepsake)} Tap Arrange to move it anywhere.`;
+  }
   newFriendSeed = undefined;
+  newGiftSeed = undefined;
+}
+
+/* Gifts and arranging ------------------------------------------------- */
+
+/** Seed of the friend whose gift was just picked, so it hops in once. */
+let newGiftSeed: string | undefined;
+/** Keepsakes moved while arranging, saved when you press Done. */
+const movedKeepsakes = new Set<string>();
+let arranging = false;
+
+function friendName(entry: Pick<JournalEntry, 'seed' | 'nickname'>): string {
+  return entry.nickname ?? generateDay(entry.seed).creature.name;
+}
+
+function keepsakeLine(keepsake: Keepsake): string {
+  const entry = journalCache.find((item) => item.seed === keepsake.seed);
+  const name = entry ? friendName(entry) : 'A friend';
+  return `${GIFT_LABELS[keepsake.gift]}, a gift from ${name}.`;
+}
+
+let journalCache: readonly JournalEntry[] = [];
+
+function keepsakesFor(entries: readonly JournalEntry[]): Keepsake[] {
+  return entries
+    .filter((entry) => entry.befriended && yard[entry.seed])
+    .flatMap((entry) => {
+      const spot = yard[entry.seed];
+      if (!spot) return [];
+      const { creature, place } = generateDay(entry.seed);
+      return [{ seed: entry.seed, gift: spot.gift, grid: giftGrid(spot.gift, creature, place), x: spot.x, y: spot.y, isNew: entry.seed === newGiftSeed }];
+    });
+}
+
+/** Friends whose gift is still waiting to be picked, newest first. */
+function waitingGifts(entries: readonly JournalEntry[]): JournalEntry[] {
+  return entries.filter((entry) => entry.befriended && !yard[entry.seed]);
+}
+
+function renderGiftOffer(entries: readonly JournalEntry[]): void {
+  journalCache = entries;
+  const waiting = waitingGifts(entries);
+  const next = waiting[0];
+  els.giftOffer.hidden = !next || arranging;
+  els.giftError.hidden = true;
+  if (!next) return;
+  const { creature, place } = generateDay(next.seed);
+  const name = friendName(next);
+  els.giftTitle.textContent = `${name} brought you a gift`;
+  els.giftChoices.replaceChildren(
+    ...giftChoices(next.seed).map((gift, index) =>
+      h(
+        'button',
+        {
+          className: 'gift-choice',
+          attrs: { type: 'button', 'aria-label': `Keep the ${GIFT_LABELS[gift]}` },
+          on: { click: () => void pickGift(next, gift) },
+        },
+        [
+          gridCanvas(giftGrid(gift, creature, place), 3, GIFT_LABELS[gift]),
+          h('span', { className: 'gift-name', text: GIFT_LABELS[gift] }),
+          h('span', { className: 'gift-from', text: giftOrigin(gift, index, name, place.name) }),
+        ]
+      )
+    )
+  );
+  const more = waiting.length - 1;
+  els.giftMore.hidden = more === 0;
+  els.giftMore.textContent = more === 1 ? 'One more friend has a gift for you after this.' : `${more} more friends have gifts for you after this.`;
+}
+
+/** The first gift comes from where you met; the second is the friend's own pick. */
+function giftOrigin(gift: Gift, index: number, name: string, place: string): string {
+  if (index === 0) return `From ${place}`;
+  return TINTED_GIFTS.includes(gift) ? `In ${name}'s colors` : `${name}'s favorite`;
+}
+
+async function pickGift(entry: JournalEntry, gift: Gift): Promise<void> {
+  const spot = defaultSpot(Object.keys(yard).length);
+  els.giftOffer.setAttribute('aria-busy', 'true');
+  for (const button of els.giftChoices.querySelectorAll('button')) button.disabled = true;
+  try {
+    const reply = await api('/gift', { method: 'POST', body: JSON.stringify({ seed: entry.seed, gift, ...spot }) });
+    const saved = isRecord(reply) && isRecord(reply.spot) ? readYard({ [entry.seed]: reply.spot })[entry.seed] : undefined;
+    yard[entry.seed] = saved ?? { gift, ...spot };
+    newGiftSeed = entry.seed;
+    sound.befriend();
+    haptic([10, 30, 10]);
+    renderHome(journalCache);
+    // Bring the yard into view so the new keepsake is seen landing.
+    els.yard.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  } catch (error) {
+    els.giftError.hidden = false;
+    els.giftError.textContent = error instanceof Error ? error.message : 'Could not keep that gift right now.';
+    for (const button of els.giftChoices.querySelectorAll('button')) button.disabled = false;
+  } finally {
+    els.giftOffer.removeAttribute('aria-busy');
+  }
+}
+
+/** Arrange: drag keepsakes around; Done saves where they stand. */
+function setArranging(on: boolean): void {
+  if (arranging === on) return;
+  arranging = on;
+  els.arrangeButton.textContent = on ? 'Done' : 'Arrange';
+  els.arrangeButton.setAttribute('aria-pressed', String(on));
+  els.arrangeButton.classList.toggle('button-primary', on);
+  els.yard.classList.toggle('is-arranging', on);
+  els.giftOffer.hidden = on || waitingGifts(journalCache).length === 0;
+  homeScene?.setArranging(on);
+  els.homeCaption.textContent = on
+    ? 'Drag a keepsake to move it. With keys: Enter picks one, arrows move it.'
+    : 'Saved. Your yard is just how you left it.';
+  if (on) els.home.focus({ preventScroll: true });
+  else void saveYard();
+}
+
+async function saveYard(): Promise<void> {
+  if (movedKeepsakes.size === 0) return;
+  const moves = Object.fromEntries([...movedKeepsakes].flatMap((seed) => (yard[seed] ? [[seed, { x: yard[seed].x, y: yard[seed].y }]] : [])));
+  movedKeepsakes.clear();
+  try {
+    await api('/yard', { method: 'POST', body: JSON.stringify({ moves }) });
+  } catch {
+    els.homeCaption.textContent = 'Could not save your yard just now. Tap Arrange, then Done, to try again.';
+    for (const seed of Object.keys(moves)) movedKeepsakes.add(seed);
+  }
 }
 
 /** A closer look at one journal card: big art, rarity and the day you met. */
@@ -1727,13 +1908,38 @@ function showView(name: ViewName): void {
   }
 }
 
+/** Same test as the side-by-side layout in game.css. */
+const wideLayout = window.matchMedia('(min-width: 640px) and (min-aspect-ratio: 1/1)');
+/** Where the yard sits in the Home panel, so it can go back there. */
+const homeStageSpot = document.createComment('home stage');
+
+/**
+ * Side by side, the big stage shows your home while Home is open, so the
+ * yard is large enough to decorate. Stacked, the yard stays in the panel.
+ */
+function placeHomeStage(): void {
+  const inStage = wideLayout.matches && !$('#panel-journal').hidden;
+  if (!homeStageSpot.parentNode) els.homeStage.before(homeStageSpot);
+  const stage = $('.stage');
+  if (inStage && els.homeStage.parentElement !== stage) $('#status').before(els.homeStage);
+  if (!inStage && els.homeStage.parentElement === stage) homeStageSpot.after(els.homeStage);
+  stage.classList.toggle('is-home', inStage);
+  els.placeName.textContent = inStage ? 'Your home' : placeLabel;
+}
+
+let placeLabel = '';
+
 function showTab(name: TabName): void {
   for (const tab of TABS) {
     $(`#tab-${tab}`).setAttribute('aria-selected', String(tab === name));
     $(`#panel-${tab}`).hidden = tab !== name;
   }
+  placeHomeStage();
   if (name === 'journal') void loadJournal();
-  else homeScene?.stop();
+  else {
+    setArranging(false);
+    homeScene?.stop();
+  }
 }
 
 /** Desktop shortcuts: 1-7 (1-8 on Wild Saturday) pick lures, Backspace takes the last one back, Enter offers. */
@@ -1820,6 +2026,8 @@ function bindControls(): void {
     event.preventDefault();
     void suggestName(els.nameInput.value);
   });
+  els.arrangeButton.addEventListener('click', () => setArranging(!arranging));
+  wideLayout.addEventListener('change', placeHomeStage);
   els.homeButton.addEventListener('click', () => {
     showTab('journal');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1849,7 +2057,8 @@ async function start(): Promise<void> {
     today = generateDay(puzzle.seed);
     const { creature, place, hideout } = today;
     applyTheme(place, creature);
-    els.placeName.textContent = seedDate(puzzle.seed) ? place.name : `Practice · ${place.name}`;
+    placeLabel = seedDate(puzzle.seed) ? place.name : `Practice · ${place.name}`;
+    els.placeName.textContent = placeLabel;
     els.scene.setAttribute('aria-label', `A nookling hiding in ${HIDEOUT_LABELS[hideout]}, ${place.name}`);
     scene = new Scene(els.scene, puzzle.seed, today, puzzle.hedge);
     scene.setReveal(game.finished ? 3 : trustLevel(), true);
@@ -1897,7 +2106,8 @@ async function start(): Promise<void> {
     try {
       const fallback = generateDay(getUtcDate());
       applyTheme(fallback.place, fallback.creature);
-      els.placeName.textContent = fallback.place.name;
+      placeLabel = fallback.place.name;
+      els.placeName.textContent = placeLabel;
       scene = new Scene(els.scene, getUtcDate(), fallback, emptyHedge());
     } catch {
       // The retry below is enough.

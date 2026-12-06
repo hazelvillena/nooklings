@@ -4,6 +4,11 @@
  * NOT shipped to Reddit: Devvit only bundles src/.
  */
 import {
+  clampSpot,
+  defaultSpot,
+  giftChoices,
+  isGift,
+  type Yard,
   createRandom,
   emptyHedge,
   evaluateOffer,
@@ -101,6 +106,18 @@ export function createMockApi(initialSeed = getUtcDate()) {
     { id: 'c', text: "Don't bother with the acorn.", likes: 3, likedByMe: false },
   ];
   let journal = sampleJournal(initialSeed);
+  /** Older friends already brought their gifts; the newest one is still waiting. */
+  const sampleYard = (entries: JournalEntry[]): Yard => {
+    const yard: Yard = {};
+    entries
+      .filter((entry) => entry.befriended)
+      .slice(1)
+      .forEach((entry, index) => {
+        yard[entry.seed] = { gift: giftChoices(entry.seed)[index % 2], ...defaultSpot(index) };
+      });
+    return yard;
+  };
+  let yard = sampleYard(journal);
   let myName: string | null = null;
   let myNameBacked = false;
   let flair = false;
@@ -164,6 +181,7 @@ export function createMockApi(initialSeed = getUtcDate()) {
       topNames = raceFor(next);
       placeVote = placeVoteFor(next);
       journal = sampleJournal(seedDate(next) ?? getUtcDate());
+      yard = sampleYard(journal);
     },
     answer,
     handle(method: string, path: string, input: unknown): MockReply {
@@ -225,7 +243,27 @@ export function createMockApi(initialSeed = getUtcDate()) {
         }
         return ok({ likes: note.likes });
       }
-      if (path === '/api/journal') return ok({ entries: journal, guide: sampleGuide(seedDate(seed) ?? getUtcDate()), flair });
+      if (path === '/api/journal') return ok({ entries: journal, guide: sampleGuide(seedDate(seed) ?? getUtcDate()), flair, yard });
+      if (path === '/api/gift' && method === 'POST') {
+        const get = (name: string): unknown => (typeof input === 'object' && input !== null ? Reflect.get(input, name) : undefined);
+        const friend = get('seed');
+        const gift = get('gift');
+        if (typeof friend !== 'string' || !isGift(gift) || !giftChoices(friend).includes(gift)) return fail(400, 'That gift is not one this friend brought.');
+        if (!journal.some((entry) => entry.seed === friend && entry.befriended)) return fail(404, 'Only friends bring gifts.');
+        if (yard[friend]) return fail(409, 'You already picked this friend’s gift.');
+        yard[friend] = { gift, ...clampSpot(Number(get('x')), Number(get('y'))) };
+        return ok({ spot: yard[friend] });
+      }
+      if (path === '/api/yard' && method === 'POST') {
+        const moves = typeof input === 'object' && input !== null ? Reflect.get(input, 'moves') : undefined;
+        if (typeof moves !== 'object' || moves === null) return fail(400, 'Nothing to move.');
+        for (const [friend, move] of Object.entries(moves)) {
+          const current = yard[friend];
+          if (!current || typeof move !== 'object' || move === null) continue;
+          yard[friend] = { gift: current.gift, ...clampSpot(Number(Reflect.get(move, 'x')), Number(Reflect.get(move, 'y'))) };
+        }
+        return ok({ yard });
+      }
       if (path === '/api/flair' && method === 'POST') {
         flair = typeof input === 'object' && input !== null && Reflect.get(input, 'on') === true;
         return ok({ flair });

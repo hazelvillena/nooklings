@@ -29,6 +29,9 @@ import { finalNames, namesFor, namingUrl, refreshNames, TALLY_MARK, updateTally 
 import {
   addNote,
   addToJournal,
+  chooseGift,
+  getYard,
+  moveGifts,
   bumpStreak,
   dropIntoHedge,
   getGame,
@@ -294,9 +297,16 @@ const GUIDE_LIMIT = 60;
 api.get('/journal', async (c) => {
   const userId = context.userId;
   if (!userId) return c.json({ error: 'Sign in to see your journal.' }, 401);
-  const [entries, names, gold, flair] = await Promise.all([getJournal(userId), finalNames(), goldDays(), redis.get(keys.flair(userId))]);
+  const [entries, names, gold, flair, yard] = await Promise.all([
+    getJournal(userId),
+    finalNames(),
+    goldDays(),
+    redis.get(keys.flair(userId)),
+    getYard(userId),
+  ]);
   return c.json({
     flair: Boolean(flair),
+    yard,
     entries: entries.map((entry) => {
       const nickname = names[entry.seed];
       return {
@@ -311,6 +321,38 @@ api.get('/journal', async (c) => {
       .sort((a, b) => b.seed.localeCompare(a.seed))
       .slice(0, GUIDE_LIMIT),
   });
+});
+
+function field(body: unknown, name: string): unknown {
+  return typeof body === 'object' && body !== null ? Reflect.get(body, name) : undefined;
+}
+
+/** Keep one of the two gifts a new friend brought, at a spot in your yard. */
+api.post('/gift', async (c) => {
+  const userId = context.userId;
+  if (!userId) return c.json({ error: 'Sign in to keep a gift.' }, 401);
+  const body: unknown = await c.req.json().catch(() => ({}));
+  const seed = field(body, 'seed');
+  if (typeof seed !== 'string' || seed.length > 64) return c.json({ error: 'Which friend?' }, 400);
+  const result = await chooseGift(userId, seed, field(body, 'gift'), field(body, 'x'), field(body, 'y'));
+  if ('error' in result) return c.json({ error: result.error }, result.status);
+  return c.json({ spot: result.spot });
+});
+
+/** Save where your keepsakes stand after arranging the yard. */
+api.post('/yard', async (c) => {
+  const userId = context.userId;
+  if (!userId) return c.json({ error: 'Sign in to arrange your yard.' }, 401);
+  const body: unknown = await c.req.json().catch(() => ({}));
+  const raw = field(body, 'moves');
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return c.json({ error: 'Nothing to move.' }, 400);
+  const moves: Record<string, { x: number; y: number }> = {};
+  for (const [seed, move] of Object.entries(raw).slice(0, 200)) {
+    const x = Number(field(move, 'x'));
+    const y = Number(field(move, 'y'));
+    if (Number.isFinite(x) && Number.isFinite(y)) moves[seed] = { x, y };
+  }
+  return c.json({ yard: await moveGifts(userId, moves) });
 });
 
 /** Say so on the pinned comment when the sub reaches today's goal. Best effort. */

@@ -1,5 +1,5 @@
-import { createRandom, hashString, type Creature, type Place } from '../shared/nooklings';
-import { CREATURE_SIZE, creatureGrid, drawGrid, type Expression } from './pixels';
+import { clampSpot, createRandom, hashString, type Creature, type Gift, type Place } from '../shared/nooklings';
+import { CREATURE_SIZE, creatureGrid, drawGrid, type Expression, type Grid } from './pixels';
 import { buildHome, WORLD_HEIGHT, WORLD_WIDTH } from './world';
 
 /**
@@ -11,6 +11,18 @@ import { buildHome, WORLD_HEIGHT, WORLD_WIDTH } from './world';
  * static ground cached once, sprites cached per scale.
  */
 export type Friend = { seed: string; creature: Creature; name: string; met: string; place: string; isNew: boolean };
+
+/** A keepsake a friend brought, standing in the yard (top-left, art pixels). */
+export type Keepsake = { seed: string; gift: Gift; grid: Grid; x: number; y: number; isNew?: boolean };
+
+/** Arranging: keepsakes can be dragged; friends hold still. */
+export type HomeEvents = {
+  onTap: (friend: Friend) => void;
+  /** A keepsake was dropped somewhere new. */
+  onMove?: (keepsake: Keepsake) => void;
+  /** Keyboard arranging picked another keepsake. */
+  onSelect?: (keepsake: Keepsake) => void;
+};
 
 /** Most friends shown at once; the rest are in the journal. */
 export const HOME_CAPACITY = 12;
@@ -35,6 +47,9 @@ const HEART_PIXELS: readonly (readonly [number, number])[] = [
   [2, 4], [3, 4], [4, 4],
   [3, 5],
 ];
+
+const ARRANGE_STEP = 2;
+const WELCOME_MS = 1600;
 
 type Walker = {
   friend: Friend;
@@ -63,6 +78,11 @@ export class HomeScene {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly random = createRandom(hashString('home-walk'));
   private walkers: Walker[] = [];
+  private keepsakes: Keepsake[] = [];
+  private arranging = false;
+  private selected: Keepsake | undefined;
+  private drag: { keepsake: Keepsake; dx: number; dy: number; pointer: number; moved: boolean } | undefined;
+  private welcomeUntil = 0;
   private ground: HTMLCanvasElement | undefined;
   private readonly sprites = new Map<string, HTMLCanvasElement>();
   private scale = 1;
@@ -73,14 +93,116 @@ export class HomeScene {
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
-    private readonly onTap: (friend: Friend) => void
+    private readonly events: HomeEvents
   ) {
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Canvas is not available.');
     this.ctx = ctx;
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(canvas);
-    canvas.addEventListener('pointerdown', (event) => this.tap(event));
+    canvas.addEventListener('pointerdown', (event) => this.pointerDown(event));
+    canvas.addEventListener('pointermove', (event) => this.pointerMove(event));
+    canvas.addEventListener('pointerup', (event) => this.pointerUp(event));
+    canvas.addEventListener('pointercancel', (event) => this.pointerUp(event));
+    canvas.addEventListener('keydown', (event) => this.key(event));
+  }
+
+  /** The keepsakes friends brought, where they stand. */
+  setKeepsakes(keepsakes: readonly Keepsake[]): void {
+    this.keepsakes = keepsakes.map((keepsake) => ({ ...keepsake }));
+    if (this.keepsakes.some((keepsake) => keepsake.isNew)) this.welcomeUntil = performance.now() + WELCOME_MS;
+    this.selected = this.keepsakes.find((keepsake) => keepsake.seed === this.selected?.seed);
+    this.sprites.clear();
+    this.draw(performance.now());
+  }
+
+  /** Turn arranging on or off. While on, keepsakes drag and friends stand still. */
+  setArranging(on: boolean): void {
+    this.arranging = on;
+    this.drag = undefined;
+    this.selected = on ? (this.selected ?? this.keepsakes[this.keepsakes.length - 1]) : undefined;
+    this.canvas.tabIndex = on ? 0 : -1;
+    this.draw(performance.now());
+  }
+
+  private artPoint(event: PointerEvent): [number, number] {
+    const rect = this.canvas.getBoundingClientRect();
+    return [((event.clientX - rect.left) / rect.width) * WORLD_WIDTH, ((event.clientY - rect.top) / rect.height) * WORLD_HEIGHT];
+  }
+
+  /** Front-most keepsake under a point: the one drawn last. */
+  private keepsakeAt(x: number, y: number): Keepsake | undefined {
+    return [...this.keepsakes]
+      .sort((a, b) => b.y + rows(b.grid) - (a.y + rows(a.grid)))
+      .find((keepsake) => x >= keepsake.x && x <= keepsake.x + cols(keepsake.grid) && y >= keepsake.y && y <= keepsake.y + rows(keepsake.grid));
+  }
+
+  private pointerDown(event: PointerEvent): void {
+    if (!this.arranging) {
+      this.tap(event);
+      return;
+    }
+    const [x, y] = this.artPoint(event);
+    const hit = this.keepsakeAt(x, y);
+    if (!hit) return;
+    event.preventDefault();
+    this.canvas.setPointerCapture(event.pointerId);
+    this.selected = hit;
+    // Picked up: it comes to the front of its row while it moves.
+    this.drag = { keepsake: hit, dx: x - hit.x, dy: y - hit.y, pointer: event.pointerId, moved: false };
+    this.draw(performance.now());
+  }
+
+  private pointerMove(event: PointerEvent): void {
+    const drag = this.drag;
+    if (!drag || event.pointerId !== drag.pointer) return;
+    const [x, y] = this.artPoint(event);
+    const spot = this.fit(drag.keepsake, x - drag.dx, y - drag.dy);
+    if (spot.x === drag.keepsake.x && spot.y === drag.keepsake.y) return;
+    drag.keepsake.x = spot.x;
+    drag.keepsake.y = spot.y;
+    drag.moved = true;
+    if (!this.running) this.draw(performance.now());
+  }
+
+  private pointerUp(event: PointerEvent): void {
+    const drag = this.drag;
+    if (!drag || event.pointerId !== drag.pointer) return;
+    this.drag = undefined;
+    if (drag.moved) this.events.onMove?.(drag.keepsake);
+    else this.events.onSelect?.(drag.keepsake);
+    this.draw(performance.now());
+  }
+
+  /** Arrow keys nudge the picked keepsake; Enter or Space picks the next one. */
+  private key(event: KeyboardEvent): void {
+    if (!this.arranging || this.keepsakes.length === 0) return;
+    const moves: Record<string, [number, number]> = {
+      ArrowLeft: [-ARRANGE_STEP, 0],
+      ArrowRight: [ARRANGE_STEP, 0],
+      ArrowUp: [0, -ARRANGE_STEP],
+      ArrowDown: [0, ARRANGE_STEP],
+    };
+    const move = moves[event.key];
+    if (move && this.selected) {
+      event.preventDefault();
+      const spot = this.fit(this.selected, this.selected.x + move[0], this.selected.y + move[1]);
+      this.selected.x = spot.x;
+      this.selected.y = spot.y;
+      this.events.onMove?.(this.selected);
+    } else if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      const index = this.selected ? this.keepsakes.indexOf(this.selected) : -1;
+      this.selected = this.keepsakes[(index + 1) % this.keepsakes.length];
+      if (this.selected) this.events.onSelect?.(this.selected);
+    } else return;
+    this.draw(performance.now());
+  }
+
+  /** Keep a keepsake fully inside the yard. */
+  private fit(keepsake: Keepsake, x: number, y: number): { x: number; y: number } {
+    const spot = clampSpot(x, y);
+    return { x: Math.min(spot.x, WORLD_WIDTH - cols(keepsake.grid)), y: Math.min(spot.y, WORLD_HEIGHT - rows(keepsake.grid)) };
   }
 
   /** Replace who lives here and which keepsakes stand around. */
@@ -141,6 +263,16 @@ export class HomeScene {
     this.draw(performance.now());
   }
 
+  private keepsakeSprite(keepsake: Keepsake): HTMLCanvasElement {
+    const key = `gift:${keepsake.seed}:${keepsake.gift}`;
+    const cached = this.sprites.get(key);
+    if (cached) return cached;
+    const [canvas, ctx] = layer(Math.ceil(cols(keepsake.grid) * this.scale), Math.ceil(rows(keepsake.grid) * this.scale));
+    drawGrid(ctx, keepsake.grid, 0, 0, { scale: this.scale });
+    this.sprites.set(key, canvas);
+    return canvas;
+  }
+
   private sprite(friend: Friend, expression: Expression, flip: boolean): HTMLCanvasElement {
     const key = `${friend.seed}:${expression}:${flip ? 'l' : 'r'}`;
     const cached = this.sprites.get(key);
@@ -167,7 +299,7 @@ export class HomeScene {
     if (!hit) return;
     hit.cheerUntil = performance.now() + CHEER_MS;
     hit.restUntil = hit.cheerUntil;
-    this.onTap(hit.friend);
+    this.events.onTap(hit.friend);
     if (!this.running) this.draw(performance.now());
   }
 
@@ -210,7 +342,7 @@ export class HomeScene {
 
   private frame(now: number): void {
     if (!this.running) return;
-    if (!reducedMotion() && now - this.lastStep > STEP_MS) {
+    if (!reducedMotion() && !this.arranging && now - this.lastStep > STEP_MS) {
       this.lastStep = now;
       this.step(now);
     }
@@ -223,7 +355,17 @@ export class HomeScene {
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     if (this.ground) ctx.drawImage(this.ground, 0, 0);
     const still = reducedMotion();
-    for (const walker of [...this.walkers].sort((a, b) => a.y - b.y)) {
+    // Friends and keepsakes share one depth order: whatever stands lower is in front.
+    const scenery = [
+      ...this.keepsakes.map((keepsake) => ({ bottom: keepsake.y + rows(keepsake.grid), keepsake })),
+      ...this.walkers.map((walker) => ({ bottom: walker.y + CREATURE_SIZE, walker })),
+    ].sort((a, b) => a.bottom - b.bottom);
+    for (const item of scenery) {
+      if ('keepsake' in item) {
+        this.drawKeepsake(item.keepsake, now, still);
+        continue;
+      }
+      const { walker } = item;
       const cheering = now < walker.cheerUntil;
       const moving = now >= walker.restUntil && (walker.x !== walker.targetX || walker.y !== walker.targetY);
       const bob = still ? 0 : cheering ? -Math.abs(Math.round(Math.sin(now / 90) * 3)) : moving && Math.floor(now / 260 + walker.phase * 4) % 2 ? -1 : 0;
@@ -249,4 +391,43 @@ export class HomeScene {
       }
     }
   }
+
+  private drawKeepsake(keepsake: Keepsake, now: number, still: boolean): void {
+    const { ctx, scale } = this;
+    const width = cols(keepsake.grid);
+    const height = rows(keepsake.grid);
+    // A just-picked gift drops in with a little hop.
+    const welcome = keepsake.isNew && now < this.welcomeUntil && !still ? Math.round(Math.abs(Math.sin(((this.welcomeUntil - now) / WELCOME_MS) * Math.PI * 3)) * -4) : 0;
+    const lifted = this.drag?.keepsake === keepsake ? -2 : 0;
+    ctx.fillStyle = 'rgb(0 0 0 / 0.16)';
+    ctx.beginPath();
+    ctx.ellipse((keepsake.x + width / 2) * scale, (keepsake.y + height - 1.5) * scale, (width / 2 - 1) * scale, 2 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.drawImage(this.keepsakeSprite(keepsake), Math.round(keepsake.x * scale), Math.round((keepsake.y + welcome + lifted) * scale));
+    if (!this.arranging) return;
+    // Arranging: every keepsake gets a dashed frame; the picked one a solid one.
+    const picked = keepsake === this.selected;
+    ctx.save();
+    ctx.strokeStyle = picked ? '#fffaf0' : '#1d1a24';
+    ctx.lineWidth = Math.max(1, Math.round(scale / 2));
+    ctx.setLineDash(picked ? [] : [scale * 2, scale * 2]);
+    if (picked) {
+      // The picked one: ink first, light on top, so it reads on any ground.
+      ctx.strokeStyle = '#1d1a24';
+      ctx.lineWidth = Math.max(2, Math.round(scale));
+      ctx.strokeRect(Math.round((keepsake.x - 1) * scale), Math.round((keepsake.y - 1 + lifted) * scale), Math.round((width + 2) * scale), Math.round((height + 2) * scale));
+      ctx.strokeStyle = '#fffaf0';
+      ctx.lineWidth = Math.max(1, Math.round(scale / 2));
+    }
+    ctx.strokeRect(Math.round((keepsake.x - 1) * scale) + 0.5, Math.round((keepsake.y - 1 + lifted) * scale) + 0.5, Math.round((width + 2) * scale), Math.round((height + 2) * scale));
+    ctx.restore();
+  }
+}
+
+function cols(grid: Grid): number {
+  return grid[0]?.length ?? 0;
+}
+
+function rows(grid: Grid): number {
+  return grid.length;
 }

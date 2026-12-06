@@ -1,6 +1,9 @@
 import { redis } from '@devvit/web/server';
 import {
+  clampSpot,
   emptyHedge,
+  giftChoices,
+  isGift,
   isReaction,
   isValidOffer,
   LURES,
@@ -12,6 +15,7 @@ import {
   type OfferResult,
   type PlayerGame,
   type SubGoal,
+  type Yard,
 } from '../../shared/nooklings';
 
 /**
@@ -41,6 +45,8 @@ export const keys = {
   /** Place picks made in the game, added to "Place:" reply upvotes. */
   placeBacks: (postId: string) => `nk:place-backs:${postId}`,
   journal: (userId: string) => `nk:journal:${userId}`,
+  /** Your yard: the gift each friend brought and where it stands, by friend seed. */
+  yard: (userId: string) => `nk:yard:${userId}`,
   /** Set while the player wears their field rank as user flair. */
   flair: (userId: string) => `nk:flair:${userId}`,
   streak: (userId: string) => `nk:streak:${userId}`,
@@ -260,4 +266,53 @@ export async function getPlaceChoices(postId: string): Promise<string[]> {
   if (!raw) return [];
   const value: unknown = JSON.parse(raw);
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+}
+
+/* Home yard ------------------------------------------------------------ */
+
+export async function getYard(userId: string): Promise<Yard> {
+  const hash = await redis.hGetAll(keys.yard(userId));
+  const yard: Yard = {};
+  for (const [seed, raw] of Object.entries(hash)) {
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (isRecord(parsed) && isGift(parsed.gift) && typeof parsed.x === 'number' && typeof parsed.y === 'number') {
+        yard[seed] = { gift: parsed.gift, ...clampSpot(parsed.x, parsed.y) };
+      }
+    } catch {
+      // A broken entry just leaves that friend's gift unpicked.
+    }
+  }
+  return yard;
+}
+
+/**
+ * Keep the gift a friend brought. Only friends you befriended bring one, only
+ * one of their two gifts, and the choice is for keeps. Returns the saved spot,
+ * or a reason it was refused.
+ */
+export async function chooseGift(userId: string, seed: string, gift: unknown, x: unknown, y: unknown): Promise<{ spot: Yard[string] } | { error: string; status: 400 | 404 | 409 }> {
+  if (!isGift(gift) || !giftChoices(seed).includes(gift)) return { error: 'That gift is not one this friend brought.', status: 400 };
+  const raw = await redis.hGet(keys.journal(userId), seed);
+  const entry: unknown = raw ? JSON.parse(raw) : undefined;
+  if (!isRecord(entry) || entry.befriended === false) return { error: 'Only friends bring gifts.', status: 404 };
+  if (await redis.hGet(keys.yard(userId), seed)) return { error: 'You already picked this friend’s gift.', status: 409 };
+  const spot = { gift, ...clampSpot(Number(x), Number(y)) };
+  await redis.hSet(keys.yard(userId), { [seed]: JSON.stringify(spot) });
+  return { spot };
+}
+
+/** Move gifts already in the yard. Unknown friends are ignored. */
+export async function moveGifts(userId: string, moves: Record<string, { x: number; y: number }>): Promise<Yard> {
+  const yard = await getYard(userId);
+  const changed: Record<string, string> = {};
+  for (const [seed, move] of Object.entries(moves)) {
+    const current = yard[seed];
+    if (!current) continue;
+    const next = { gift: current.gift, ...clampSpot(move.x, move.y) };
+    yard[seed] = next;
+    changed[seed] = JSON.stringify(next);
+  }
+  if (Object.keys(changed).length) await redis.hSet(keys.yard(userId), changed);
+  return yard;
 }

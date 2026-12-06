@@ -15,3 +15,4 @@ export * from './random';
 export * from './api';
 export * from './atlas';
 export * from './naming';
+export * from './gifts';

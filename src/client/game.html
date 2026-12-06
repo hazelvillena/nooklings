@@ -146,10 +146,25 @@
         </div>
 
         <div class="panel" role="tabpanel" id="panel-journal" aria-labelledby="tab-journal" hidden>
-          <div class="frame yard">
-            <canvas id="home" class="pixel" role="img" aria-label="Your home, where your nookling friends live"></canvas>
+          <!-- A new friend brought a gift: pick one of two for the yard. -->
+          <section class="gift-offer" id="gift-offer" aria-labelledby="gift-title" hidden>
+            <h3 class="gift-title" id="gift-title"></h3>
+            <p class="gift-copy" id="gift-copy">Pick one for your yard. You can move it anywhere after.</p>
+            <div class="gift-choices" id="gift-choices"></div>
+            <p class="gift-more" id="gift-more" hidden></p>
+            <p class="error" id="gift-error" hidden></p>
+          </section>
+
+          <!-- The yard. On wide screens it moves into the stage while Home is open. -->
+          <div class="home-stage" id="home-stage">
+            <div class="frame yard" id="yard">
+              <canvas id="home" class="pixel" role="img" aria-label="Your home, where your nookling friends live"></canvas>
+            </div>
+            <div class="yard-row">
+              <p class="caption" id="home-caption" aria-live="polite"></p>
+              <button class="button yard-arrange" id="arrange-button" type="button" aria-pressed="false" hidden>Arrange</button>
+            </div>
           </div>
-          <p class="caption" id="home-caption" aria-live="polite"></p>
 
           <div class="segments" role="tablist" aria-label="Your collections">
             <button class="segment" role="tab" id="seg-friends" aria-selected="true" aria-controls="view-friends">Friends <span class="count" id="count-nooklings"></span></button>

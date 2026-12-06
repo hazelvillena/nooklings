@@ -60,6 +60,7 @@ Nooklings is a single puzzle that the whole subreddit plays at once, so each vis
 ## Your Home and collections
 
 - **Home** is a little meadow around a big old stump where every friend you've made wanders about. Tap one to say hi. Each place you visit leaves a keepsake there.
+- **Gifts.** Every friend brings you a gift: pick one of two keepsakes (one from where you met, one in the friend's own colors), then tap **Arrange** and drag it anywhere in your yard. No two yards look alike.
 - **Friends:** every nookling is built from parts (8 bodies, 17 crowns, 10 patterns, 5 eye styles, 5 tails, 8 color families), so no two look alike. Legendary ones sparkle.
 - **Places:** 13 places with 3 nooks each. Find all three in a place to earn its hand-drawn postcard.
 - **The sub's field guide** lists every nookling the sub has named, newest first.
