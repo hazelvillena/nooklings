@@ -16,7 +16,6 @@ import {
   twistFor,
   TWISTS,
   arrivalLabel,
-  pickedPlace,
   seedDate,
   specialDay,
   specialPhrase,
@@ -569,12 +568,45 @@ function renderHistory(): void {
   els.history.replaceChildren(...game.rows.map((row, index) => historyRow(row, index)));
 }
 
-/** Small lure icons in order, e.g. for the answer after a miss. */
-function lureRow(lures: readonly Lure[]): HTMLElement[] {
-  return lures.flatMap((lure, index) => [
-    ...(index ? [h('span', { className: 'arrow', text: '→' })] : []),
-    h('span', { className: 'lure-chip' }, [gridCanvas(lureGrid(lure), 2, LURE_LABELS[lure]), h('span', { text: LURE_LABELS[lure] })]),
-  ]);
+/**
+ * On a phone the page itself scrolls: while more is below, a soft shade sits
+ * on the bottom edge, with a small "more below" tab until the first scroll.
+ */
+function watchPageScroll(): void {
+  const cue = $('#page-more');
+  const update = (): void => {
+    const root = document.scrollingElement ?? document.documentElement;
+    const more = root.scrollHeight - (window.scrollY + window.innerHeight) > 24;
+    cue.classList.toggle('is-on', more && !document.querySelector('dialog[open]'));
+  };
+  window.addEventListener(
+    'scroll',
+    () => {
+      if (window.scrollY > 40) cue.classList.add('is-seen');
+      update();
+    },
+    { passive: true }
+  );
+  window.addEventListener('resize', update);
+  new ResizeObserver(update).observe(document.body);
+  new MutationObserver(update).observe(document.body, { attributes: true, subtree: true, attributeFilter: ['open', 'hidden'] });
+  update();
+}
+
+/** What it wanted: one numbered card per spot, sharing the full width. */
+function answerCards(line: HTMLElement, answer: readonly Lure[], scale: number): void {
+  line.classList.add('answer-line');
+  line.style.setProperty('--spots', String(answer.length));
+  line.replaceChildren(
+    h('span', { className: 'answer-label', text: 'It wanted, in this order' }),
+    ...answer.map((lure, index) =>
+      h('span', { className: 'answer-chip' }, [
+        h('span', { className: 'answer-spot', text: String(index + 1) }),
+        gridCanvas(lureGrid(lure), scale, LURE_LABELS[lure]),
+        h('span', { text: LURE_LABELS[lure] }),
+      ])
+    )
+  );
 }
 
 function renderShare(): void {
@@ -599,20 +631,7 @@ function renderResult(celebrate = false): void {
 
   const answer = puzzle.answer;
   els.answerLine.hidden = game.befriended || !answer;
-  if (!game.befriended && answer) {
-    // One card per spot, sharing the full width, so the order reads at a glance.
-    els.answerLine.style.setProperty('--spots', String(answer.length));
-    els.answerLine.replaceChildren(
-      h('span', { className: 'answer-label', text: 'It wanted, in this order' }),
-      ...answer.map((lure, index) =>
-        h('span', { className: 'answer-chip' }, [
-          h('span', { className: 'answer-spot', text: String(index + 1) }),
-          gridCanvas(lureGrid(lure), 3, LURE_LABELS[lure]),
-          h('span', { text: LURE_LABELS[lure] }),
-        ])
-      )
-    );
-  }
+  if (!game.befriended && answer) answerCards(els.answerLine, answer, 3);
   renderShare();
   const stats = puzzle.stats;
   const streak = puzzle.streak > 1 ? ` ${puzzle.streak}-day streak!` : '';
@@ -621,7 +640,7 @@ function renderResult(celebrate = false): void {
     els.resultCopy.textContent = `In ${game.rows.length} of ${maxTries()} offers.${streak}`;
   } else {
     els.resultTitle.textContent = `${todayName()} slipped away`;
-    els.resultCopy.textContent = 'Out of offers for today. It’s saved in Home as spotted.';
+    els.resultCopy.textContent = 'Saved in Home as spotted. Tomorrow brings a new one.';
   }
 
   // One row per offer count, then X for visitors it never trusted.
@@ -751,8 +770,8 @@ function renderSubGoal(): void {
   els.subGoalCopy.replaceChildren(
     goldChip(),
     ...(met
-      ? [h('strong', { text: 'Sub goal reached!' }), ` Today's card is gold for everyone in ${sub}.`]
-      : [h('strong', { text: `Sub goal: ${friends}/${target} friends today.` }), ` At ${target}, today's card turns gold for everyone.`])
+      ? [h('strong', { text: 'Sub goal reached!' }), ` Gold card for all of ${sub}.`]
+      : [h('strong', { text: `Sub goal ${friends}/${target}` }), ` friends today · gold card for all`])
   );
   els.reveal.classList.toggle('is-gold', met);
 }
@@ -794,10 +813,8 @@ function renderNaming(): void {
     );
   } else {
     els.namingCopy.replaceChildren(
-      h('strong', { text: species }),
-      puzzle.topNames.length
-        ? ` is only its field name. Back a favorite or suggest one; the top name at ${arrivalLabel()} sticks.`
-        : ` is only its field name. Suggest one; the top name at ${arrivalLabel()} sticks.`
+      puzzle.topNames.length ? `Back a favorite or suggest one. ` : `Give ${species} a real name. `,
+      h('span', { className: 'help-soft', text: `Top name at ${arrivalLabel()} sticks.` })
     );
   }
   // Your own suggestion always shows, even before it climbs into the top three.
@@ -831,7 +848,7 @@ function renderNaming(): void {
   renderPlaceVote();
   renderSubSteps();
   els.nameButton.hidden = puzzle.namingUrl === '';
-  els.nameButton.textContent = nickname?.final ? 'See the naming thread' : 'See every suggestion in the comments';
+  els.nameButton.textContent = nickname?.final ? 'See the naming thread' : 'All suggestions in the comments';
 }
 
 /** The sub picks where tomorrow's nookling hides, with "Place: X" replies. */
@@ -951,11 +968,7 @@ function renderNextStep(): void {
   els.joinButton.hidden = !canJoin;
   els.joinButton.textContent = `Join r/${puzzle.subreddit}`;
   const paint = () => {
-    els.tomorrow.replaceChildren(
-      'Next nookling in ',
-      h('strong', { className: 'countdown', text: untilNext() }),
-      canJoin ? ` (${arrivalLabel()}). Join to see it in your feed.` : ` (${arrivalLabel()}). See you then!`
-    );
+    els.tomorrow.replaceChildren('Next nookling at ', h('strong', { className: 'countdown', text: arrivalLabel() }), ` · in ${untilNext()}`);
   };
   paint();
   window.clearInterval(countdownTimer);
@@ -1333,27 +1346,27 @@ function showFinish(befriended: boolean): void {
   $('#finish-kicker').textContent = befriended ? 'NEW FRIEND' : 'SPOTTED';
   els.finish.classList.toggle('is-spotted', !befriended);
   els.finish.dataset.rarity = creature.rarity;
-  $('#finish-art').replaceChildren(gridCanvas(creatureGrid(creature, befriended ? 'loves' : 'idle'), 4, creature.name));
+  $('#finish-art').replaceChildren(gridCanvas(creatureGrid(creature, befriended ? 'loves' : 'idle'), 3, creature.name));
   $('#finish-title').textContent = befriended ? `${todayName()} is your friend!` : `${todayName()} slipped away`;
   const sub = $('#finish-sub');
+  sub.classList.remove('answer-line');
+  sub.style.removeProperty('--spots');
   if (befriended) {
-    sub.textContent = `You won its trust in ${tries} ${tries === 1 ? 'offer' : 'offers'}.${puzzle.streak > 1 ? ` ${puzzle.streak}-day streak!` : ''}`;
+    sub.textContent = `In ${tries} ${tries === 1 ? 'offer' : 'offers'}.${puzzle.streak > 1 ? ` ${puzzle.streak}-day streak!` : ''}`;
   } else if (puzzle.answer) {
-    sub.replaceChildren(h('span', { className: 'answer-label', text: 'It wanted' }), ...lureRow(puzzle.answer));
+    answerCards(sub, puzzle.answer, 2);
   } else {
     sub.textContent = 'Out of offers for today.';
   }
   const same = befriended ? (distribution[tries - 1] ?? 0) : players - friends;
+  // Two small tiles side by side: a number, then a few words.
   const stat = (value: number, label: string, mine: boolean): HTMLElement =>
-    h('div', { className: `finish-stat${mine ? ' is-mine' : ''}` }, [
-      h('dt', { text: `${value}%` }),
-      h('dd', {}, [h('span', { text: label }), h('span', { className: 'meter-track' }, [h('span', { className: 'meter-fill', style: { '--value': `${value}%` } })])]),
-    ]);
+    h('div', { className: `finish-stat${mine ? ' is-mine' : ''}` }, [h('dt', { text: `${value}%` }), h('dd', { text: label })]);
   $('#finish-stats').replaceChildren(
-    stat(shareOf(friends, players), `of today's ${players} ${players === 1 ? 'visitor' : 'visitors'} made friends with it`, false),
+    stat(shareOf(friends, players), `of ${players} ${players === 1 ? 'visitor' : 'visitors'} made friends`, false),
     befriended
-      ? stat(shareOf(same, players), same <= 1 ? `did it in ${tries}. You're the first!` : `did it in ${tries} ${tries === 1 ? 'offer' : 'offers'}, like you`, true)
-      : stat(shareOf(same, players), same <= 1 ? 'missed it so far: only you' : 'missed it too, like you', true)
+      ? stat(shareOf(same, players), same <= 1 ? `did it in ${tries}: you're first!` : `did it in ${tries}, like you`, true)
+      : stat(shareOf(same, players), same <= 1 ? 'missed it: only you so far' : 'missed it too, like you', true)
   );
   // Your part in the sub's goal, and the gold card it unlocks for everyone.
   const goal = puzzle.goal;
@@ -1362,8 +1375,8 @@ function showFinish(befriended: boolean): void {
   goalLine.replaceChildren(
     goldChip(),
     goal.met
-      ? `The sub reached its goal: today's card is gold for everyone!`
-      : `+1 for the sub: ${friends}/${goal.target} friends today. At ${goal.target}, today's card turns gold for everyone.`
+      ? `Sub goal reached: gold card for all!`
+      : `+1 for the sub goal: ${friends}/${goal.target} today`
   );
   // One main next step: a friend's gift (it lives in Home), else Share.
   const gift = $<HTMLButtonElement>('#finish-gift');
@@ -2317,6 +2330,7 @@ function bindControls(): void {
       // Not in an expanded Reddit view (e.g. the preview); nothing to close.
     }
   });
+  watchPageScroll();
   $('#intro-close').addEventListener('click', closeIntro);
   $('#finish-x').addEventListener('click', closeFinish);
   $('#finish-close').addEventListener('click', closeFinish);
@@ -2432,24 +2446,20 @@ async function start(): Promise<void> {
     renderTwist();
     renderAll();
 
-    const visitors = puzzle.stats.players;
     const twist = twistFor(puzzle.seed);
     if (game.befriended) setStatus(`${todayName()} is your friend. A new one arrives at ${arrivalLabel()}.`);
     else if (game.finished) setStatus(`${todayName()} is hiding again. A new one arrives at ${arrivalLabel()}.`);
     else if (game.rows.length) setStatus(`${todayName()} is still watching you. ${maxTries() - game.rows.length} offers left.`);
     else {
-      // One opening line: what's special today, where the sub sent you, and
-      // how many have visited. Plain days also carry yesterday's name.
+      // One short line, so the scene keeps its room: what's there, then what
+      // to do. The sub's pick, visitors and yesterday's name live on the feed
+      // card and in the result instead.
       const opener = specialDay(puzzle.seed)
-        ? `A ${specialPhrase(puzzle.seed) ?? ''} is hiding today, and it's legendary.${twist !== 'none' ? ` ${TWISTS[twist].name}: ${TWISTS[twist].short}` : ''}`
+        ? `A legendary ${specialPhrase(puzzle.seed) ?? 'nookling'} is hiding!`
         : twist !== 'none'
           ? `${TWISTS[twist].name}! ${TWISTS[twist].short}`
           : `Something is hiding in ${HIDEOUT_LABELS[hideout]}.`;
-      const sent = pickedPlace(puzzle.seed) ? ` The sub voted you to the ${place.name.toLowerCase()}.` : '';
-      const pick = ` Pick ${slots()} lures to start.`;
-      const ghosts = visitors ? ` ${visitors} ${visitors === 1 ? 'visitor has' : 'visitors have'} tried today.${pick}` : ` You are the first visitor today.${pick}`;
-      const named = puzzle.yesterday && twist === 'none' && !specialDay(puzzle.seed) ? ` Yesterday's ${puzzle.yesterday.species} is now ${puzzle.yesterday.name}.` : '';
-      setStatus(`${opener}${sent}${ghosts}${named}`);
+      setStatus(`${opener} Pick ${slots()} lures.`);
     }
 
     // Twist days reopen the how-to once, so the changed rule is never a surprise.
