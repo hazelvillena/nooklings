@@ -62,6 +62,7 @@ import { Scene } from './scene';
 import { atlasSummary, placePicture, renderAtlas } from './atlas';
 import { HOME_CAPACITY, HomeScene, type Friend, type Keepsake } from './home';
 import { giftGrid } from './decor';
+import { iconGrid, type FactIcon } from './icons';
 import { journeys } from './journeys';
 import { h, query, replay } from './design/dom';
 import { haptic, motion, wait } from './design/motion';
@@ -115,6 +116,8 @@ const els = {
   revealTitle: $<HTMLHeadingElement>('#reveal-title'),
   revealRarity: $<HTMLParagraphElement>('#reveal-rarity'),
   revealFacts: $<HTMLElement>('#reveal-facts'),
+  revealNote: $<HTMLParagraphElement>('#reveal-note'),
+  finish: $<HTMLDialogElement>('#finish'),
   revealStamp: $<HTMLSpanElement>('#reveal-stamp'),
   revealRibbons: $<HTMLUListElement>('#reveal-ribbons'),
   tomorrow: $<HTMLParagraphElement>('#tomorrow'),
@@ -122,6 +125,7 @@ const els = {
   home: $<HTMLCanvasElement>('#home'),
   homeCaption: $<HTMLParagraphElement>('#home-caption'),
   homeButton: $<HTMLButtonElement>('#home-button'),
+  giftSlip: $<HTMLButtonElement>('#gift-slip'),
   giftOffer: $<HTMLElement>('#gift-offer'),
   giftTitle: $<HTMLHeadingElement>('#gift-title'),
   giftChoices: $<HTMLDivElement>('#gift-choices'),
@@ -134,7 +138,7 @@ const els = {
   nameButton: $<HTMLButtonElement>('#name-button'),
   naming: $<HTMLElement>('#naming'),
   nameChips: $<HTMLDivElement>('#name-chips'),
-  placeVote: $<HTMLDivElement>('#place-vote'),
+  placeVote: $<HTMLDetailsElement>('#place-vote'),
   placeCopy: $<HTMLParagraphElement>('#place-copy'),
   placeChips: $<HTMLDivElement>('#place-chips'),
   placeError: $<HTMLParagraphElement>('#place-error'),
@@ -561,14 +565,13 @@ function renderResult(celebrate = false): void {
   if (!game.befriended && answer) els.answerLine.replaceChildren(h('span', { className: 'answer-label', text: 'It wanted' }), ...lureRow(answer));
   renderShare();
   const stats = puzzle.stats;
-  const percent = stats.players ? Math.round((stats.befriended / stats.players) * 100) : 100;
   const streak = puzzle.streak > 1 ? ` ${puzzle.streak}-day streak!` : '';
   if (game.befriended) {
     els.resultTitle.textContent = `${todayName()} is your friend!`;
-    els.resultCopy.textContent = `You won its trust in ${game.rows.length} of ${maxTries()} offers. ${percent}% of today's ${stats.players} visitors made friends with it.${streak}`;
+    els.resultCopy.textContent = `In ${game.rows.length} of ${maxTries()} offers.${streak}`;
   } else {
     els.resultTitle.textContent = `${todayName()} slipped away`;
-    els.resultCopy.textContent = `You're out of offers for today. Here's what it wanted. It's saved in Home as spotted, and a new nookling arrives at ${arrivalLabel()}.`;
+    els.resultCopy.textContent = 'Out of offers for today. It’s saved in Home as spotted.';
   }
 
   // One row per offer count, then X for visitors it never trusted.
@@ -603,6 +606,10 @@ function renderResult(celebrate = false): void {
   renderFriendsToday();
   renderQuotes();
   renderNextStep();
+  void renderGiftSlip();
+  $('#tip-state').textContent = puzzle.noteLeft ? 'Posted, thank you' : 'For the next visitor';
+  const friends = shareOf(stats.befriended, stats.players);
+  $('#everyone-state').textContent = stats.players ? `${friends}% made friends` : '';
 }
 
 /** Real players who shared a win today, from their replies under the pinned comment. */
@@ -650,11 +657,8 @@ function renderSubGoal(): void {
   els.subGoalFill.style.setProperty('--value', `${Math.min(100, Math.round((friends / Math.max(1, target)) * 100))}%`);
   els.subGoalCopy.replaceChildren(
     ...(met
-      ? [h('strong', { text: 'Sub goal reached!' }), ` ${sub} made ${friends} friends today, so today's card is gold in everyone's Home.`]
-      : [
-          h('strong', { text: `Sub goal: ${friends}/${target} friends.` }),
-          ` If ${sub} gets there today, everyone's card turns gold.${puzzle.shared ? '' : ' Sharing brings more visitors.'}`,
-        ])
+      ? [h('strong', { text: 'Sub goal reached!' }), ` Today's card is gold for everyone in ${sub}.`]
+      : [h('strong', { text: `Sub goal: ${friends}/${target} friends.` }), ` Reach it today and everyone's card turns gold.`])
   );
 }
 
@@ -692,8 +696,8 @@ function renderNaming(): void {
     els.namingCopy.replaceChildren(
       h('strong', { text: species }),
       puzzle.topNames.length
-        ? ` is only its field name. Tap a favorite to back it, or suggest your own. The top name at ${arrivalLabel()} sticks.`
-        : ` is only its field name. Be the first to suggest one. The top-voted name at ${arrivalLabel()} sticks.`
+        ? ` is only its field name. Back a favorite or suggest one; the top name at ${arrivalLabel()} sticks.`
+        : ` is only its field name. Suggest one; the top name at ${arrivalLabel()} sticks.`
     );
   }
   // Your own suggestion always shows, even before it climbs into the top three.
@@ -716,6 +720,14 @@ function renderNaming(): void {
     )
   );
   els.nameForm.hidden = !open || locked;
+  const top = puzzle.topNames[0];
+  $('#name-state').textContent = nickname?.final
+    ? `Named ${nickname.name}`
+    : mine
+      ? `You back ${mine}`
+      : top
+        ? `${top.name} leads`
+        : 'Be the first';
   renderPlaceVote();
   els.nameButton.hidden = puzzle.namingUrl === '';
   els.nameButton.textContent = nickname?.final ? 'See the naming thread' : 'See every suggestion in the comments';
@@ -727,6 +739,8 @@ function renderPlaceVote(): void {
   els.placeVote.hidden = !vote;
   if (!vote) return;
   const mine = vote.mine;
+  const leader = [...vote.choices].sort((a, b) => b.votes - a.votes)[0];
+  $('#place-state').textContent = mine ? `You picked ${mine}` : leader && leader.votes ? `${leader.name} leads` : 'Pick one';
   els.placeCopy.replaceChildren(
     ...(mine
       ? ['You picked ', h('strong', { text: mine }), `. Changed your mind? Tap another until ${arrivalLabel()}, when the most votes win.`]
@@ -830,12 +844,6 @@ function untilNext(now = new Date()): string {
 
 let countdownTimer: number | undefined;
 
-/** Where the sub is leaning for tomorrow, so there's something to look forward to. */
-function tomorrowTeaser(): (string | HTMLElement)[] {
-  const leader = puzzle.placeVote?.choices.reduce<NameCount | undefined>((top, entry) => (entry.votes > (top?.votes ?? 0) ? entry : top), undefined);
-  return leader ? [' The sub is leaning toward ', h('strong', { text: leader.name }), ' for tomorrow.'] : [];
-}
-
 function renderNextStep(): void {
   const canJoin = puzzle.subreddit !== '' && !puzzle.joined;
   els.joinButton.hidden = !canJoin;
@@ -844,8 +852,7 @@ function renderNextStep(): void {
     els.tomorrow.replaceChildren(
       'Next nookling in ',
       h('strong', { className: 'countdown', text: untilNext() }),
-      canJoin ? ` (${arrivalLabel()}). Join so it shows up in your feed.` : ` (${arrivalLabel()}). See you then!`,
-      ...tomorrowTeaser()
+      canJoin ? ` (${arrivalLabel()}). Join to see it in your feed.` : ` (${arrivalLabel()}). See you then!`
     );
   };
   paint();
@@ -1120,10 +1127,6 @@ async function offer(): Promise<void> {
 async function renderRibbons(): Promise<void> {
   els.revealRibbons.replaceChildren();
   const entries = await fetchJournal().catch(() => []);
-  // A new friend brought a gift: the way to Home becomes a real button.
-  const giftWaiting = game.befriended && !yard[puzzle.seed];
-  els.homeButton.textContent = giftWaiting ? `Open Home: ${todayName()} brought you a gift` : 'Visit your home';
-  els.homeButton.className = giftWaiting ? 'button home-gift' : 'link-button';
   const found = discoveriesFor(
     puzzle.seed,
     entries.map((entry) => entry.seed)
@@ -1169,13 +1172,123 @@ function renderReward(celebrate: boolean): void {
   els.revealArt.replaceChildren(gridCanvas(creatureGrid(creature, befriended ? 'loves' : 'idle'), 3, creature.name));
   els.revealTitle.textContent = todayName();
   els.revealRarity.textContent = RARITY_LABELS[creature.rarity];
-  const facts: [string, string][] = [
-    ['Found', `${HIDEOUT_LABELS[hideout]}, ${place.name}`],
-    ['Size', `${creature.size} cm`],
-    ['Nature', creature.temperament],
-    ...(puzzle.clue ? ([['Field note', puzzle.clue]] as [string, string][]) : []),
+  // A field card: three facts with little icons, then the day's note taped on.
+  const facts: [FactIcon, string, string][] = [
+    ['found', 'Found in', `${place.name}, ${HIDEOUT_LABELS[hideout].replace(/^an? /, '')}`],
+    ['size', 'Size', `${creature.size} cm`],
+    ['nature', 'Nature', creature.temperament],
   ];
-  els.revealFacts.replaceChildren(...facts.flatMap(([term, value]) => [h('dt', { text: term }), h('dd', { text: value })]));
+  els.revealFacts.replaceChildren(
+    ...facts.map(([icon, term, value]) =>
+      h('div', { className: `field-fact field-fact-${icon}` }, [
+        gridCanvas(iconGrid(icon), 2, ''),
+        h('dt', { text: term }),
+        h('dd', { text: value }),
+      ])
+    )
+  );
+  els.revealNote.hidden = !puzzle.clue;
+  els.revealNote.replaceChildren(h('span', { className: 'field-note-label', text: 'Field note' }), h('span', { text: puzzle.clue ?? '' }));
+}
+
+/** A share of today's visitors, as a whole percent. */
+function shareOf(count: number, players: number): number {
+  return players ? Math.round((Math.max(0, count) / players) * 100) : 0;
+}
+
+/**
+ * The end of the day, once: who it was, how you did, and how that compares
+ * with everyone else today. Closing it leaves you on your card.
+ */
+function showFinish(befriended: boolean): void {
+  const { creature } = today;
+  const { players, befriended: friends, distribution } = puzzle.stats;
+  const tries = game.rows.length;
+  $('#finish-kicker').textContent = befriended ? 'NEW FRIEND' : 'SPOTTED';
+  els.finish.classList.toggle('is-spotted', !befriended);
+  els.finish.dataset.rarity = creature.rarity;
+  $('#finish-art').replaceChildren(gridCanvas(creatureGrid(creature, befriended ? 'loves' : 'idle'), 4, creature.name));
+  $('#finish-title').textContent = befriended ? `${todayName()} is your friend!` : `${todayName()} slipped away`;
+  const sub = $('#finish-sub');
+  if (befriended) {
+    sub.textContent = `You won its trust in ${tries} ${tries === 1 ? 'offer' : 'offers'}.${puzzle.streak > 1 ? ` ${puzzle.streak}-day streak!` : ''}`;
+  } else if (puzzle.answer) {
+    sub.replaceChildren(h('span', { className: 'answer-label', text: 'It wanted' }), ...lureRow(puzzle.answer));
+  } else {
+    sub.textContent = 'Out of offers for today.';
+  }
+  const same = befriended ? (distribution[tries - 1] ?? 0) : players - friends;
+  const stat = (value: number, label: string, mine: boolean): HTMLElement =>
+    h('div', { className: `finish-stat${mine ? ' is-mine' : ''}` }, [
+      h('dt', { text: `${value}%` }),
+      h('dd', {}, [h('span', { text: label }), h('span', { className: 'meter-track' }, [h('span', { className: 'meter-fill', style: { '--value': `${value}%` } })])]),
+    ]);
+  $('#finish-stats').replaceChildren(
+    stat(shareOf(friends, players), `of today's ${players} ${players === 1 ? 'visitor' : 'visitors'} made friends with it`, false),
+    befriended
+      ? stat(shareOf(same, players), same <= 1 ? `did it in ${tries}. You're the first!` : `did it in ${tries} ${tries === 1 ? 'offer' : 'offers'}, like you`, true)
+      : stat(shareOf(same, players), same <= 1 ? 'missed it so far: only you' : 'missed it too, like you', true)
+  );
+  // One main next step: a friend's gift (it lives in Home), else Share.
+  const gift = $<HTMLButtonElement>('#finish-gift');
+  const share = $<HTMLButtonElement>('#finish-share');
+  const giftWaiting = befriended && !yard[puzzle.seed];
+  gift.hidden = !giftWaiting;
+  gift.textContent = `Open ${todayName()}'s gift`;
+  share.hidden = puzzle.shared;
+  share.classList.toggle('button-primary', !giftWaiting);
+  if (!els.finish.open) els.finish.showModal();
+  (giftWaiting ? gift : puzzle.shared ? $<HTMLButtonElement>('#finish-close') : share).focus();
+}
+
+/** Go to Home with today's gift choice open and in view. */
+function openGift(): void {
+  closeFinish();
+  showTab('journal');
+  window.scrollTo({ top: 0, behavior: 'instant' });
+  const reveal = (): void => {
+    if (els.giftOffer.hidden) return;
+    els.giftOffer.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    els.giftChoices.querySelector('button')?.focus({ preventScroll: true });
+  };
+  // The choice renders once the journal loads.
+  window.setTimeout(reveal, 250);
+}
+
+/**
+ * Today's friend brought a gift: until it's picked, a slip on the result
+ * leads to Home, and the Home tab carries a small dot (never a fill, so the
+ * tabs still show where you are).
+ */
+let yardLoaded = false;
+let journalLoading: Promise<unknown> | undefined;
+async function renderGiftSlip(): Promise<void> {
+  if (!game.befriended) {
+    els.giftSlip.hidden = true;
+    return;
+  }
+  if (!yardLoaded) {
+    journalLoading ??= fetchJournal().catch(() => []);
+    await journalLoading;
+  }
+  const waiting = game.befriended && !yard[puzzle.seed];
+  els.giftSlip.hidden = !waiting;
+  if (waiting) {
+    $('#gift-slip-title').textContent = `${todayName()} brought you a gift`;
+    const [gift] = giftChoices(puzzle.seed);
+    $('#gift-slip-icon').replaceChildren(gridCanvas(giftGrid(gift, today.creature, today.place), 2, ''));
+  }
+  setHomeDot(waiting);
+}
+
+function setHomeDot(on: boolean): void {
+  els.journalBadge.hidden = !on;
+  els.journalBadge.classList.add('is-dot');
+  els.journalBadge.replaceChildren(h('span', { className: 'sr-only', text: '(a gift is waiting)' }));
+}
+
+function closeFinish(): void {
+  if (els.finish.open) els.finish.close();
 }
 
 /** A fresh finish: the result opens on the reward card, and the friend is already home. */
@@ -1183,16 +1296,19 @@ function finishDay(befriended: boolean): void {
   newFriendSeed = puzzle.seed;
   setStatus(
     befriended
-      ? `${todayName()} moved into your Home, and it brought you a gift. Open Home to pick it.`
+      ? `${todayName()} moved into your Home, and it brought you a gift.`
       : `${todayName()} slipped away for today. It's saved in Home as spotted.`
   );
-  els.journalBadge.textContent = '+1';
-  els.journalBadge.hidden = false;
-  replay(els.journalBadge, 'is-new');
+  if (befriended) {
+    setHomeDot(true);
+    replay(els.journalBadge, 'is-new');
+  }
   showTab('play');
   renderResult(true);
   // Offer is gone; the next step is sharing, so keyboard focus lands there.
   els.shareButton.focus({ preventScroll: true });
+  // The summary waits a beat, so the nookling's hop and hearts are seen first.
+  window.setTimeout(() => showFinish(befriended), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 900);
   haptic(befriended ? [20, 40, 20, 40, 60] : 15);
   // Open on the card, and keep Share on screen too, even in a short window.
   // The page settles over a few frames (stage resize, reward art), so align
@@ -1393,6 +1509,7 @@ async function fetchJournal(): Promise<JournalEntry[]> {
   const reply = await api('/journal');
   wearingFlair = isRecord(reply) && reply.flair === true;
   yard = readYard(isRecord(reply) ? reply.yard : undefined);
+  yardLoaded = true;
   subGuide = isRecord(reply) && Array.isArray(reply.guide) ? reply.guide.filter(isGuideEntry) : [];
   return isRecord(reply) && Array.isArray(reply.entries) ? reply.entries.filter(isJournalEntry) : [];
 }
@@ -1590,6 +1707,9 @@ async function pickGift(entry: JournalEntry, gift: Gift): Promise<void> {
     const saved = isRecord(reply) && isRecord(reply.spot) ? readYard({ [entry.seed]: reply.spot })[entry.seed] : undefined;
     yard[entry.seed] = saved ?? { gift, ...spot };
     newGiftSeed = entry.seed;
+    $('#back-today').hidden = entry.seed !== puzzle.seed;
+    if (entry.seed === puzzle.seed) setStatus(`The ${GIFT_LABELS[gift].toLowerCase()} is in your yard. Thank you, ${friendName(entry)}!`);
+    if (entry.seed === puzzle.seed) void renderGiftSlip();
     sound.befriend();
     haptic([10, 30, 10]);
     renderHome(journalCache);
@@ -1990,6 +2110,23 @@ function bindControls(): void {
     }
   });
   $('#intro-close').addEventListener('click', closeIntro);
+  $('#finish-x').addEventListener('click', closeFinish);
+  $('#finish-close').addEventListener('click', closeFinish);
+  $('#finish-gift').addEventListener('click', openGift);
+  $('#back-today').addEventListener('click', () => {
+    $('#back-today').hidden = true;
+    showTab('play');
+    els.reveal.scrollIntoView({ block: 'start', behavior: 'instant' });
+  });
+  els.giftSlip.addEventListener('click', openGift);
+  $('#finish-share').addEventListener('click', () => {
+    closeFinish();
+    void share();
+  });
+  // Tap outside the window to close it, like the other dialogs.
+  els.finish.addEventListener('click', (event) => {
+    if (event.target === els.finish) closeFinish();
+  });
   const detail = $<HTMLDialogElement>('#detail');
   for (const id of ['#detail-x', '#detail-close']) $(id).addEventListener('click', () => detail.close());
   // A tap on the dimmed backdrop closes it too.

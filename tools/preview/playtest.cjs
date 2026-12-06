@@ -193,7 +193,11 @@ async function winPath(browser, device) {
   await shot(p, `${device}-08-reveal`);
   await layoutCheck(p, 'reveal');
   await sleep(p, 1200);
-  await shot(p, `${device}-09a-help-the-sub`);
+  await shot(p, `${device}-09a-finish-modal`);
+  note(`  end modal open: ${await p.locator('#finish').evaluate((d) => d.open)}`);
+  await p.click('#finish-close');
+  await sleep(p, 400);
+  await shot(p, `${device}-09b-card`);
   await p.click('#tab-journal');
   await sleep(p, 1600);
   await shot(p, `${device}-09-home-arrival`);
@@ -218,7 +222,7 @@ async function winPath(browser, device) {
   await sleep(p, 800);
   const shareText = await p.locator('#share-button').textContent();
   note(`  share -> button reads "${shareText.trim()}"`);
-  // The tip and tomorrow's place sit under "Pick tomorrow's place, or leave a tip".
+  // The tip sits in its own folded row under "With the sub".
   await p.evaluate(() => { document.querySelector('#more-help').open = true; });
   await p.click('#note-button');
   await sleep(p, 500);

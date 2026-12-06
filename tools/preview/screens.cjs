@@ -126,6 +126,9 @@ async function inView(p, selector) {
 
     await offer(answer);
     await p.waitForTimeout(1500);
+    await shot('5a-finish');
+    await p.click('#finish-close');
+    await p.waitForTimeout(400);
     await check(p, `${name} result`, layout, problems);
     await shot('5-result');
     const shareIn = await inView(p, '#share-button');

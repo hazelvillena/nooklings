@@ -327,14 +327,12 @@
 }
 
 /* Tips: folded under the offers until you ask. */
-.tips,
-.everyone {
+.tips {
   margin-top: var(--space-6);
   border-top: var(--border);
 }
 
-.tips > summary,
-.everyone > summary {
+.tips > summary {
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -345,20 +343,17 @@
   list-style: none;
 }
 
-.tips > summary::-webkit-details-marker,
-.everyone > summary::-webkit-details-marker {
+.tips > summary::-webkit-details-marker {
   display: none;
 }
 
-.tips > summary::after,
-.everyone > summary::after {
+.tips > summary::after {
   content: '+';
   margin-left: auto;
   font-size: var(--text-lg);
 }
 
-.tips[open] > summary::after,
-.everyone[open] > summary::after {
+.tips[open] > summary::after {
   content: '–';
 }
 
@@ -459,49 +454,358 @@
   border: 0;
 }
 
-.more-help {
-  margin-top: var(--space-6);
-  border-top: 1px dashed var(--color-paper-line);
+/* The field card: three facts with pixel icons, then the day's note taped on. */
+.field-facts {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1.6fr 1fr 1fr;
+  gap: var(--space-4);
+  margin: var(--space-6) 0 0;
 }
 
-.more-help > summary {
+.field-fact {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  background: var(--color-paper);
+  border: 1px solid var(--color-paper-line);
+}
+
+.field-fact canvas {
+  grid-row: 1;
+  width: 18px;
+  height: auto;
+}
+
+.field-fact dt {
+  grid-row: 1;
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--color-ink-soft);
+}
+
+.field-fact dd {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  line-height: 1.35;
+}
+
+/* The field note, taped onto the card like a page from a notebook. */
+.field-note-card {
+  position: relative;
+  grid-column: 1 / -1;
+  margin: var(--space-6) var(--space-2) var(--space-2);
+  padding: var(--space-6) var(--space-6) var(--space-5);
+  font-size: var(--text-md);
+  line-height: 1.45;
+  background: var(--color-sticky);
+  border: 1px solid var(--color-paper-line);
+  box-shadow: var(--shadow-sm);
+  transform: rotate(-1deg);
+}
+
+.field-note-card::before {
+  content: '';
+  position: absolute;
+  top: calc(-1 * var(--space-4));
+  left: 50%;
+  width: 64px;
+  height: var(--space-6);
+  background: var(--color-sheen);
+  border: 1px solid var(--color-paper-line);
+  transform: translateX(-50%) rotate(2deg);
+}
+
+.field-note-label {
+  display: block;
+  margin-bottom: var(--space-2);
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--color-ink-soft);
+}
+
+/* A narrow board: where it was found gets its own row. */
+@container (max-width: 400px) {
+  .field-facts {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .field-fact-found {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Scrolled to from the end modal or Home: clear of the sticky tabs. */
+.result,
+.reveal {
+  scroll-margin-top: calc(var(--tap-target) + var(--space-5));
+}
+
+/* Your day: the title, one short line, then Share. */
+.result-today {
+  margin-top: var(--space-7);
+}
+
+/* Today's gift, until it's picked: one clear way to Home. */
+.gift-slip {
   display: flex;
   align-items: center;
-  min-height: calc(var(--tap-target) + var(--space-4));
+  gap: var(--space-5);
+  width: 100%;
+  margin-top: var(--space-6);
+  padding: var(--space-4) var(--space-5);
+  font: inherit;
+  color: var(--color-ink);
+  text-align: left;
+  background: var(--color-highlight);
+  border: var(--border);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+}
+
+.gift-slip[hidden] {
+  display: none;
+}
+
+.gift-slip:hover,
+.gift-slip:focus-visible {
+  background: var(--color-sticky);
+}
+
+.gift-slip:active {
+  box-shadow: none;
+  transform: translate(2px, 2px);
+}
+
+.gift-slip-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  background: var(--place-ground);
+  border: var(--border);
+}
+
+.gift-slip-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
   font-size: var(--text-sm);
+  line-height: 1.35;
   color: var(--color-ink-soft);
+}
+
+.gift-slip-text strong {
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  font-weight: var(--weight-regular);
+  color: var(--color-ink);
+}
+
+.gift-slip-go {
+  flex: none;
+  padding: var(--space-2) var(--space-4);
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  color: var(--accent-ink);
+  background: var(--accent);
+  border: var(--border);
+}
+
+/* With the sub: the goal, then one stack of folded rows. Each row shows
+   where it stands, so nothing needs to be open to read the page. */
+.together {
+  margin-top: var(--space-7);
+  padding-top: var(--space-7);
+  border-top: var(--border);
+}
+
+.together .sub-goal {
+  margin-top: 0;
+}
+
+.folds {
+  margin-top: var(--space-6);
+  border-top: 1px solid var(--color-paper-line);
+}
+
+.fold {
+  border-bottom: 1px solid var(--color-paper-line);
+}
+
+.fold[hidden] {
+  display: none;
+}
+
+.fold > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: calc(var(--tap-target) + var(--space-3));
   cursor: pointer;
   list-style: none;
 }
 
-.more-help > summary::-webkit-details-marker {
+.fold > summary::-webkit-details-marker {
   display: none;
 }
 
-.more-help > summary::after {
+.fold > summary::after {
   content: '+';
-  margin-left: auto;
+  flex: none;
+  width: var(--space-6);
   font-size: var(--text-lg);
-  color: var(--color-ink);
+  text-align: center;
 }
 
-.more-help[open] > summary::after {
+.fold[open] > summary::after {
   content: '–';
 }
 
-.more-help .help-row {
-  margin-top: 0;
-  padding-top: var(--space-4);
-  border-top: 0;
+.fold-title {
+  flex: none;
+  font-family: var(--font-display);
+  font-size: var(--text-md);
 }
 
-.more-help .help-row + .help-row {
-  margin-top: var(--space-6);
+.fold-state {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  color: var(--color-ink-soft);
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.reward .facts {
-  grid-column: 1 / -1;
-  margin: var(--space-6) 0 0;
+.fold-body {
+  padding: var(--space-2) 0 var(--space-6);
+}
+
+.fold-body > .link-button {
+  margin-top: var(--space-5);
+}
+
+.back-today {
+  display: block;
+  margin: var(--space-5) 0 0;
+}
+
+.back-today[hidden] {
+  display: none;
+}
+
+/* The end of the day: a summary window, shown once. */
+.finish {
+  text-align: center;
+}
+
+.finish-art {
+  display: flex;
+  justify-content: center;
+  margin: var(--space-6) var(--space-6) 0;
+  padding: var(--space-6) 0 var(--space-4);
+  background: var(--place-ground);
+  border: var(--border);
+}
+
+.finish-art canvas {
+  animation: reveal-hop var(--duration-slow) var(--ease-pop) both;
+}
+
+.finish.is-spotted .finish-art canvas {
+  filter: saturate(0.5);
+}
+
+.finish-title {
+  margin: var(--space-6) var(--space-6) 0;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-regular);
+}
+
+.finish-sub {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-3) var(--space-6) 0;
+  font-size: var(--text-md);
+  color: var(--color-ink-soft);
+}
+
+.finish-sub .answer-label {
+  flex-basis: 100%;
+}
+
+.finish-stats {
+  display: grid;
+  gap: var(--space-4);
+  margin: var(--space-6) var(--space-6) 0;
+  text-align: left;
+}
+
+.finish-stat {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-4) var(--space-5);
+  background: var(--color-highlight);
+  border: var(--border);
+}
+
+.finish-stat.is-mine {
+  background: var(--color-sticky);
+}
+
+.finish-stat dt {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  line-height: 1;
+}
+
+.finish-stat dd {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.35;
+}
+
+.finish-stat .meter-track {
+  display: block;
+}
+
+.finish-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  margin: var(--space-6);
+}
+
+.finish-actions .button {
+  width: 100%;
+}
+
+.finish-actions .button[hidden] {
+  display: none;
 }
 
 .result-title {
@@ -604,13 +908,6 @@
 
 .sub-goal.is-met .meter-fill {
   background: var(--color-rarity-legendary);
-}
-
-/* Help the sub: three short rows. */
-.naming {
-  margin-top: var(--space-7);
-  padding-top: var(--space-7);
-  border-top: var(--border);
 }
 
 .naming[aria-busy='true'] {
@@ -770,15 +1067,6 @@
   color: var(--color-ink);
 }
 
-/* How everyone did: folded; the numbers and the thread, one tap away. */
-.everyone {
-  margin-top: var(--space-7);
-}
-
-.everyone[open] {
-  padding-bottom: var(--space-5);
-}
-
 .meters {
   display: flex;
   flex-direction: column;
@@ -918,11 +1206,6 @@
 
 .yard-arrange {
   flex: none;
-}
-
-/* The way Home after a win, when a gift is waiting: a full button. */
-.result-footer .actions .home-gift {
-  margin: 0;
 }
 
 .segments {
@@ -1474,4 +1757,12 @@ button.guide-row:focus-visible {
   .shell {
     grid-template-columns: minmax(0, 1.6fr) minmax(420px, 1fr);
   }
+}
+
+.finish-stat .meter-fill {
+  display: block;
+}
+
+.finish-stat.is-mine .meter-fill {
+  background: var(--accent);
 }
