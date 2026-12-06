@@ -1,5 +1,5 @@
 import { requestExpandedMode, showToast } from '@devvit/web/client';
-import { emptyHedge, generateDay, getUtcDate, HIDEOUT_LABELS, LURES, arrivalLabel, pickedPlace, specialDay, specialPhrase, slotsFor, TWISTS, twistFor, type Hedge } from '../shared/nooklings';
+import { emptyHedge, generateDay, getUtcDate, HIDEOUT_LABELS, LURES, arrivalLabel, pickedPlace, specialDay, specialPhrase, slotsFor, triesFor, TWISTS, twistFor, type Hedge } from '../shared/nooklings';
 import { Scene } from './scene';
 import { applyTheme } from './design/theme';
 
@@ -9,10 +9,13 @@ import { applyTheme } from './design/theme';
  */
 const canvas = document.querySelector<HTMLCanvasElement>('#scene');
 const line = document.querySelector<HTMLParagraphElement>('#line');
-const dateLine = document.querySelector<HTMLParagraphElement>('#date');
+const hookLine = document.querySelector<HTMLHeadingElement>('#hook');
+const dateLine = document.querySelector<HTMLSpanElement>('#date');
+const twistChip = document.querySelector<HTMLSpanElement>('#twist');
 const goalLine = document.querySelector<HTMLParagraphElement>('#goal');
 const goalFill = document.querySelector<HTMLSpanElement>('#goal-fill');
 const goalText = document.querySelector<HTMLSpanElement>('#goal-text');
+const goalShort = document.querySelector<HTMLSpanElement>('#goal-short');
 const startButton = document.querySelector<HTMLButtonElement>('#start-button');
 
 startButton?.addEventListener('click', (event) => {
@@ -85,32 +88,41 @@ async function start(): Promise<void> {
     else if (finished) scene.setReveal(3, true);
   }
   const twist = twistFor(seed);
-  const tagline = document.querySelector<HTMLParagraphElement>('.feed-bar .muted');
-  if (tagline) {
-    // Twist days lead with what's different; plain days say what the game is.
-    tagline.textContent =
-      twist === 'wild'
-        ? 'The hard one: no field note today. Offer 3, win its trust.'
-        : twist === 'none'
-          ? `A daily creature puzzle. Offer ${slotsFor(seed)} lures, win its trust.`
-          : `${TWISTS[twist].name}: ${TWISTS[twist].short.charAt(0).toLowerCase()}${TWISTS[twist].short.slice(1)}`;
+  const tries = triesFor(seed);
+  const slots = slotsFor(seed);
+  // Small and soft: when and where, plus the day's twist as one accent chip.
+  if (dateLine) dateLine.textContent = `${formatDate(date)} · ${place.name}${pickedPlace(seed) ? ", the sub's pick" : ''}`;
+  if (twistChip && twist !== 'none') {
+    twistChip.hidden = false;
+    twistChip.textContent = twist === 'wild' ? `${TWISTS[twist].name} · no field note` : twist === 'whisper' ? `${TWISTS[twist].name} · hearts only` : `${TWISTS[twist].name} · ${twist === 'four' ? '4 spots' : `${tries} offers`}`;
   }
-  const run = streak > 1 ? ` Keep your ${streak}-day streak going!` : '';
-  if (dateLine) dateLine.textContent = `${formatDate(date)} · ${place.name}${pickedPlace(seed) ? " (the sub's pick)" : ''}${twist === 'none' ? '' : ` · ${TWISTS[twist].name}`}`;
+  // The headline is the hook: a question while it hides, the outcome after.
+  const special = specialDay(seed);
+  if (hookLine) {
+    hookLine.textContent = befriended
+      ? `${creature.name} is your friend`
+      : finished
+        ? `${creature.name} slipped away today`
+        : special
+          ? `A legendary ${specialPhrase(seed) ?? 'visitor'} is hiding!`
+          : `Who's hiding in ${HIDEOUT_LABELS[hideout]}?`;
+  }
   if (line) {
-    // One short hook (two lines on a phone), then the sub's goal as a bar.
-    const naming = nickname ? ` The sub calls it ${nickname}.` : '';
+    // One warm line (two on a phone); very short cards swap it for a few words.
     const social = yesterday || latest;
+    const run = streak > 1 ? ` Keep your ${streak}-day streak going!` : '';
+    const naming = nickname ? ` The sub calls it ${nickname}.` : '';
     const long = befriended
-      ? `${creature.name} is your friend.${naming} Next one at ${arrivalLabel()}.`
+      ? `It's waiting in your Home.${naming} A new nookling arrives at ${arrivalLabel()}.`
       : finished
-        ? `${creature.name} stayed hidden today.${naming} Next one at ${arrivalLabel()}.`
-        : `${specialDay(seed) ? `A legendary ${specialPhrase(seed) ?? ''} is in ${HIDEOUT_LABELS[hideout]}!` : `Eyes are watching from ${HIDEOUT_LABELS[hideout]}.`}${social ? ` ${social}` : run || (players ? '' : ' Be the first visitor today.')}`;
+        ? `See what it wanted.${naming} The next one arrives at ${arrivalLabel()}.`
+        : `A shy nookling is peeking out. Offer ${slots} lures in the right order to make a friend.${run || (social ? ` ${social}` : players ? '' : ' Be the first visitor today.')}`;
+    // Phones get the one sentence that matters.
     const short = befriended
-      ? `${creature.name} is your friend${streak > 1 ? ` · ${streak}-day streak` : ''}`
+      ? `It's waiting in your Home.${streak > 1 ? ` ${streak}-day streak!` : ''}`
       : finished
-        ? `Next one at ${arrivalLabel()}`
-        : players ? `${players} visitors so far` : 'Be the first visitor';
+        ? `The next one arrives at ${arrivalLabel()}.`
+        : `Offer ${slots} lures in the right order to make a friend.`;
     line.replaceChildren(
       Object.assign(document.createElement('span'), { className: 'line-long', textContent: long }),
       Object.assign(document.createElement('span'), { className: 'line-short', textContent: short })
@@ -119,7 +131,10 @@ async function start(): Promise<void> {
   if (goalLine && goalFill && goalText && goal) {
     goalLine.hidden = false;
     goalFill.style.width = `${Math.min(100, Math.round((friends / goal) * 100))}%`;
-    goalText.textContent = goalMet ? `Goal reached: today's card is gold for all!` : `Sub goal: ${friends}/${goal} friends · gold card for all`;
+    goalText.textContent = goalMet
+      ? `The sub hit its goal: today's card is gold for everyone!`
+      : `Sub goal: ${friends} of ${goal} friends. Hit it and everyone's card turns gold.`;
+    if (goalShort) goalShort.textContent = goalMet ? 'Goal hit: gold card for all!' : `Sub goal ${friends}/${goal} · gold card for all`;
     goalLine.classList.toggle('is-met', goalMet);
   }
   if (startButton && finished) startButton.textContent = befriended ? 'Visit your friend' : 'See what it wanted';

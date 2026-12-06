@@ -2,7 +2,7 @@
 
 ## The daily loop
 
-1. **Feed card:** today's place and hiding spot (already ringed with other players' dropped lures) and a nookling's shadow inside. One button: *Coax it out*.
+1. **Feed card:** today's scene with a nookling's shadow in its hiding spot. Under it, a small line with the date, the place and the day's twist as one accent chip; the hook as the headline ("Who's hiding in an old tree stump?", or how your day went once you've played); one plain line on how to play; and the sub goal as a shared mission ("Sub goal: 29 of 60 friends. Hit it and everyone's card turns gold."). One button: *Make a friend* (*Visit your friend* or *See what it wanted* once you've played). Phones get the short version of each line; very short cards keep the headline, goal and button.
 2. **First visit only:** a two-page card. *How to play*: a nookling is hiding, offer 3 lures in order, read its reaction. *Play together*: tips after your 3rd offer, naming it with the sub, the sub goal, Home and gifts, and when the next one arrives. The **?** button reopens it.
 3. **Offer:** tap 3 of 8 lures (berry, acorn, bell, feather, honey, lamp, ribbon, pinecone) in order. Picks show 1-2-3 badges and the next slot breathes; the button counts down *Pick 3, Pick 2, Pick 1, Offer!*
 4. **React:** each lure floats up, the nookling reacts, and only then does that lure's mark flip in: ♥ right spot, ? wrong spot, z not wanted. The legend stays on screen. After your very first offer, a one-time line explains a mark you just got, using your own lure ("? on the Bell: it wants it, just in another spot").

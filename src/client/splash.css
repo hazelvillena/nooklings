@@ -27,102 +27,93 @@ body {
   object-position: 50% 45%;
 }
 
+/* Phones: everything stacked, then the goal and the button share the last
+   row. Wide cards: the text on the left, the button centered on the right. */
 .feed-bar {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-5);
+  column-gap: var(--space-5);
   padding: var(--space-4) var(--space-5);
   background: var(--color-paper);
   border-top: 3px solid var(--color-ink);
 }
 
-.feed-bar h1 {
-  margin: 0;
-  font-size: var(--text-xl);
-  letter-spacing: var(--tracking-title);
-}
-
-.feed-bar .byline {
-  font-size: var(--text-xs);
-  letter-spacing: normal;
-  color: var(--color-ink-soft);
-  white-space: nowrap;
+.feed-bar > :not(.feed-goal, .feed-cta) {
+  grid-column: 1 / -1;
 }
 
 .feed-bar p {
-  margin: var(--space-1) 0 0;
-  font-size: var(--text-sm);
+  margin: 0;
 }
 
-.feed-bar .eyebrow {
-  margin: 0 0 var(--space-1);
-}
-
-/* Very short cards: drop the generic description, keep the live hook line
-   (visitors, friends made) on one line beside the button. */
-.feed-bar > div {
-  min-width: 0;
-}
-
-#line .line-short {
-  display: none;
-}
-
-@media (max-height: 360px) {
-  .feed-bar .muted,
-  #line .line-long {
-    display: none;
-  }
-
-  #line .line-short {
-    display: inline;
-  }
-
-  .feed-bar #line {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-}
-
-/* Wide cards (desktop feed): give the text room, keep the button compact. */
-@media (min-width: 600px) {
-  .feed-bar {
-    padding: var(--space-5) var(--space-6);
-  }
-
-  .feed-bar h1 {
-    font-size: var(--text-2xl);
-  }
-
-  .feed-bar #line {
-    font-size: var(--text-md);
-  }
-
-  .feed-bar .button {
-    font-size: var(--text-lg);
-    padding: var(--space-4) var(--space-7);
-  }
-}
-
-.feed-bar .button {
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-
-/* The sub's shared goal: a small bar under the hook line. */
-.feed-goal {
+/* When and where: small and quiet, with the day's twist as one accent chip. */
+.feed-meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-1) var(--space-3);
   font-size: var(--text-xs);
   color: var(--color-ink-soft);
 }
 
+.feed-chip {
+  padding: 0 var(--space-2);
+  font-weight: var(--weight-bold);
+  line-height: 18px;
+  white-space: nowrap;
+  color: var(--accent-ink);
+  background: var(--accent);
+  border: 1px solid var(--color-ink);
+}
+
+.feed-chip[hidden],
+.byline {
+  display: none;
+}
+
+/* The hook is the headline: what's hiding today, or how your day went. */
+.feed-hook {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-regular);
+  line-height: 1.2;
+}
+
+.feed-bar .feed-lede {
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.feed-cta {
+  grid-column: 2;
+  margin-top: var(--space-3);
+  white-space: nowrap;
+}
+
+#line .line-long,
+.goal-long {
+  display: none;
+}
+
+/* The sub's shared goal: a mission with its bar. */
+.feed-bar .feed-goal {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  font-size: var(--text-xs);
+  color: var(--color-ink-soft);
+}
+
+.feed-goal[hidden] {
+  display: none;
+}
+
 .feed-goal-track {
-  flex: 0 0 72px;
-  height: 8px;
+  flex: 0 0 56px;
+  height: 10px;
   background: var(--color-paper-deep);
   border: 1px solid var(--color-ink);
 }
@@ -130,9 +121,63 @@ body {
 .feed-goal-fill {
   display: block;
   height: 100%;
-  background: var(--color-curious);
+  background: var(--color-rarity-legendary);
 }
 
-.feed-goal.is-met .feed-goal-fill {
-  background: var(--color-rarity-legendary);
+.feed-goal.is-met {
+  color: var(--color-ink);
+  font-weight: var(--weight-bold);
+}
+
+/* Very short cards: the headline, the goal and the button. */
+@media (max-height: 360px) {
+  .feed-lede {
+    display: none;
+  }
+}
+
+/* Wide cards (desktop feed): more words, the maker's line, a bigger button. */
+@media (min-width: 600px) {
+  .feed-bar {
+    grid-template-rows: repeat(4, auto);
+    padding: var(--space-5) var(--space-6);
+  }
+
+  .feed-bar > :not(.feed-cta) {
+    grid-column: 1;
+  }
+
+  .feed-cta {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    margin: 0;
+    font-size: var(--text-lg);
+    padding: var(--space-4) var(--space-7);
+  }
+
+  .byline {
+    display: inline;
+  }
+
+  .byline::before {
+    content: '· ';
+  }
+
+  .feed-hook {
+    font-size: var(--text-2xl);
+  }
+
+  .feed-bar .feed-lede {
+    font-size: var(--text-md);
+  }
+
+  #line .line-long,
+  .goal-long {
+    display: inline;
+  }
+
+  #line .line-short,
+  .goal-short {
+    display: none;
+  }
 }

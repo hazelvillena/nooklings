@@ -14,7 +14,7 @@ Under 1 minute (judges may stop at 60 s). Show the game running on Reddit, ideal
 | Time | On screen | Caption |
 | --- | --- | --- |
 | 0:00 to 0:05 | Scroll the subreddit feed and stop on the Nooklings feed card: the place, the glowing eyes, visitors and % befriended | A new nookling hides every day on Reddit |
-| 0:05 to 0:08 | Tap **Coax it out**; the game opens full screen | |
+| 0:05 to 0:08 | Tap **Make a friend**; the game opens full screen | |
 | 0:08 to 0:18 | Pick 3 lures, tap **Offer**. Hold on the nookling hopping, wiggling, ducking and the ♥ ? z marks flipping in | Offer 3 lures in order. ♥ right spot, ? wrong spot, z not wanted |
 | 0:18 to 0:28 | Second offer: hearts stay put, swap the rest. It leans further out | Read its reactions. It comes closer as you get warmer |
 | 0:28 to 0:36 | Third offer wins: it hops out with hearts, the **New friend!** card with name and rarity | Win its trust in 5 offers |

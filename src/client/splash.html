@@ -11,17 +11,14 @@
     <main class="feed">
       <canvas id="scene" class="pixel" role="img" aria-label="Today's nookling peeking out of a hedge"></canvas>
       <div class="feed-bar">
-        <div>
-          <p class="eyebrow" id="date"></p>
-          <h1>Nooklings <span class="byline">by u/Brilliant-Gate-8516</span></h1>
-          <p class="muted">A daily creature puzzle. Offer 3 lures, win its trust.</p>
-          <p id="line">Something is rustling in the hedge...</p>
-          <p class="feed-goal" id="goal" hidden>
-            <span class="feed-goal-track"><span class="feed-goal-fill" id="goal-fill"></span></span>
-            <span id="goal-text"></span>
-          </p>
-        </div>
-        <button class="button button-primary" id="start-button" type="button">Coax it out</button>
+        <p class="feed-meta"><span id="date"></span><span class="feed-chip" id="twist" hidden></span><span class="byline">Nooklings by u/Brilliant-Gate-8516</span></p>
+        <h1 class="feed-hook" id="hook">Who's hiding today?</h1>
+        <p class="feed-lede" id="line">Offer 3 lures in the right order to make a friend.</p>
+        <p class="feed-goal" id="goal" hidden>
+          <span class="feed-goal-track"><span class="feed-goal-fill" id="goal-fill"></span></span>
+          <span class="goal-long" id="goal-text"></span><span class="goal-short" id="goal-short"></span>
+        </p>
+        <button class="button button-primary feed-cta" id="start-button" type="button">Make a friend</button>
       </div>
     </main>
     <script type="module" src="splash.ts"></script>
