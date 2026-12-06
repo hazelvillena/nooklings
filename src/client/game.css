@@ -1120,16 +1120,18 @@ button.guide-row:focus-visible {
     --stage-height: clamp(220px, 40dvh, 460px);
   }
 
-  /* While playing, the screen is exactly full: the board takes what it
-     needs and the scene gets the rest, so Offer is always on screen. The
-     scene never drops below 180 px; past that the page scrolls. */
+  /* While playing, the screen is at least full: the scene grows into any
+     room the board leaves, but never shrinks below its minimum, so it can
+     never slide under the tabs. On a very short screen the page scrolls a
+     little instead of overlapping. */
   .shell:has(#panel-play:not([hidden])):has(#result[hidden]) {
-    height: 100dvh;
-    min-height: 0;
+    min-height: 100dvh;
+    height: auto;
   }
 
   .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .stage {
-    flex: 1 1 auto;
+    flex: 1 0 auto;
+    min-height: auto;
   }
 
   .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .board {
@@ -1137,9 +1139,29 @@ button.guide-row:focus-visible {
   }
 
   .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .scene-frame {
-    flex: 1 1 auto;
+    flex: 1 0 auto;
     height: auto;
-    min-height: 180px;
+    min-height: clamp(220px, 36dvh, 420px);
+  }
+
+  /* A compact board, so the scene keeps its room. */
+  .tile {
+    padding: var(--space-2) 0 var(--space-1);
+  }
+
+  .tile canvas {
+    max-width: 40px;
+  }
+
+  .dish-row,
+  .history,
+  .tips {
+    margin-top: var(--space-5);
+  }
+
+  /* Once the first marks are in the history, the legend has done its job. */
+  .board:has(#history:not(:empty)) #legend {
+    display: none;
   }
 
   .panel {

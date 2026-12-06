@@ -21,5 +21,5 @@ Playing on Reddit (desktop fullscreen and phone), Hazel found the screens visual
 ## Consequences
 
 - Desktop never scrolls the page; the stage always shows the place and the nookling.
-- The smallest phones (320 x 568) still scroll the Play tab.
+- Phones 667 px tall and shorter (and Reddit's Mobile preview, about 412 x 645) scroll the Play tab a little rather than shrink the world below its minimum; the world never overlaps the board (checked by `tools/preview/screens.cjs`).
 - The world and its backdrop share the same noise in world coordinates, so they meet without a seam.

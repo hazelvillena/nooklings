@@ -19,6 +19,7 @@ const LURES = ['berry', 'acorn', 'bell', 'feather', 'honey', 'lamp', 'ribbon', '
 const SIZES = [
   ['phone-se', 320, 568, true, 'stack'],
   ['phone-in-reddit-app', 375, 667, true, 'stack'],
+  ['reddit-mobile-preview', 412, 645, false, 'stack'],
   ['phone', 390, 844, true, 'stack'],
   ['phone-large', 430, 932, true, 'stack'],
   ['tablet-portrait', 768, 1024, true, 'stack'],
@@ -40,11 +41,17 @@ async function check(p, label, layout, problems) {
         return b.width > 0 && (b.right > innerWidth + 1 || b.left < -1);
       })
       .map((el) => el.id || el.textContent.trim().slice(0, 16));
-    return { scrollY: doc.scrollHeight - innerHeight, scrollX: doc.scrollWidth - innerWidth, off };
+    // Stacked layout: the scene must never slide under the board's tabs.
+    const scene = document.querySelector('.scene-frame')?.getBoundingClientRect();
+    const board = document.querySelector('.board')?.getBoundingClientRect();
+    const stacked = scene && board && board.left < scene.right - 4 && scene.height > 0;
+    const overlap = stacked ? Math.round(scene.bottom - board.top) : 0;
+    return { scrollY: doc.scrollHeight - innerHeight, scrollX: doc.scrollWidth - innerWidth, off, overlap };
   });
   const issues = [];
   if (r.scrollX > 1) issues.push(`sideways scroll ${r.scrollX}px`);
   if (layout === 'fit' && r.scrollY > 1) issues.push(`page scrolls ${r.scrollY}px`);
+  if (r.overlap > 0) issues.push(`scene overlaps the board by ${r.overlap}px`);
   if (r.off.length) issues.push(`off screen: ${r.off.join(', ')}`);
   if (issues.length) problems.push(`${label}: ${issues.join('; ')}`);
   return r;
@@ -107,6 +114,7 @@ async function inView(p, selector) {
       await p.waitForTimeout(4200);
     };
     await offer([answer[1], ...wrong].slice(0, answer.length));
+    await check(p, `${name} after 1 offer`, layout, problems);
     await offer([...answer].reverse());
     await check(p, `${name} after 2 offers`, layout, problems);
     await shot('3-offers');
