@@ -101,7 +101,7 @@ The week has a rhythm: Wednesday Whisper shows only hearts, Four-spot Friday ask
 
 #### How we built it
 
-Devvit Web, with an inline feed card and an expanded game view. The client is plain TypeScript and canvas built with Vite, and every creature, place and lure is pixel art drawn in code: no game engine, and no image files except the postcards. The feed card loads in under 100 KB. The server is Hono on Devvit's Node runtime with Redis. Each day's answer comes from a seeded generator on the server and is never sent to the client until that player's game is over. A scheduler posts each day's nookling at 00:00 UTC, and menu actions let moderators create posts and recaps.
+Devvit Web, with an inline feed card and an expanded game view. The client is plain TypeScript and canvas built with Vite, and every creature, place and lure is pixel art drawn in code: no game engine, and no image files except the postcards. The feed card loads in under 100 KB. The server is Hono on Devvit's Node runtime with Redis. Each day's answer comes from a seeded generator on the server and is never sent to the client until that player's game is over. A scheduler posts each day's nookling at 12:00 UTC (7 AM in New York), and menu actions let moderators create posts and recaps.
 
 #### Challenges we ran into
 

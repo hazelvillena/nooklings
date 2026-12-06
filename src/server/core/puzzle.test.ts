@@ -30,6 +30,9 @@ import {
   luresFor,
   BASKET,
   getUtcDate as utcDate,
+  nextArrival,
+  gameByline,
+  bylineUser,
   fieldRank,
   flairText,
   weeklyRecap,
@@ -642,5 +645,27 @@ void describe('gifts', () => {
       const spot = defaultSpot(index);
       assert.deepEqual(clampSpot(spot.x, spot.y), spot);
     }
+  });
+});
+
+void describe('the puzzle day', () => {
+  void it('turns over at 12:00 UTC, 7 AM in New York', () => {
+    assert.equal(utcDate(new Date('2026-12-06T05:20:00Z')), '2026-12-06');
+    assert.equal(utcDate(new Date('2026-12-06T11:59:59Z')), '2026-12-06');
+    assert.equal(utcDate(new Date('2026-12-06T12:00:00Z')), '2026-12-07');
+  });
+
+  void it('names the next arrival', () => {
+    assert.equal(nextArrival(new Date('2026-12-06T05:20:00Z')).toISOString(), '2026-12-06T12:00:00.000Z');
+    assert.equal(nextArrival(new Date('2026-12-06T12:00:00Z')).toISOString(), '2026-12-07T12:00:00.000Z');
+  });
+});
+
+void describe('replies the game posts for a player', () => {
+  void it('reads the player back from the byline and keeps it out of quotes', () => {
+    const body = `Name: Thimble\n\n${gameByline('Brilliant-Gate-8516')}`;
+    assert.equal(bylineUser(body), 'Brilliant-Gate-8516');
+    assert.equal(bylineUser('Name: Thimble'), undefined);
+    assert.equal(quoteText(body), 'Name: Thimble');
   });
 });

@@ -16,7 +16,7 @@ Built with Devvit Web for Reddit's [Game of the Day Hackathon 2026](https://redd
 | **Today's post** | _demo post link_ |
 | **App listing** | [developers.reddit.com/apps/nooklings-game](https://developers.reddit.com/apps/nooklings-game) |
 
-Tap **Make a friend** on the post. On a phone the game opens full screen; on desktop it opens in a window over the feed. A new nookling arrives every day at 00:00 UTC, shown in each player's own time.
+Tap **Make a friend** on the post. On a phone the game opens full screen; on desktop it opens in a window over the feed. A new nookling arrives every morning at 12:00 UTC (7 AM in New York), shown in each player's own time.
 
 ## How to play
 
@@ -51,7 +51,7 @@ Every puzzle is fair. The unit tests play every possible answer: a careful playe
 
 One puzzle, the whole sub at once, and each visitor makes it better for the next.
 
-- **The growing hedge.** Lures from everyone's offers stay in the scene: bare at midnight, piled high by evening.
+- **The growing hedge.** Lures from everyone's offers stay in the scene: bare when it arrives, piled high by the end of the day.
 - **Tips for the next visitor.** Finishers leave a short tip from fixed phrases ("The honey goes first"). A tip can only claim what its writer saw, it stays blurred like a spoiler, and tips open once you have 2 offers left.
 - **One pinned comment.** Results post as replies under it as spoiler-free colored marks, with a live tally of today's votes.
 - **The sub names it.** Suggest a name or back one. When the next nookling arrives, the favorite is locked in for everyone and credited to whoever suggested it.
@@ -78,7 +78,7 @@ One puzzle, the whole sub at once, and each visitor makes it better for the next
 
 ## For moderators
 
-Install the app and a post appears every day at 00:00 UTC (and one right away). The subreddit's **...** menu adds:
+Install the app and a post appears every day at 12:00 UTC (and one right away). The subreddit's **...** menu adds:
 
 - **Nooklings: open today's post** creates or opens today's post and its pinned comment.
 - **Nooklings: new practice post** makes an extra post with a random nookling that never touches streaks.

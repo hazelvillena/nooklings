@@ -221,9 +221,17 @@ export function generateDay(seed: string): Day {
   return { creature, place, hideout };
 }
 
-/** When the next nookling arrives: the next 00:00 UTC. */
+/**
+ * A new nookling arrives at 12:00 UTC: 7 AM in New York (8 AM in summer),
+ * 4 AM in Los Angeles, noon in London. Morning in the Americas, so people
+ * can play it with their coffee. The scheduler in devvit.json matches it.
+ */
+export const ARRIVAL_UTC_HOUR = 12;
+
+/** When the next nookling arrives: the next 12:00 UTC. */
 export function nextArrival(now = new Date()): Date {
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
+  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), ARRIVAL_UTC_HOUR);
+  return new Date(now.getTime() >= today ? today + 86_400_000 : today);
 }
 
 /** That time on the player's own clock, e.g. "7 PM" (8 PM in summer in New York). */
@@ -232,9 +240,14 @@ export function arrivalLabel(now = new Date()): string {
   return at.toLocaleTimeString([], at.getMinutes() ? { hour: 'numeric', minute: '2-digit' } : { hour: 'numeric' });
 }
 
-/** UTC calendar date, YYYY-MM-DD. One puzzle per UTC day. */
+/**
+ * The puzzle day, YYYY-MM-DD. Each day starts at 12:00 UTC the day before,
+ * when its nookling arrives: it is the UTC date 12 hours ahead. Moving the
+ * arrival this way only ever brings the next day sooner, so no player sees
+ * a day twice.
+ */
 export function getUtcDate(date = new Date()): string {
-  return date.toISOString().slice(0, 10);
+  return new Date(date.getTime() + (24 - ARRIVAL_UTC_HOUR) * 3_600_000).toISOString().slice(0, 10);
 }
 
 function fallbackPalette(): CreaturePalette {

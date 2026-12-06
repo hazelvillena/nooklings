@@ -5,6 +5,7 @@ import {
   fieldRank,
   generateDay,
   getUtcDate,
+  nextArrival,
   HIDEOUT_LABELS,
   isReaction,
   isValidOffer,
@@ -458,66 +459,92 @@ const KNOWN_LABEL = { loves: 'got a heart before', curious: 'wanted, in another 
 /** When a basket tile was last pressed, so its release can't count as a spot tap. */
 let lastTilePress = 0;
 
-function renderBasket(): void {
-  els.basket.replaceChildren(
-    ...luresFor(puzzle.seed).map((lure) => {
-      const order = picks.indexOf(lure);
-      const known = lureKnowledge(lure);
-      const button = h(
-        'button',
-        {
-          className: `tile${known === 'ignores' ? ' is-out' : ''}`,
-          attrs: {
-            type: 'button',
-            'aria-pressed': String(order >= 0),
-            'aria-label': `${LURE_LABELS[lure]}${known ? `, ${KNOWN_LABEL[known]}` : ''}`,
-          },
-          on: {
-            // Pointer picks on press for speed; keyboard (Enter/Space) arrives as a click with detail 0.
-            pointerdown: () => {
-              lastTilePress = performance.now();
-              toggleLure(lure);
-            },
-            click: (event) => {
-              if (event instanceof MouseEvent && event.detail === 0) toggleLure(lure);
-            },
-          },
+function basketTile(lure: Lure): HTMLButtonElement {
+  const button = h(
+    'button',
+    {
+      className: 'tile',
+      attrs: { type: 'button', 'data-lure': lure },
+      on: {
+        // Pointer picks on press for speed; keyboard (Enter/Space) arrives as a click with detail 0.
+        pointerdown: () => {
+          lastTilePress = performance.now();
+          toggleLure(lure);
         },
-        [gridCanvas(lureGrid(lure), 4, LURE_LABELS[lure]), h('span', { text: LURE_LABELS[lure] })]
-      );
-      if (order >= 0) button.append(h('span', { className: 'tile-order', text: String(order + 1) }));
-      // Your notes so far, on the tile itself: ♥ somewhere it belongs, ? wanted elsewhere, z not wanted.
-      if (known) button.append(h('span', { className: `tile-known mark mark-${known}`, text: REACTION_TEXT[known].symbol, attrs: { 'aria-hidden': 'true' } }));
-      button.disabled = game.finished || busy;
-      return button;
-    })
+        click: (event) => {
+          if (event instanceof MouseEvent && event.detail === 0) toggleLure(lure);
+        },
+      },
+    },
+    [gridCanvas(lureGrid(lure), 4, LURE_LABELS[lure]), h('span', { text: LURE_LABELS[lure] })]
   );
+  return button;
+}
 
-  els.dish.replaceChildren(
-    ...Array.from({ length: slots() }, (_, index) => {
-      const lure = picks[index] ?? null;
-      const slot = h('button', {
-        className: `slot${lure ? ' is-filled' : ''}${lure && kept.has(index) ? ' is-kept' : ''}${!lure && index === nextSpot() ? ' is-next' : ''}`,
-        attrs: { type: 'button', 'aria-label': lure ? `${LURE_LABELS[lure]}, tap to remove` : `Spot ${index + 1}` },
-        ...(lure
-          ? {
-              on: {
-                click: () => {
-                  // A basket pick lands on press; if anything moved, its release can
-                  // fall on a spot. Only a fresh tap on a spot takes a lure out.
-                  if (performance.now() - lastTilePress < 600) return;
-                  toggleLure(lure, true);
-                },
-              },
-            }
-          : {}),
-      });
-      slot.append(lure ? gridCanvas(lureGrid(lure), 3, LURE_LABELS[lure]) : String(index + 1));
-      if (lure && kept.has(index)) slot.append(h('span', { className: 'slot-kept mark mark-loves', text: '♥', attrs: { 'aria-hidden': 'true' } }));
-      slot.disabled = !lure || busy;
-      return slot;
-    })
-  );
+function updateTile(button: HTMLButtonElement, lure: Lure): void {
+  const order = picks.indexOf(lure);
+  const known = lureKnowledge(lure);
+  button.classList.toggle('is-out', known === 'ignores');
+  button.setAttribute('aria-pressed', String(order >= 0));
+  button.setAttribute('aria-label', `${LURE_LABELS[lure]}${known ? `, ${KNOWN_LABEL[known]}` : ''}`);
+  button.querySelector('.tile-order')?.remove();
+  button.querySelector('.tile-known')?.remove();
+  if (order >= 0) button.append(h('span', { className: 'tile-order', text: String(order + 1) }));
+  // Your notes so far, on the tile itself: ♥ somewhere it belongs, ? wanted elsewhere, z not wanted.
+  if (known) button.append(h('span', { className: `tile-known mark mark-${known}`, text: REACTION_TEXT[known].symbol, attrs: { 'aria-hidden': 'true' } }));
+  button.disabled = game.finished || busy;
+}
+
+function dishSlot(index: number): HTMLButtonElement {
+  return h('button', {
+    className: 'slot',
+    attrs: { type: 'button' },
+    on: {
+      click: () => {
+        const lure = picks[index];
+        if (!lure) return;
+        // A basket pick lands on press; if anything moved, its release can
+        // fall on a spot. Only a fresh tap on a spot takes a lure out.
+        if (performance.now() - lastTilePress < 600) return;
+        toggleLure(lure, true);
+      },
+    },
+  });
+}
+
+function updateSlot(slot: HTMLButtonElement, index: number): void {
+  const lure = picks[index] ?? null;
+  const isKept = Boolean(lure) && kept.has(index);
+  slot.className = `slot${lure ? ' is-filled' : ''}${isKept ? ' is-kept' : ''}${!lure && index === nextSpot() ? ' is-next' : ''}`;
+  slot.setAttribute('aria-label', lure ? `${LURE_LABELS[lure]}, tap to remove` : `Spot ${index + 1}`);
+  // Redraw the contents only when the lure in this spot changed.
+  const shown = `${lure ?? ''}${isKept ? ':kept' : ''}`;
+  if (slot.dataset.shown !== shown || !slot.firstChild) {
+    slot.dataset.shown = shown;
+    slot.replaceChildren(lure ? gridCanvas(lureGrid(lure), 3, LURE_LABELS[lure]) : String(index + 1));
+    if (isKept) slot.append(h('span', { className: 'slot-kept mark mark-loves', text: '♥', attrs: { 'aria-hidden': 'true' } }));
+  }
+  slot.disabled = !lure || busy;
+}
+
+/**
+ * The basket and dish keep their buttons between picks and only update
+ * them. Replacing the button under a finger drops its focus, and iOS
+ * web views answer that by scrolling the page back up.
+ */
+function renderBasket(): void {
+  const lures = luresFor(puzzle.seed);
+  const tiles = [...els.basket.children] as HTMLButtonElement[];
+  if (tiles.length !== lures.length || tiles.some((tile, index) => tile.dataset.lure !== lures[index])) {
+    els.basket.replaceChildren(...lures.map(basketTile));
+  }
+  lures.forEach((lure, index) => updateTile(els.basket.children[index] as HTMLButtonElement, lure));
+
+  const spots = slots();
+  if (els.dish.children.length !== spots) {
+    els.dish.replaceChildren(...Array.from({ length: spots }, (_, index) => dishSlot(index)));
+  }
+  for (let index = 0; index < spots; index += 1) updateSlot(els.dish.children[index] as HTMLButtonElement, index);
 
   const dish = fullDish();
   const repeat = dish ? alreadyTried(dish) : false;
@@ -572,7 +599,20 @@ function renderResult(celebrate = false): void {
 
   const answer = puzzle.answer;
   els.answerLine.hidden = game.befriended || !answer;
-  if (!game.befriended && answer) els.answerLine.replaceChildren(h('span', { className: 'answer-label', text: 'It wanted' }), ...lureRow(answer));
+  if (!game.befriended && answer) {
+    // One card per spot, sharing the full width, so the order reads at a glance.
+    els.answerLine.style.setProperty('--spots', String(answer.length));
+    els.answerLine.replaceChildren(
+      h('span', { className: 'answer-label', text: 'It wanted, in this order' }),
+      ...answer.map((lure, index) =>
+        h('span', { className: 'answer-chip' }, [
+          h('span', { className: 'answer-spot', text: String(index + 1) }),
+          gridCanvas(lureGrid(lure), 3, LURE_LABELS[lure]),
+          h('span', { text: LURE_LABELS[lure] }),
+        ])
+      )
+    );
+  }
   renderShare();
   const stats = puzzle.stats;
   const streak = puzzle.streak > 1 ? ` ${puzzle.streak}-day streak!` : '';
@@ -618,6 +658,14 @@ function renderResult(celebrate = false): void {
   renderNextStep();
   void renderGiftSlip();
   $('#tip-state').textContent = puzzle.noteLeft ? 'Posted, thank you' : 'For the next visitor';
+  renderSubSteps();
+  // First time on the result: open the first step you haven't done, so
+  // naming is in plain sight instead of behind a fold.
+  if (!els.naming.dataset.opened) {
+    els.naming.dataset.opened = '1';
+    const step = nextSubStep();
+    if (step) step.fold.open = true;
+  }
   const friends = shareOf(stats.befriended, stats.players);
   $('#everyone-state').textContent = stats.players ? `${friends}% made friends` : '';
 }
@@ -656,6 +704,41 @@ function renderQuotes(): void {
       ])
     )
   );
+}
+
+type SubStep = { fold: HTMLDetailsElement; done: boolean; next: string };
+
+/** Joining the sub, as up to three steps: name it, pick tomorrow's place, leave a tip. */
+function subSteps(): SubStep[] {
+  const steps: SubStep[] = [];
+  // Once the name is final there's nothing left to do there, so it counts as done.
+  steps.push({ fold: $<HTMLDetailsElement>('#fold-name'), done: Boolean(puzzle.myName) || Boolean(puzzle.nickname?.final), next: `Name ${todayName()} with the sub` });
+  if (puzzle.placeVote) steps.push({ fold: els.placeVote, done: Boolean(puzzle.placeVote.mine), next: "Pick tomorrow's place" });
+  steps.push({ fold: $<HTMLDetailsElement>('#more-help'), done: puzzle.noteLeft, next: 'Leave a tip for other visitors' });
+  return steps;
+}
+
+function nextSubStep(): SubStep | undefined {
+  return subSteps().find((step) => !step.done);
+}
+
+/** Each step shows a check once done; with all three done, the day has a clear end. */
+function renderSubSteps(): void {
+  const steps = subSteps();
+  for (const step of steps) step.fold.classList.toggle('is-done', step.done);
+  const done = steps.filter((step) => step.done).length;
+  $('#sub-steps-count').textContent = `${done} of ${steps.length} done`;
+  const finished = done === steps.length;
+  const doneLine = $('#sub-done');
+  doneLine.hidden = !finished;
+  if (finished) doneLine.textContent = `That's everything for today. Thank you! The next nookling arrives at ${arrivalLabel()}.`;
+  renderBackToday();
+}
+
+/** Home's way back after a gift: straight to the next step with the sub, if any. */
+function renderBackToday(): void {
+  const step = game.finished ? nextSubStep() : undefined;
+  $('#back-today').textContent = step ? `Next: ${step.next} →` : "← Back to today's card";
 }
 
 /** The sub's shared goal: friends made today, together, toward a gold card for all. */
@@ -746,6 +829,7 @@ function renderNaming(): void {
         ? `${top.name} leads`
         : 'Be the first';
   renderPlaceVote();
+  renderSubSteps();
   els.nameButton.hidden = puzzle.namingUrl === '';
   els.nameButton.textContent = nickname?.final ? 'See the naming thread' : 'See every suggestion in the comments';
 }
@@ -793,6 +877,7 @@ async function pickPlace(place: string): Promise<void> {
     const old = vote.choices.find((choice) => choice.name === before);
     if (old && chosen !== before) old.votes = Math.max(0, old.votes - 1);
     renderPlaceVote();
+    renderSubSteps();
     haptic([10, 30, 10]);
     sound.tap();
     setStatus(`You picked ${chosen} for tomorrow. Your pick counts with the Place: replies; most votes at ${arrivalLabel()} wins.`);
@@ -851,9 +936,9 @@ async function suggestName(raw: string): Promise<void> {
   }
 }
 
-/** Time until the next nookling (daily post at 00:00 UTC), e.g. "3h 12m". */
+/** Time until the next nookling (the daily post), e.g. "3h 12m". */
 function untilNext(now = new Date()): string {
-  const next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+  const next = nextArrival(now).getTime();
   const minutes = Math.max(1, Math.ceil((next - now.getTime()) / 60_000));
   const hours = Math.floor(minutes / 60);
   return hours ? `${hours}h ${minutes % 60}m` : `${minutes}m`;
@@ -1827,6 +1912,7 @@ async function pickGift(entry: JournalEntry, gift: Gift): Promise<void> {
     yard[entry.seed] = saved ?? { gift, ...spot };
     newGiftSeed = entry.seed;
     $('#back-today').hidden = entry.seed !== puzzle.seed;
+    renderBackToday();
     if (entry.seed === puzzle.seed) setStatus(`${giftLabelAfter(gift)} Thank you, ${friendName(entry)}!`);
     if (entry.seed === puzzle.seed) void renderGiftSlip();
     sound.befriend();
@@ -2238,7 +2324,14 @@ function bindControls(): void {
   $('#back-today').addEventListener('click', () => {
     $('#back-today').hidden = true;
     showTab('play');
-    els.reveal.scrollIntoView({ block: 'start', behavior: 'instant' });
+    const step = nextSubStep();
+    if (step) {
+      // The guided way into the sub: open that step and bring it into view.
+      step.fold.open = true;
+      els.naming.scrollIntoView({ block: 'start', behavior: 'instant' });
+    } else {
+      els.reveal.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
   });
   els.giftSlip.addEventListener('click', openGift);
   $('#finish-share').addEventListener('click', () => {
@@ -2353,7 +2446,8 @@ async function start(): Promise<void> {
           ? `${TWISTS[twist].name}! ${TWISTS[twist].short}`
           : `Something is hiding in ${HIDEOUT_LABELS[hideout]}.`;
       const sent = pickedPlace(puzzle.seed) ? ` The sub voted you to the ${place.name.toLowerCase()}.` : '';
-      const ghosts = visitors ? ` ${visitors} ${visitors === 1 ? 'visitor has' : 'visitors have'} tried today. Pick 3 lures to start.` : ' You are the first visitor today. Pick 3 lures to start.';
+      const pick = ` Pick ${slots()} lures to start.`;
+      const ghosts = visitors ? ` ${visitors} ${visitors === 1 ? 'visitor has' : 'visitors have'} tried today.${pick}` : ` You are the first visitor today.${pick}`;
       const named = puzzle.yesterday && twist === 'none' && !specialDay(puzzle.seed) ? ` Yesterday's ${puzzle.yesterday.species} is now ${puzzle.yesterday.name}.` : '';
       setStatus(`${opener}${sent}${ghosts}${named}`);
     }

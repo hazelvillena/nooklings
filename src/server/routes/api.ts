@@ -25,6 +25,7 @@ import {
 } from '../../shared/nooklings';
 import { getAnswer, getClue } from '../core/puzzle';
 import { loadAnswerSalt } from '../core/secret';
+import { gameByline } from '../../shared/nooklings';
 import { getPostDate, getPostSeed, getRootCommentId, isDemoPost, previousDailySeed } from '../core/post';
 import { finalNames, namesFor, namingUrl, refreshNames, TALLY_MARK, updateTally } from '../core/naming';
 import {
@@ -409,7 +410,7 @@ api.post('/name', async (c) => {
   // comment, so the pinned thread doesn't fill with copies.
   const backing = top.some((entry) => entry.name === name);
   if (backing) await redis.hIncrBy(keys.nameBacks(postId), name, 1);
-  else await reddit.submitComment({ id: rootId, text: `Name: ${name}`, runAs: 'USER' });
+  else await replyAsPlayer(rootId, `Name: ${name}`);
   // Moving a backing takes it off the old name.
   if (already && wasBacking && (await redis.hIncrBy(keys.nameBacks(postId), already, -1)) < 0) {
     await redis.hSet(keys.nameBacks(postId), { [already]: '0' });
@@ -451,6 +452,24 @@ api.post('/place', async (c) => {
 });
 
 /**
+ * Reply under the pinned comment as the player. Until Reddit approves the
+ * app's user actions, the reply comes from the app's account, so it gets a
+ * small byline naming the player (the tallies read it back).
+ */
+async function replyAsPlayer(id: Parameters<typeof reddit.submitComment>[0]['id'], text: string) {
+  const comment = await reddit.submitComment({ id, text, runAs: 'USER' });
+  const username = await reddit.getCurrentUsername().catch(() => undefined);
+  if (username && comment.authorName !== username) {
+    try {
+      await comment.edit({ text: `${text}\n\n${gameByline(username)}` });
+    } catch (error) {
+      console.error('Could not add the player byline:', error);
+    }
+  }
+  return comment;
+}
+
+/**
  * Post the player's spoiler-free result as THEIR reply under the pinned
  * comment. Only ever called after an explicit button press.
  */
@@ -474,11 +493,10 @@ api.post('/share-score', async (c) => {
     : `${creature.name} stayed hidden in ${HIDEOUT_LABELS[hideout]} (X/${triesFor(seed)})`;
 
   const tip = await myNoteText(postId, userId);
-  const comment = await reddit.submitComment({
-    id: rootId,
-    text: `Nooklings ${date}: ${headline}\n\n${shareGrid(game.rows).split('\n').join('  \n')}${tip ? `\n\n${tipComment(tip)}` : ''}`,
-    runAs: 'USER',
-  });
+  const comment = await replyAsPlayer(
+    rootId,
+    `Nooklings ${date}: ${headline}\n\n${shareGrid(game.rows).split('\n').join('  \n')}${tip ? `\n\n${tipComment(tip)}` : ''}`
+  );
   await redis.set(keys.shared(postId, userId), comment.id);
   return c.json({ ok: true, alreadyShared: false, url: commentUrl(postId, comment.id, context.subredditName ?? '') });
 });

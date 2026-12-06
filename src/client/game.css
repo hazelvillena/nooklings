@@ -634,8 +634,61 @@
   border-top: var(--border);
 }
 
+.together-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.together-count {
+  font-size: var(--text-sm);
+  color: var(--color-ink-soft);
+}
+
+.together-intro {
+  margin: var(--space-6) 0 var(--space-3);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  color: var(--color-ink-soft);
+}
+
 .together .sub-goal {
-  margin-top: 0;
+  margin-top: var(--space-4);
+}
+
+/* A step's box: empty until you've done it, then a check. */
+.fold-check {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: var(--border);
+  background: var(--color-highlight);
+  font-size: var(--text-xs);
+  line-height: 1;
+}
+
+.fold.is-done .fold-check {
+  background: var(--accent);
+  color: var(--color-highlight);
+}
+
+.fold.is-done .fold-check::before {
+  content: '✓';
+}
+
+.sub-done {
+  margin: 0;
+  padding: var(--space-4) 0;
+  border-bottom: 1px solid var(--color-paper-line);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.sub-done[hidden] {
+  display: none;
 }
 
 .folds {
@@ -821,17 +874,42 @@
   line-height: 1.45;
 }
 
+/* What it wanted: one card per spot, across the full width. */
 .answer-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  display: grid;
+  grid-template-columns: repeat(var(--spots, 3), minmax(0, 1fr));
   gap: var(--space-3);
   margin: var(--space-5) 0 0;
 }
 
+.answer-line[hidden] {
+  display: none;
+}
+
 .answer-label {
-  flex-basis: 100%;
+  grid-column: 1 / -1;
   font-size: var(--text-sm);
+  color: var(--color-ink-soft);
+}
+
+.answer-chip {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-2) var(--space-3);
+  background: var(--color-highlight);
+  border: var(--border);
+  font-size: var(--text-sm);
+}
+
+.answer-spot {
+  position: absolute;
+  top: var(--space-1);
+  left: var(--space-2);
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
   color: var(--color-ink-soft);
 }
 
@@ -849,11 +927,13 @@
   color: var(--color-ink-soft);
 }
 
+/* Share: your comment's preview on one line, the button under it at full
+   width, and the link to your reply centered below. Same on every screen. */
 .share-box {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: var(--space-3) var(--space-6);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
   margin-top: var(--space-6);
 }
 
@@ -862,24 +942,24 @@
 }
 
 .share-box .share-link {
-  grid-column: 1;
+  align-self: center;
   margin: 0;
-  justify-self: start;
 }
 
 .share-preview {
-  grid-column: 2;
-  grid-row: 1 / span 2;
   display: flex;
-  flex-direction: column;
-  gap: 3px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
   margin: 0;
+  padding: var(--space-3);
+  border: 1px dashed var(--color-paper-line);
 }
 
 .share-label {
   font-size: var(--text-xs);
   color: var(--color-ink-soft);
-  margin-bottom: var(--space-1);
 }
 
 .share-row {
@@ -1834,6 +1914,42 @@ button.guide-row:focus-visible {
     --gap: var(--space-4);
   }
 
+  /* Reddit's expanded post on a phone is short (about 620px): the scene
+     gives up some height so the whole board, tips included, fits on
+     screen without scrolling. */
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .scene-frame {
+    min-height: clamp(150px, 26dvh, 420px);
+  }
+
+  .field-note .field-note-label {
+    display: inline;
+    margin: 0 var(--space-2) 0 0;
+  }
+
+  .tile {
+    padding-block: var(--space-1);
+  }
+
+  .tile canvas {
+    max-width: 28px;
+  }
+
+  #play-area .legend-line {
+    margin-top: var(--space-3);
+  }
+
+  .tips {
+    margin-top: var(--space-4);
+  }
+
+  .tips > summary {
+    min-height: var(--tap-target);
+  }
+
+  #panel-play {
+    padding-bottom: var(--space-2);
+  }
+
   .panel {
     padding: var(--space-5) var(--space-4);
   }
@@ -1847,7 +1963,7 @@ button.guide-row:focus-visible {
   }
 
   .status {
-    padding: var(--space-4) var(--space-5);
+    padding: var(--space-3) var(--space-5);
     min-height: 0;
     font-size: var(--text-sm);
   }
@@ -2009,4 +2125,8 @@ button.guide-row:focus-visible {
 
 .finish-stat.is-mine .meter-fill {
   background: var(--accent);
+}
+
+.together-intro + .folds {
+  margin-top: var(--space-2);
 }

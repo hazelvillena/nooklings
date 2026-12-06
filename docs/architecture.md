@@ -44,7 +44,7 @@ tools/preview/         Local preview server + headless screenshot driver
 
 ## Data flow
 
-1. The scheduler (`0 0 * * *` UTC) calls `/internal/triggers/daily-post`, which creates the post with seed = date and a pinned, distinguished comment. On Sundays it first posts a text recap of the past week (`postWeeklyRecap`) and links it from the pinned comment.
+1. The scheduler (`0 12 * * *` UTC; the puzzle day turns over at 12:00 UTC, see `getUtcDate` and ADR 0031) calls `/internal/triggers/daily-post`, which creates the post with seed = date and a pinned, distinguished comment. On Sundays it first posts a text recap of the past week (`postWeeklyRecap`) and links it from the pinned comment.
 2. The client fetches `GET /api/puzzle` and draws the day from the seed (`generateDay`).
 3. `POST /api/offer` scores against `getAnswer(seed)` on the server. Only reactions go back.
 4. Lures from missed offers increment the hedge; a lost game gets the answer back; finishing updates stats, journal and streak.

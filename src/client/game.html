@@ -79,8 +79,8 @@
               <p class="result-copy" id="result-copy"></p>
               <p class="answer-line" id="answer-line" hidden></p>
               <div class="share-box">
-                <button class="button button-primary button-big share-main" id="share-button" type="button">Share to comments</button>
                 <p class="share-preview" id="share-preview" aria-label="What your comment will show"></p>
+                <button class="button button-primary button-big share-main" id="share-button" type="button">Share to comments</button>
                 <button class="link-button share-link" id="share-link" type="button" hidden>See your reply in the comments</button>
               </div>
             </section>
@@ -97,14 +97,18 @@
 
             <!-- Together: the sub's goal, then everything else folded, each row showing where it stands. -->
             <section class="naming together" id="naming" aria-labelledby="help-title">
-              <h3 class="section-label" id="help-title">With the sub</h3>
+              <div class="together-head">
+                <h3 class="section-label" id="help-title">Join the sub</h3>
+                <span class="together-count" id="sub-steps-count"></span>
+              </div>
               <div class="sub-goal" id="sub-goal">
                 <p class="sub-goal-copy" id="sub-goal-copy"></p>
                 <div class="meter-track sub-goal-track"><div class="meter-fill" id="sub-goal-fill"></div></div>
               </div>
+              <p class="together-intro">Optional, and part of the fun: name today's nookling, pick where tomorrow's hides, and leave a tip.</p>
               <div class="folds">
                 <details class="fold" id="fold-name">
-                  <summary><span class="fold-title">Name it</span><span class="fold-state" id="name-state"></span></summary>
+                  <summary><span class="fold-check" aria-hidden="true"></span><span class="fold-title">Name it</span><span class="fold-state" id="name-state"></span></summary>
                   <div class="fold-body">
                     <p class="help-copy" id="naming-copy"></p>
                     <div class="name-chips" id="name-chips"></div>
@@ -117,7 +121,7 @@
                   </div>
                 </details>
                 <details class="fold place-vote" id="place-vote" hidden>
-                  <summary><span class="fold-title">Tomorrow's place</span><span class="fold-state" id="place-state"></span></summary>
+                  <summary><span class="fold-check" aria-hidden="true"></span><span class="fold-title">Tomorrow's place</span><span class="fold-state" id="place-state"></span></summary>
                   <div class="fold-body">
                     <p class="help-copy" id="place-copy"></p>
                     <div class="name-chips" id="place-chips"></div>
@@ -125,7 +129,7 @@
                   </div>
                 </details>
                 <details class="fold more-help" id="more-help">
-                  <summary><span class="fold-title">Leave a tip</span><span class="fold-state" id="tip-state">For the next visitor</span></summary>
+                  <summary><span class="fold-check" aria-hidden="true"></span><span class="fold-title">Leave a tip</span><span class="fold-state" id="tip-state">For the next visitor</span></summary>
                   <div class="fold-body tip-step">
                     <button class="button" id="note-button" type="button">Write a tip</button>
                     <form class="note-form" id="note-form" hidden>
@@ -142,6 +146,7 @@
                     </form>
                   </div>
                 </details>
+                <p class="sub-done" id="sub-done" hidden></p>
                 <details class="fold everyone" id="everyone">
                   <summary><span class="fold-title">How everyone did</span><span class="fold-state" id="everyone-state"></span></summary>
                   <div class="fold-body">
@@ -261,7 +266,7 @@
           <li><span class="step-icon" data-icon="name"></span><span><b>Name it together.</b> Suggest a name or back one. The favorite becomes its name tomorrow.</span></li>
           <li><span class="step-icon" data-icon="goal"></span><span><b>Every friend counts.</b> When the sub reaches today's goal, everyone's card turns gold.</span></li>
           <li><span class="step-icon" data-icon="gift"></span><span><b>Friends move into your Home</b> and each brings a gift.</span></li>
-          <li><span class="step-icon" data-icon="moon"></span><span><b>A new nookling every day</b> at <span id="intro-arrival">midnight UTC</span>.</span></li>
+          <li><span class="step-icon" data-icon="moon"></span><span><b>A new nookling every day</b> at <span id="intro-arrival">noon UTC</span>.</span></li>
         </ul>
       </div>
       <footer class="intro-footer">

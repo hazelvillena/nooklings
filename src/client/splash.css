@@ -67,8 +67,7 @@ body {
   border: 1px solid var(--color-ink);
 }
 
-.feed-chip[hidden],
-.byline {
+.feed-chip[hidden] {
   display: none;
 }
 
@@ -97,14 +96,23 @@ body {
   display: none;
 }
 
-/* The sub's shared goal: a mission with its bar. */
+/* The sub's shared goal: on a phone, one line of words over a full-width
+   bar, sitting level with the button beside it. */
 .feed-bar .feed-goal {
   display: flex;
-  align-items: center;
-  gap: var(--space-3);
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+  min-width: 0;
   margin-top: var(--space-3);
   font-size: var(--text-xs);
   color: var(--color-ink-soft);
+}
+
+.goal-short {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .feed-goal[hidden] {
@@ -112,7 +120,6 @@ body {
 }
 
 .feed-goal-track {
-  flex: 0 0 56px;
   height: 10px;
   background: var(--color-paper-deep);
   border: 1px solid var(--color-ink);
@@ -155,12 +162,16 @@ body {
     padding: var(--space-4) var(--space-7);
   }
 
-  .byline {
-    display: inline;
+  /* Wide: the bar first, then the full sentence on the same line. */
+  .feed-bar .feed-goal {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-3);
   }
 
-  .byline::before {
-    content: '· ';
+  .feed-goal-track {
+    order: -1;
+    flex: 0 0 56px;
   }
 
   .feed-hook {

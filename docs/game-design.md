@@ -7,9 +7,9 @@
 3. **Offer:** tap 3 of 8 lures (berry, acorn, bell, feather, honey, lamp, ribbon, pinecone) in order. Picks show 1-2-3 badges and the next slot breathes; the button counts down *Pick 3, Pick 2, Pick 1, Offer!*
 4. **React:** each lure floats up, the nookling reacts, and only then does that lure's mark flip in: ♥ right spot, ? wrong spot, z not wanted. The legend stays on screen. After your very first offer, a one-time line explains a mark you just got, using your own lure ("? on the Bell: it wants it, just in another spot").
 5. **Warmth:** the HUD shows only Offers left (5 pips). How close you are shows in the marks and in the nookling itself: it leans further out as your best offer warms up (a ♥ counts 1, a ? counts half), out of shadow from the first half. (Outside reviewers found a separate Trust meter confusing next to Offers left, so it was removed.) With each reaction it hops (♥), wiggles (?) or ducks (z). An offer plays in about 1.5 s, and a tap anywhere shows the rest at once.
-6. **Befriend** within 5 offers: it hops out with hearts, and the result opens on its **reward card**: name, rarity, field facts and any new-place or rank ribbons. A short **summary window** shows how you did against everyone today (the share who befriended it, and the share who did it in your number of offers), with one main button: **Open {name}'s gift**, which takes you to Home to pick it. A miss gives a **Spotted** card instead, saved under Home, and its summary leads with Share. Closing the window leaves you on the card; the result below reads in groups: your day and Share, the gift (until picked), then **With the sub** as folded rows that each show where they stand (ADR 0022, ADR 0026).
+6. **Befriend** within 5 offers: it hops out with hearts, and the result opens on its **reward card**: name, rarity, field facts and any new-place or rank ribbons. A short **summary window** shows how you did against everyone today (the share who befriended it, and the share who did it in your number of offers), with one main button: **Open {name}'s gift**, which takes you to Home to pick it. A miss gives a **Spotted** card instead, saved under Home, and its summary leads with Share. Closing the window leaves you on the card; the result below reads in groups: your day and Share, the gift (until picked), then **Join the sub**: optional steps (name it, pick tomorrow's place, leave a tip) that check off as you do them, with the first open on arrival and a closing line once all are done. After a gift, Home's link reads "Next: Name X with the sub" (ADR 0022, ADR 0026, ADR 0031).
 7. **Result**, under the card: offers used, % of today's visitors who befriended it, streak, everyone's tries; share to comments, leave a tip. The next step is **Join r/…** so tomorrow's nookling shows up in your feed.
-7. **Tomorrow:** a new nookling in a new place at 00:00 UTC (7 PM ET).
+7. **Tomorrow:** a new nookling in a new place at 12:00 UTC (7 AM ET), so people can play in the morning.
 
 ## Keep it simple
 
@@ -42,7 +42,7 @@ Two tabs: **Play** (the puzzle, tips from other players folded under your offers
 
 ## Network effects (each player makes it better for the next)
 
-- **Growing hedge:** every lure from a missed offer falls into the hedge and stays for everyone. Bare at midnight, full by evening. All of them, not only the ignored ones, so the hedge is a trace of the crowd and never a free hint.
+- **Growing hedge:** every lure from a missed offer falls into the hedge and stays for everyone. Bare when it arrives, full by the end of the day. All of them, not only the ignored ones, so the hedge is a trace of the crowd and never a free hint.
 - **Field notes (tips):** after finishing, leave one note from fixed phrases ("The honey goes first."). They fold under your offers in Play and unlock once you have 2 offers left (after the 3rd offer on a normal day); likes rank them.
 - **Score replies:** results post as the player's reply under the post's one pinned comment, so the thread is a conversation, not spam.
 - **Crowd naming:** players reply to the pinned comment with `Name: Something`. The result screen has a **Name it** row (folded, showing the leading name): the sub's top three with their votes (tap one to back it) and a one-word field to suggest your own. Suggesting posts `Name: X` as your own reply under the pinned comment, so upvotes and mods there decide; backing adds a vote to that name without another comment, and can move to a different name until the day ends. When the next nookling arrives, the top-voted name is locked in: it replaces the field name in Home and on cards, is announced on that post's pinned comment, and is credited in the next day's post. Suggestions are one word, letters only, with a small blocklist; Reddit's own moderation removes the rest.
@@ -83,7 +83,7 @@ Soft synth sounds for taps, reactions and befriending, with one mute button. Tip
 
 ## The sub picks tomorrow's place
 
-The pinned comment and the result screen offer the places not seen in the last three days. `Place: X` replies with the most upvotes at 7 PM ET decide where the next nookling hides; the feed card, post title and opening line credit the sub. See ADR 0018.
+The pinned comment and the result screen offer the places not seen in the last three days. `Place: X` replies with the most upvotes at 7 AM ET decide where the next nookling hides; the feed card, post title and opening line credit the sub. See ADR 0018.
 
 ## Honest tips
 
@@ -91,7 +91,7 @@ A tip can only claim what its writer saw: "The berry goes first" needs a heart f
 
 ## Arrival time
 
-The daily post goes up at 00:00 UTC. Every in-game time is shown on the player's own clock (7 PM in New York in winter, 8 PM in summer), never a fixed "7 PM ET".
+The daily post goes up at 12:00 UTC. Every in-game time is shown on the player's own clock (7 AM in New York in winter, 8 AM in summer), never a fixed "7 AM ET".
 
 ## The basket remembers
 

@@ -34,3 +34,4 @@ One file per decision, numbered, never rewritten; supersede with a new ADR inste
 | [0028](0028-accessories-and-stump-upgrades.md) | Gifts that friends wear, and a stump that grows | Accepted |
 | [0029](0029-answer-key-as-secret-setting.md) | The answer key is a secret setting, not code | Accepted |
 | [0030](0030-two-page-onboarding-and-shaded-lures.md) | Two-page onboarding, and shaded lures | Accepted |
+| [0031](0031-morning-arrival-and-joining-the-sub.md) | A morning arrival, a guided way into the sub, and a calmer result | Accepted |

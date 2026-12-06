@@ -119,6 +119,7 @@ export function winningPlace(tally: readonly NameCount[]): string | undefined {
  */
 export function quoteText(body: string, max = 140): string {
   const plain = body
+    .replace(BYLINE, '')
     .replace(/>!.*?!</gs, '[spoiler]')
     .replace(/[*_`~#>]+/g, '')
     .replace(/\s+/g, ' ')
@@ -183,7 +184,7 @@ export function weeklyRecap(days: RecapDay[], allTime: { by: string }[]): { titl
     `| Day | Visitor | Name | Friends/visitors |\n|:--|:--|:--|:--|\n${rows.join('\n')}`,
     weekNamers.length ? `**This week's namers**\n\n${list(weekNamers)}` : '',
     fame.length ? `**Hall of fame** (names that stuck, all time)\n\n${list(fame)}` : '',
-    `A new nookling arrives every day at 00:00 UTC. Reply \`Name: Something\` under its pinned comment to get on this list.`,
+    `A new nookling arrives every day at 12:00 UTC (7 AM in New York). Reply \`Name: Something\` under its pinned comment to get on this list.`,
   ].filter(Boolean);
   return { title, text: text.join('\n\n') };
 }
@@ -210,4 +211,21 @@ export function fieldRank(friends: number): { title: string; next?: { title: str
 export function flairText(friends: number): string {
   const rank = fieldRank(friends);
   return `Nooklings ${rank?.title ?? 'Visitor'} · ${friends} ${friends === 1 ? 'friend' : 'friends'}`;
+}
+
+/**
+ * Until Reddit approves the app's user actions, a reply the game posts "as
+ * the player" comes from the app's account instead. This small line says
+ * whose it is, and the tallies read it back so names, places and shares
+ * still credit the player.
+ */
+export function gameByline(user: string): string {
+  return `^(from u/${user} via the game)`;
+}
+
+const BYLINE = /\n*\^\(from u\/([A-Za-z0-9_-]{3,20}) via the game\)/;
+
+/** The player named in a game byline, if the comment has one. */
+export function bylineUser(body: string): string | undefined {
+  return BYLINE.exec(body)?.[1];
 }

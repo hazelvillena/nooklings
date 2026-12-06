@@ -68,4 +68,4 @@ Our subreddits: **r/nooklings** (public, the demo) and **r/nooklings_game_dev2**
 | App name taken on upload | Change `name` in `devvit.json` (e.g. `nooklings-game`) |
 | `Playtest can only be used in a small test subreddit` | Use the test subreddit the CLI made, or another small one |
 | The game says it's still being set up (503) | Set `answerSalt` (step 5) |
-| The daily post didn't appear at 00:00 UTC | The scheduler runs only on installed, uploaded builds; use the menu action meanwhile |
+| The daily post didn't appear at 12:00 UTC | The scheduler runs only on installed, uploaded builds; use the menu action meanwhile |

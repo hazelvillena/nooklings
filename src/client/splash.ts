@@ -134,7 +134,7 @@ async function start(): Promise<void> {
     goalText.textContent = goalMet
       ? `The sub hit its goal: today's card is gold for everyone!`
       : `Sub goal: ${friends} of ${goal} friends. Hit it and everyone's card turns gold.`;
-    if (goalShort) goalShort.textContent = goalMet ? 'Goal hit: gold card for all!' : `Sub goal ${friends}/${goal} · gold card for all`;
+    if (goalShort) goalShort.textContent = goalMet ? 'Goal hit: gold card for all!' : `Sub goal ${friends}/${goal} · gold for all`;
     goalLine.classList.toggle('is-met', goalMet);
   }
   if (startButton && finished) startButton.textContent = befriended ? 'Visit your friend' : 'See what it wanted';

@@ -69,7 +69,7 @@
     "tasks": {
       "daily-nookling-post": {
         "endpoint": "/internal/triggers/daily-post",
-        "cron": "0 0 * * *"
+        "cron": "0 12 * * *"
       }
     }
   },

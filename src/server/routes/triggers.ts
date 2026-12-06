@@ -5,8 +5,9 @@ export const triggers = new Hono();
 
 /**
  * Scheduler target configured by the daily-nookling-post task in devvit.json.
+ * It runs at 12:00 UTC (ARRIVAL_UTC_HOUR), when the puzzle day turns over.
  * The trigger has no request body: date and answer selection come from the
- * server UTC clock.
+ * server clock through getUtcDate().
  */
 triggers.post('/daily-post', async (c) => {
   try {
