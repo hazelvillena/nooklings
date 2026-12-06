@@ -3,7 +3,7 @@
 ## The daily loop
 
 1. **Feed card:** today's place and hiding spot (already ringed with other players' dropped lures) and a nookling's shadow inside. One button: *Coax it out*.
-2. **First visit only:** a three-line how-to card (*A nookling is hiding. Offer 3 lures in order. Read its reaction.*). The **?** button reopens it.
+2. **First visit only:** a two-page card. *How to play*: a nookling is hiding, offer 3 lures in order, read its reaction. *Play together*: tips after your 3rd offer, naming it with the sub, the sub goal, Home and gifts, and when the next one arrives. The **?** button reopens it.
 3. **Offer:** tap 3 of 8 lures (berry, acorn, bell, feather, honey, lamp, ribbon, pinecone) in order. Picks show 1-2-3 badges and the next slot breathes; the button counts down *Pick 3, Pick 2, Pick 1, Offer!*
 4. **React:** each lure floats up, the nookling reacts, and only then does that lure's mark flip in: ♥ right spot, ? wrong spot, z not wanted. The legend stays on screen. After your very first offer, a one-time line explains a mark you just got, using your own lure ("? on the Bell: it wants it, just in another spot").
 5. **Warmth:** the HUD shows only Offers left (5 pips). How close you are shows in the marks and in the nookling itself: it leans further out as your best offer warms up (a ♥ counts 1, a ? counts half), out of shadow from the first half. (Outside reviewers found a separate Trust meter confusing next to Offers left, so it was removed.) With each reaction it hops (♥), wiggles (?) or ducks (z). An offer plays in about 1.5 s, and a tap anywhere shows the rest at once.

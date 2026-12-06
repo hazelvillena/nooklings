@@ -1565,11 +1565,56 @@ button.guide-row:focus-visible {
   flex-shrink: 0;
 }
 
-#intro > .steps {
+#intro > .intro-page {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
   padding-bottom: var(--space-2);
+}
+
+#intro > .intro-page[hidden] {
+  display: none;
+}
+
+/* Page 2 icons sit on paper, not on the place's ground. */
+#intro .steps.intro-together li {
+  grid-template-columns: 48px 1fr;
+}
+
+#intro .intro-together .step-icon {
+  width: 48px;
+  height: 48px;
+  background: var(--color-highlight);
+}
+
+/* Footer: page dots on the left, Back and the main button on the right. */
+.intro-footer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-6) var(--space-6);
+}
+
+.intro-footer .modal-cta {
+  width: auto;
+  min-width: 9rem;
+  margin: 0;
+}
+
+.intro-dots {
+  display: flex;
+  gap: var(--space-2);
+  margin-right: auto;
+}
+
+.intro-dots > span {
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--color-ink);
+}
+
+.intro-dots > span.is-on {
+  background: var(--color-ink);
 }
 
 #intro .steps li {
@@ -1788,8 +1833,12 @@ button.guide-row:focus-visible {
     font-size: var(--text-sm);
   }
 
-  #intro .modal-cta {
-    margin-block: var(--space-3) var(--space-4);
+  .intro-footer {
+    padding: var(--space-3) var(--space-5) var(--space-4);
+  }
+
+  .intro-footer .modal-cta {
+    flex: 1;
   }
 }
 
