@@ -37,3 +37,4 @@ One file per decision, numbered, never rewritten; supersede with a new ADR inste
 | [0031](0031-morning-arrival-and-joining-the-sub.md) | A morning arrival, a guided way into the sub, and a calmer result | Accepted |
 | [0032](0032-starter-names-and-a-steady-home.md) | Starter names, a welcome yard, a steady Home, and shorter lines | Accepted |
 | [0033](0033-a-cast-of-fifty.md) | A cast of fifty hand-designed nooklings | Accepted |
+| [0034](0034-puzzle-date-matches-the-local-day.md) | The puzzle date matches the local day | Accepted |

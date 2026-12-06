@@ -239,13 +239,15 @@ export function arrivalLabel(now = new Date()): string {
 }
 
 /**
- * The puzzle day, YYYY-MM-DD. Each day starts at 12:00 UTC the day before,
- * when its nookling arrives: it is the UTC date 12 hours ahead. Moving the
- * arrival this way only ever brings the next day sooner, so no player sees
- * a day twice.
+ * The puzzle day, YYYY-MM-DD. A day starts at 12:00 UTC on that date, when
+ * its nookling arrives (7 AM in New York), and runs until the next arrival:
+ * it is the UTC date 12 hours earlier. So a post's date, its weekday twist
+ * and any holiday visitor match the local calendar in the Americas and
+ * Europe. (Before Dec 7, 2026 the day ran 12 hours ahead instead; the
+ * switch made Dec 7 last two days, once.)
  */
 export function getUtcDate(date = new Date()): string {
-  return new Date(date.getTime() + (24 - ARRIVAL_UTC_HOUR) * 3_600_000).toISOString().slice(0, 10);
+  return new Date(date.getTime() - ARRIVAL_UTC_HOUR * 3_600_000).toISOString().slice(0, 10);
 }
 
 function fallbackPalette(): CreaturePalette {
