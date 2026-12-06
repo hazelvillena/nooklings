@@ -90,7 +90,7 @@ async function inView(p, selector) {
     await shot('1-intro');
     const ctaIn = await inView(p, '#intro-start');
     if (!ctaIn) problems.push(`${name} intro: "Let's go" not on screen`);
-    await p.evaluate(() => document.querySelector('#intro-start')?.click());
+    await p.evaluate(() => { for (let i = 0; i < 3 && document.querySelector('#intro')?.open; i++) document.querySelector('#intro-start')?.click(); });
     await p.waitForTimeout(400);
     const r = await check(p, `${name} play`, layout, problems);
     await shot('2-play');

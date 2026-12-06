@@ -66,6 +66,7 @@ if (mode === '--places') {
     const date = new Date(Date.UTC(2026, 11, day)).toISOString().slice(0, 10);
     await open(date);
     await click('#intro-start');
+    await click('#intro-start');
     await sleep(300);
     const place = await evaluate(`document.querySelector('#place-name').textContent`);
     if (!place || seen.has(place)) continue;
@@ -83,6 +84,9 @@ if (mode === '--places') {
   await evaluate(`localStorage.clear()`);
   await open(seed);
   await shot('01-onboarding');
+  await click('#intro-start');
+  await sleep(300);
+  await shot('01b-onboarding-together');
   await click('#intro-start');
   await sleep(500);
   await shot('02-start');

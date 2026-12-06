@@ -62,7 +62,7 @@ async function openGame(page, seed, { skipIntro = true } = {}) {
   await page.waitForSelector('#basket button');
   await sleep(page, 500);
   if (skipIntro) {
-    await page.evaluate(() => document.querySelector('#intro-start')?.click());
+    await page.evaluate(() => { for (let i = 0; i < 3 && document.querySelector('#intro')?.open; i++) document.querySelector('#intro-start')?.click(); });
     await sleep(page, 400);
   }
 }
@@ -156,7 +156,7 @@ async function winPath(browser, device) {
   await openGame(p, seed, { skipIntro: false });
   await sleep(p, 600);
   await shot(p, `${device}-01-intro`);
-  await p.evaluate(() => document.querySelector('#intro-start')?.click());
+  await p.evaluate(() => { for (let i = 0; i < 3 && document.querySelector('#intro')?.open; i++) document.querySelector('#intro-start')?.click(); });
   await sleep(p, 500);
   await shot(p, `${device}-02-start`);
   await layoutCheck(p, 'start');
@@ -445,7 +445,7 @@ async function stressNetwork(browser) {
     );
     await p.goto(`${base}/game.html?seed=2026-12-12`);
     await sleep(p, 1500);
-    await p.evaluate(() => document.querySelector('#intro-start')?.click());
+    await p.evaluate(() => { for (let i = 0; i < 3 && document.querySelector('#intro')?.open; i++) document.querySelector('#intro-start')?.click(); });
     await sleep(p, 300);
     if (label === 'offer 500') {
       await pick(p, ['berry', 'acorn', 'bell']);
