@@ -4,7 +4,7 @@ import { emptyGrid, outline, set, type Grid } from './pixels';
  * Small pixel icons for the field card: where it was found, its size, its
  * nature. String art like the lures; each letter is a color.
  */
-export type FactIcon = 'found' | 'size' | 'nature' | 'spotted' | 'streak' | 'rank';
+export type FactIcon = 'found' | 'size' | 'nature' | 'spotted' | 'streak' | 'rank' | 'tip' | 'name' | 'goal' | 'gift' | 'moon';
 
 const COLORS: Record<string, string> = {
   r: '#e0552e',
@@ -33,6 +33,16 @@ const ART: Record<FactIcon, readonly string[]> = {
   streak: ['...r...', '..rr...', '..rrr..', '.rryrr.', '.ryyyr.', 'rryyyrr', 'rryyyrr', '.rrrrr.'],
   // A rosette with a leaf: your field rank.
   rank: ['..yyy..', '.yyyyy.', 'yyggGyy', 'yygGGyy', '.yyyyy.', '..yyy..', '.r...r.', 'rr...rr'],
+  // A speech bubble: a tip from another visitor.
+  tip: ['.wwwwwww.', 'wwkkkkkww', 'wwwwwwwww', 'wwkkkwwww', '.wwwwwww.', '..ww.....', '.w.......'],
+  // A name tag on a string.
+  name: ['...yyyyyy', '..yyyyyyy', '.yykyyyyy', 'r.yyyyyyy', '.r.yyyyyy'],
+  // A gold star: the sub's goal.
+  goal: ['...y...', '..yyy..', 'yyyyyyy', '.yyyyo.', '.yyoyo.', 'yo...oy'],
+  // A wrapped gift.
+  gift: ['.r...r.', '..r.r..', 'rrrrrrr', 'pppPppp', 'pppPppp', 'pppPppp', 'pppPppp'],
+  // A crescent moon: tomorrow's nookling.
+  moon: ['..yyy..', '.yyo...', 'yyo....', 'yyo....', 'yyo....', '.yyo...', '..yyy..'],
 };
 
 export function iconGrid(icon: FactIcon): Grid {

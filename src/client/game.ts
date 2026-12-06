@@ -371,7 +371,10 @@ function renderTwist(): void {
   $('#intro-twist-rule').textContent = rule;
   tip.hidden = !twistTip;
   tip.textContent = twistTip ? `Tip: ${twistTip}` : '';
-  if (twist === 'four') $<HTMLSpanElement>('#intro-order').textContent = 'Today it wants 4 secret lures, each in its own spot: 1st to 4th.';
+  if (twist === 'four') {
+    $('#intro-order-title').textContent = 'Offer 4 lures, in order.';
+    $<HTMLSpanElement>('#intro-order').textContent = 'Today each goes in its own spot: 1st to 4th.';
+  }
   if (twist === 'wild') $<HTMLSpanElement>('#intro-hiding').textContent = 'A new one every day. Today it left no field note.';
   if (twist === 'whisper') {
     els.legend.replaceChildren(
@@ -932,7 +935,29 @@ function showIntro(): void {
       h('span', {}, [reactionMark('hush'), ' anything else, today']),
     );
   }
+  // Page 2: how the sub plays together, each line with its own small icon.
+  for (const slot of document.querySelectorAll<HTMLElement>('#intro-page-2 [data-icon]')) {
+    slot.replaceChildren(gridCanvas(iconGrid(slot.dataset.icon as FactIcon), 3, ''));
+  }
+  $<HTMLSpanElement>('#intro-arrival').textContent = arrivalLabel();
+  introPage(1);
   els.intro.showModal();
+}
+
+/** Show one page of How to play; the main button reads Next, then Let's go. */
+function introPage(page: 1 | 2): void {
+  $('#intro-page-1').hidden = page !== 1;
+  $('#intro-page-2').hidden = page !== 2;
+  $('#intro-back').hidden = page !== 2;
+  $('#intro-title').textContent = page === 1 ? 'HOW TO PLAY' : 'PLAY TOGETHER';
+  $('#intro-start').textContent = page === 1 ? 'Next' : "Let's go";
+  $('#intro-start').dataset.page = String(page);
+  document.querySelectorAll('.intro-dots > span').forEach((dot, index) => dot.classList.toggle('is-on', index === page - 1));
+}
+
+function advanceIntro(): void {
+  if ($('#intro-start').dataset.page === '1') introPage(2);
+  else closeIntro();
 }
 
 /**
@@ -2279,7 +2304,8 @@ function bindControls(): void {
     journeys.helpOpened();
     showIntro();
   });
-  $('#intro-start').addEventListener('click', closeIntro);
+  $('#intro-start').addEventListener('click', advanceIntro);
+  $('#intro-back').addEventListener('click', () => introPage(1));
   els.intro.addEventListener('cancel', closeIntro);
   for (const tab of TABS) $(`#tab-${tab}`).addEventListener('click', () => showTab(tab));
   for (const view of VIEWS) $(`#seg-${view}`).addEventListener('click', () => showView(view));

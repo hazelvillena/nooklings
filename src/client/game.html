@@ -223,37 +223,52 @@
       </section>
     </main>
 
-    <!-- First-visit onboarding: one card, three lines, one button. -->
+    <!-- First-visit onboarding: two short pages. How to play, then how the sub plays together. -->
     <dialog class="window modal" id="intro" aria-labelledby="intro-title">
       <header class="window-titlebar">
         <button class="window-close" id="intro-close" type="button" aria-label="Close"></button>
         <h2 class="window-title" id="intro-title">HOW TO PLAY</h2>
       </header>
-      <!-- Special days lead the dialog: a weekly twist or a holiday visitor. -->
-      <section class="intro-twist" id="intro-twist" aria-labelledby="intro-twist-name" hidden>
-        <p class="intro-twist-kicker">Today only</p>
-        <h3 class="intro-twist-name" id="intro-twist-name"></h3>
-        <p class="intro-twist-rule" id="intro-twist-rule"></p>
-        <p class="intro-twist-tip" id="intro-twist-tip" hidden></p>
-      </section>
-      <ol class="steps">
-        <li><span class="step-icon" id="intro-creature"></span><span><b>A nookling is hiding.</b> <span id="intro-hiding">A new one every day, with a field note about what it likes.</span></span></li>
-        <li><span class="step-icon step-row" id="intro-lures"></span><span><b>Order matters.</b> <span id="intro-order">It wants 3 of the 8 lures, each in its own spot: 1st, 2nd and 3rd.</span></span></li>
-        <li>
-          <span class="step-icon step-row" id="intro-example"></span>
-          <span>
-            <b>Read each reaction</b> and try again:
-            <span class="intro-key">
-              <span><span class="mark mark-loves">♥</span> right lure, right spot</span>
-              <span><span class="mark mark-curious">?</span> right lure, wrong spot</span>
-              <span><span class="mark mark-ignores">z</span> not wanted</span>
+      <div class="intro-page" id="intro-page-1">
+        <!-- Special days lead the dialog: a weekly twist or a holiday visitor. -->
+        <section class="intro-twist" id="intro-twist" aria-labelledby="intro-twist-name" hidden>
+          <p class="intro-twist-kicker">Today only</p>
+          <h3 class="intro-twist-name" id="intro-twist-name"></h3>
+          <p class="intro-twist-rule" id="intro-twist-rule"></p>
+          <p class="intro-twist-tip" id="intro-twist-tip" hidden></p>
+        </section>
+        <ol class="steps">
+          <li><span class="step-icon" id="intro-creature"></span><span><b>A nookling is hiding.</b> <span id="intro-hiding">A new one every day. Its field note hints at what it likes.</span></span></li>
+          <li><span class="step-icon step-row" id="intro-lures"></span><span><b id="intro-order-title">Offer 3 lures, in order.</b> <span id="intro-order">Each one goes in its own spot: 1st, 2nd, 3rd.</span></span></li>
+          <li>
+            <span class="step-icon step-row" id="intro-example"></span>
+            <span>
+              <b>Read how it reacts.</b>
+              <span class="intro-key">
+                <span><span class="mark mark-loves">♥</span> right lure, right spot</span>
+                <span><span class="mark mark-curious">?</span> right lure, wrong spot</span>
+                <span><span class="mark mark-ignores">z</span> not wanted</span>
+              </span>
+              You have <span id="intro-tries">5</span> offers to win it over.
             </span>
-            <span id="intro-tries">5</span> offers to win its trust.
-          </span>
-        </li>
-      </ol>
-      <p class="keys-hint modal-note">On a keyboard: <kbd class="key">1</kbd>-<kbd class="key" id="intro-last-key">8</kbd> to pick, <kbd class="key">Enter</kbd> to offer.</p>
-      <button class="button button-primary button-big modal-cta" id="intro-start" type="button">Let's go</button>
+          </li>
+        </ol>
+        <p class="keys-hint modal-note">On a keyboard: <kbd class="key">1</kbd>-<kbd class="key" id="intro-last-key">8</kbd> to pick, <kbd class="key">Enter</kbd> to offer.</p>
+      </div>
+      <div class="intro-page" id="intro-page-2" hidden>
+        <ul class="steps intro-together">
+          <li><span class="step-icon" data-icon="tip"></span><span><b>Stuck? Ask the sub.</b> Tips from earlier visitors open after your 3rd offer. Leave one when you're done.</span></li>
+          <li><span class="step-icon" data-icon="name"></span><span><b>Name it together.</b> Suggest a name or back one. The favorite becomes its name tomorrow.</span></li>
+          <li><span class="step-icon" data-icon="goal"></span><span><b>Every friend counts.</b> When the sub reaches today's goal, everyone's card turns gold.</span></li>
+          <li><span class="step-icon" data-icon="gift"></span><span><b>Friends move into your Home</b> and each brings a gift.</span></li>
+          <li><span class="step-icon" data-icon="moon"></span><span><b>A new nookling every day</b> at <span id="intro-arrival">midnight UTC</span>.</span></li>
+        </ul>
+      </div>
+      <footer class="intro-footer">
+        <span class="intro-dots" aria-hidden="true"><span class="is-on"></span><span></span></span>
+        <button class="button intro-back" id="intro-back" type="button" hidden>Back</button>
+        <button class="button button-primary button-big modal-cta" id="intro-start" type="button">Next</button>
+      </footer>
     </dialog>
 
     <!-- The end of the day, once: how you did next to everyone else. Closing it shows your card. -->
