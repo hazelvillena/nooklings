@@ -2704,7 +2704,9 @@ async function loadJournal(): Promise<void> {
   try {
     const entries = await fetchJournal();
     const friends = entries.filter((entry) => entry.befriended).length;
-    const atlas = atlasSummary(entries);
+    // Welcome friends bring their places along, so a new atlas isn't empty.
+    const placed = [...entries, ...welcomeEntries.filter((entry) => !entries.some((own) => own.seed === entry.seed))];
+    const atlas = atlasSummary(placed);
     els.countPlaces.textContent = `${atlas.visited}/${atlas.total}`;
     els.countNooklings.textContent = friends ? String(friends) : '';
     renderRank(friends);
@@ -2712,7 +2714,7 @@ async function loadJournal(): Promise<void> {
     els.atlasIntro.textContent = atlas.visited
       ? `${atlas.visited} of ${atlas.total} places visited, ${atlas.explored} explored. Find all 3 nooks in a place to turn it into a postcard.`
       : 'Each place you visit gets a postcard here.';
-    renderAtlas(els.atlas, entries, (place) => openPlace(place, entries));
+    renderAtlas(els.atlas, placed, (place) => openPlace(place, placed));
     renderHomeStats(friends, entries.length - friends);
     const gold = entries.some((entry) => entry.gold);
     els.journalIntro.hidden = entries.length > 0 && !gold;

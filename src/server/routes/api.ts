@@ -400,9 +400,11 @@ api.get('/journal', async (c) => {
   // A player with few friends finds welcome friends at home (welcome.ts).
   // Where they were arranged to is kept in the yard; the rest come from here.
   const welcome = welcomeFor(entries.filter((entry) => entry.befriended).length, getUtcDate());
+  // Keepsakes of welcome friends who left (or were swapped out) leave with them.
+  const kept = Object.fromEntries(Object.entries(yard).filter(([seed]) => !seed.startsWith('cast:') || seed in welcome.yard));
   return c.json({
     flair: Boolean(flair),
-    yard: { ...welcome.yard, ...yard },
+    yard: { ...welcome.yard, ...kept },
     welcome: welcome.entries,
     entries: entries.map((entry) => {
       const nickname = names[entry.seed];

@@ -10,7 +10,7 @@ Judges meet the game on a new sub, in one visit. There, Names was empty and Home
 ## Decision
 
 - **Starter names.** While a sub has fewer than 4 names of its own, the server adds the game's own names for the 5 days before today (`starterNames`). They read "Starter name", never a username, and drop out of Top namers. Real names replace them as the sub names its own.
-- **A welcome yard.** A player with no friends finds three welcome nooklings at home (`welcome.ts`): Mopsy wears a bow, Dimple brought a lantern to arrange, Marzi gave the stump its window. Their cards are dashed and stamped WELCOME, and they never count toward friends, rank, streak or places. Each real friend takes one's place.
+- **A welcome yard.** A player with no friends finds three welcome nooklings at home (`welcome.ts`): Mopsy wears a bow, Puddle brought a lantern to arrange, Crumpet gave the stump its window (three looks and three places, never today's nookling; Thistle stands in). Their places fill the atlas until real friends take over. Their cards are dashed and stamped WELCOME, and they never count toward friends, rank or streak. Each real friend takes one's place.
 - **A steady Home.** Arrange dims the gift card in place instead of hiding it, and the caption under the yard keeps two lines of room, so nothing moves.
 - **One line, one job.** Captions drop what the screen already shows (offers left, "below"). Twist lines are a few words. The intro keeps each rule under ten words.
 - **Motion that points.** A picked lure lifts out of the basket, the next step with the sub nudges once, and the phone's scroll cue is a fade with a small arrow instead of a tag over the text. All honor reduced motion.
