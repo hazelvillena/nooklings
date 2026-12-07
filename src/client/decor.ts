@@ -1,5 +1,5 @@
 import { nextUpgrade, TINTED_GIFTS, type Creature, type Gift, type Place, type StumpUpgrade, type Wearable } from '../shared/nooklings';
-import { creatureGrid, emptyGrid, outline, set, type Expression, type Grid } from './pixels';
+import { creatureGrid, emptyGrid, outline, refine, set, type Expression, type Grid } from './pixels';
 
 /**
  * Keepsakes a befriended nookling brings home, drawn as string art like the
@@ -266,7 +266,8 @@ export function giftGrid(gift: Gift, creature: Creature, place: Place, level = 0
       if (color) set(grid, x + 1, y + 1, color);
     }
   });
-  return outline(grid);
+  // Drawn at the fine detail, like the places it stands in.
+  return outline(refine(grid));
 }
 
 /** The art size of a gift, in art pixels, outline included. */
@@ -304,7 +305,8 @@ function upgradeArt(step: StumpUpgrade): readonly string[] {
   }
 }
 
-function artGrid(art: readonly string[], colors: Record<string, string>): Grid {
+/** String art with a one-pixel margin, outlined; `fine` redraws it at the fine detail. */
+function artGrid(art: readonly string[], colors: Record<string, string>, fine = false): Grid {
   const width = Math.max(...art.map((line) => line.length)) + 2;
   const grid = emptyGrid(width, art.length + 2);
   art.forEach((line, y) => {
@@ -313,12 +315,12 @@ function artGrid(art: readonly string[], colors: Record<string, string>): Grid {
       if (color) set(grid, x + 1, y + 1, color);
     }
   });
-  return outline(grid);
+  return outline(fine ? refine(grid) : grid);
 }
 
-/** One stump upgrade, outlined. */
+/** One stump upgrade, outlined, at the fine detail of the yard. */
 export function upgradeGrid(step: StumpUpgrade): Grid {
-  return artGrid(upgradeArt(step), FIXED);
+  return artGrid(upgradeArt(step), FIXED, true);
 }
 
 /** Where each upgrade sits on the home stump (top-left, art pixels of the 200 x 128 yard). */

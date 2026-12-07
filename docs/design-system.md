@@ -105,10 +105,12 @@ Hierarchy, top to bottom: the world (largest, the thing you look at), then the t
 ## Pixel art rules
 
 - Draw at 1 unit = 1 pixel. Small sprites (lures, cards) scale by whole numbers with `image-rendering: pixelated`.
+- Two pixel sizes (ADR 0039). Nooklings and UI icons are drawn on the art grid. Places, the yard, props, lures, gifts and stump upgrades are drawn `DETAIL` (2) times finer: half-thick outlines, bark grain, single leaves, pebbles and flower petals, so the world shows more craft and the nooklings stay the boldest thing on screen. A fine grid carries `detail`; `drawGrid` and `gridCanvas` read it, so positions and sizes everywhere else stay in art pixels (`artWidth`, `artHeight`).
+- Scenery is drawn fine with the helpers in `world.ts` (`rect`, `oval`, `stamp` take art pixels). String art (lures, gifts, upgrades, pumpkins) is kept at art pixels and redrawn fine by `refine()`: Scale2x smoothing, a one-fine-pixel rim of light on top and shade below, then a fine outline.
 - The scene draws at device resolution: the canvas backing store is `devicePixelRatio` x its CSS size, the art grid is scaled by a fractional factor, and every art pixel's edges are rounded to whole device pixels, so it stays sharp with no seams. Static layers (ground, rim) are cached offscreen.
 - Every shape gets one `outline()` pass in the place's outline color, so parts read as one drawing.
 - Light from the top left: `light` on the upper-left edge, `shade` on the lower-right.
-- Nooklings are 32x32, lures 12x12 (a 10x10 drawing with three tones and a glint, plus the outline), the scene 200x128, props 28x32.
+- In art pixels: nooklings are 32x32, lures 12x12 (a 10x10 drawing with three tones and a glint, plus the outline; 24x24 fine), the scene 200x128 (400x256 fine), props 28x34 (56x68 fine).
 - Every hideout fits in 100 art pixels across, so the nook shows whole and centered at the closest phone zoom. Props only land on open ground: every pixel clear of the hideout, the path, water and other props, so nothing overlaps. The hideout casts a soft contact shadow, and the shared boulder pile takes each place's own accents (crystals, snow, ivy, rice shoots) in `rockAccents()`.
 - A nookling's body color must stand out from its hedge (enforced in `generateDay`, tested).
 - Pixel font only at 14 px and up (titles, buttons, tabs, names). Smaller labels use the body face: the pixel B, C and 5 read as G, O and S.

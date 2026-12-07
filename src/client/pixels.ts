@@ -4,15 +4,57 @@ import { createRandom, hashString, type Creature, type Lure } from '../shared/no
  * Pixel art drawn in code. A Grid is rows of CSS colors (or null for clear).
  * Everything is built at 1 pixel = 1 grid cell and scaled up by the canvas
  * with image-rendering: pixelated, so edges stay crisp at any size.
+ *
+ * Two pixel sizes: nooklings are drawn on the art grid (1 cell = 1 art
+ * pixel), while places and objects are drawn DETAIL times finer, so their
+ * outlines, grain and leaves are half as thick and the characters stay the
+ * boldest thing on screen. A fine grid says so in `detail`; positions and
+ * sizes outside this file stay in art pixels.
  */
-export type Grid = (string | null)[][];
+export type Grid = (string | null)[][] & { detail?: number };
+
+/** How many fine pixels make one art pixel, for environments and objects. */
+export const DETAIL = 2;
+
+/** Cells per art pixel: 1 for nooklings and icons, DETAIL for scenery and objects. */
+export function detailOf(grid: Grid): number {
+  return grid.detail ?? 1;
+}
+
+/** Mark a grid as drawn at `detail` cells per art pixel. */
+export function withDetail(grid: (string | null)[][], detail: number): Grid {
+  return detail === 1 ? grid : Object.assign(grid, { detail });
+}
+
+/** Width and height in art pixels, whatever the grid's detail. */
+export function artWidth(grid: Grid): number {
+  return (grid[0]?.length ?? 0) / detailOf(grid);
+}
+
+export function artHeight(grid: Grid): number {
+  return grid.length / detailOf(grid);
+}
+
+/** A fine grid `width` x `height` art pixels big. */
+export function fineGrid(width: number, height: number): Grid {
+  return withDetail(emptyGrid(Math.round(width * DETAIL), Math.round(height * DETAIL)), DETAIL);
+}
+
+/** Blend two #rrggbb colors; t = 0 gives a, 1 gives b. */
+export function mix(a: string, b: string, t: number): string {
+  const channel = (hex: string, at: number) => parseInt(hex.slice(at, at + 2), 16);
+  const mixed = [1, 3, 5].map((at) => Math.round(channel(a, at) + (channel(b, at) - channel(a, at)) * t));
+  return `#${mixed.map((value) => value.toString(16).padStart(2, '0')).join('')}`;
+}
 
 export const INK = '#1d1a24';
 const WHITE = '#fffaf0';
 const BLUSH = '#ff8fa8';
 
 export function emptyGrid(width: number, height: number): Grid {
-  return Array.from({ length: height }, () => Array.from({ length: width }, () => null));
+  const grid: (string | null)[][] = [];
+  for (let y = 0; y < height; y += 1) grid.push(new Array<string | null>(width).fill(null));
+  return grid;
 }
 
 export function set(grid: Grid, x: number, y: number, color: string | null): void {
@@ -38,7 +80,7 @@ export function ellipse(grid: Grid, cx: number, cy: number, rx: number, ry: numb
 
 /** Wrap every shape in a 1px ink outline, the look of the reference art. */
 export function outline(grid: Grid, color = INK): Grid {
-  const result = grid.map((row) => [...row]);
+  const result = withDetail(grid.map((row) => [...row]), detailOf(grid));
   for (let y = 0; y < grid.length; y += 1) {
     const row = grid[y] ?? [];
     for (let x = 0; x < row.length; x += 1) {
@@ -48,6 +90,58 @@ export function outline(grid: Grid, color = INK): Grid {
     }
   }
   return result;
+}
+
+/**
+ * Redraw art-pixel string art at the fine detail: each pixel becomes a 2x2
+ * block, and stair-stepped diagonals are smoothed (Scale2x), so curves read
+ * rounder. Then every shape gets a one-fine-pixel rim of light along its top
+ * and a soft shade along its bottom, the hand-shaded look of finer pixel art.
+ * Run it before `outline`, so the outline is one fine pixel thin.
+ */
+export function refine(grid: Grid): Grid {
+  const height = grid.length;
+  const width = grid[0]?.length ?? 0;
+  const fine = withDetail(emptyGrid(width * 2, height * 2), DETAIL);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const p = get(grid, x, y);
+      const a = get(grid, x, y - 1);
+      const b = get(grid, x + 1, y);
+      const c = get(grid, x - 1, y);
+      const d = get(grid, x, y + 1);
+      const smooth = a !== d && c !== b;
+      set(fine, x * 2, y * 2, smooth && c === a ? a : p);
+      set(fine, x * 2 + 1, y * 2, smooth && a === b ? b : p);
+      set(fine, x * 2, y * 2 + 1, smooth && d === c ? c : p);
+      set(fine, x * 2 + 1, y * 2 + 1, smooth && b === d ? d : p);
+    }
+  }
+  return bevel(fine);
+}
+
+/** Light the top edge and shade the bottom edge of every shape, one fine pixel deep. */
+export function bevel(grid: Grid, light = 0.28, shade = 0.22): Grid {
+  const result = withDetail(grid.map((row) => [...row]), detailOf(grid));
+  for (let y = 0; y < grid.length; y += 1) {
+    for (let x = 0; x < (grid[y]?.length ?? 0); x += 1) {
+      const color = get(grid, x, y);
+      if (!color || color.length !== 7 || color === INK) continue;
+      if (!get(grid, x, y - 1)) set(result, x, y, mix(color, WHITE, light));
+      else if (!get(grid, x, y + 1) || !get(grid, x + 1, y)) set(result, x, y, mix(color, INK, shade));
+    }
+  }
+  return result;
+}
+
+/** Blow a grid up by whole cells, keeping it blocky (a nookling stamped into a fine scene). */
+export function upscale(grid: Grid, by: number): Grid {
+  const result = emptyGrid((grid[0]?.length ?? 0) * by, grid.length * by);
+  grid.forEach((row, y) => row.forEach((color, x) => {
+    if (!color) return;
+    for (let dy = 0; dy < by; dy += 1) for (let dx = 0; dx < by; dx += 1) set(result, x * by + dx, y * by + dy, color);
+  }));
+  return withDetail(result, detailOf(grid) * by);
 }
 
 /* ------------------------------------------------------------------ */
@@ -963,7 +1057,19 @@ export function lureGrid(lure: Lure): Grid {
       if (color) set(grid, x, y + top, color);
     }
   });
-  return outline(grid);
+  return outline(glint(refine(grid)));
+}
+
+/** A single fine sparkle on the lightest spot near the top-left of the art. */
+function glint(grid: Grid): Grid {
+  let best: [number, number, number] | undefined;
+  grid.forEach((row, y) => row.forEach((color, x) => {
+    if (!color || color.length !== 7 || !get(grid, x - 1, y) || !get(grid, x, y - 1) || !get(grid, x + 1, y + 1)) return;
+    const score = lightness(color) - (x + y) * 0.004;
+    if (!best || score > best[2]) best = [x, y, score];
+  }));
+  if (best) set(grid, best[0], best[1], WHITE);
+  return grid;
 }
 
 /* ------------------------------------------------------------------ */
@@ -972,8 +1078,10 @@ export function lureGrid(lure: Lure): Grid {
 
 /**
  * Draw a grid at (left, top) in art pixels, each art pixel `scale` device
- * pixels wide. Edges are rounded to whole device pixels, so the art stays
- * crisp at any size, even when the scale is not a whole number.
+ * pixels wide (a fine grid packs `detail` cells into each). Edges are
+ * rounded to whole device pixels, so the art stays crisp at any size, even
+ * when the scale is not a whole number. Runs of one color are drawn as one
+ * rectangle, so big fine scenes stay quick.
  */
 export function drawGrid(
   ctx: CanvasRenderingContext2D,
@@ -983,32 +1091,51 @@ export function drawGrid(
   options: { clipBottom?: number; scale?: number } = {}
 ): void {
   const scale = options.scale ?? 1;
+  const detail = detailOf(grid);
   grid.forEach((row, y) => {
-    const artY = top + y;
+    const artY = top + y / detail;
     if (options.clipBottom !== undefined && artY >= options.clipBottom) return;
     const y0 = Math.round(artY * scale);
-    const y1 = Math.round((artY + 1) * scale);
-    row.forEach((color, x) => {
-      if (!color) return;
-      const x0 = Math.round((left + x) * scale);
-      const x1 = Math.round((left + x + 1) * scale);
-      ctx.fillStyle = color;
-      ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
-    });
+    const y1 = Math.round((artY + 1 / detail) * scale);
+    if (y1 <= y0) return;
+    let x = 0;
+    while (x < row.length) {
+      const color = row[x];
+      let end = x + 1;
+      while (end < row.length && row[end] === color) end += 1;
+      if (color) {
+        const x0 = Math.round((left + x / detail) * scale);
+        const x1 = Math.round((left + end / detail) * scale);
+        ctx.fillStyle = color;
+        ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+      }
+      x = end;
+    }
   });
 }
 
-/** Render a grid into its own small canvas, for buttons and journal cards. */
+/**
+ * Render a grid into its own small canvas, for buttons and journal cards,
+ * `scale` CSS pixels per art pixel. Fine grids are drawn at the screen's
+ * own resolution and sized in CSS, so their small pixels stay sharp.
+ */
 export function gridCanvas(grid: Grid, scale: number, label: string): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
+  const detail = detailOf(grid);
   const height = grid.length;
   const width = grid[0]?.length ?? 0;
-  canvas.width = width * scale;
-  canvas.height = height * scale;
+  // Whole device pixels per cell, so every fine pixel is the same size.
+  const cell = detail === 1 ? scale : Math.max(1, Math.round((scale * (window.devicePixelRatio || 1)) / detail));
+  canvas.width = width * cell;
+  canvas.height = height * cell;
   canvas.className = 'pixel';
+  if (detail !== 1) {
+    canvas.classList.add('is-fine');
+    canvas.style.setProperty('--art-width', `${(width * scale) / detail}px`);
+  }
   canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', label);
   const ctx = canvas.getContext('2d');
-  if (ctx) drawGrid(ctx, grid, 0, 0, { scale });
+  if (ctx) drawGrid(ctx, grid, 0, 0, { scale: cell * detail });
   return canvas;
 }
