@@ -14,5 +14,5 @@ The puzzle day is the UTC date 12 hours behind: a day starts at 12:00 UTC on its
 ## Consequences
 
 - A post's date, its weekday twist and any holiday visitor match the local day from New York to Berlin. In Asia and Oceania the nookling still arrives in the evening of the date before.
-- Moving the day back repeats one date, once: the Dec 7 post (Pipkin) went up on Dec 6 and stays the current puzzle until 7 AM New York time on Tuesday, Dec 8. No new post on Monday, Dec 7.
+- Moving the day back repeats one date, once: the Dec 7 post (Dimple) went up on Dec 6 and stays the current puzzle until 7 AM New York time on Tuesday, Dec 8. No new post on Monday, Dec 7.
 - ADR 0031's "no player sees the same day twice" no longer holds for that one transition.

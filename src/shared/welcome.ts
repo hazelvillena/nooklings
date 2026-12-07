@@ -10,6 +10,7 @@ import type { JournalEntry } from './api';
 
 export const WELCOME: readonly { seed: string; gift: Gift }[] = [
   { seed: 'cast:Mopsy', gift: 'bow' },
+  // Dimple was Pipkin; the old seed stays, since yards key gifts by seed.
   { seed: 'cast:Pipkin', gift: 'lantern' },
   { seed: 'cast:Marzi', gift: 'upgrade' },
 ];

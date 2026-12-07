@@ -47,6 +47,7 @@ import {
   LURES,
   PLACES,
   renderNote,
+  NOTE_TEMPLATES,
   shareGrid,
   triesFor,
   noteIsBacked,
@@ -149,11 +150,14 @@ void describe('field notes', () => {
   void it('only accepts complete fixed phrases', () => {
     assert.equal(isValidNote({ template: 0, lure: 'bell' }), true);
     assert.equal(isValidNote({ template: 0 }), false);
-    assert.equal(isValidNote({ template: 2, lure: 'bell', slot: 1 }), true);
-    assert.equal(isValidNote({ template: 2, lure: 'bell', slot: 7 }), false);
+    assert.equal(isValidNote({ template: 2, lure: 'bell' }), true);
+    assert.equal(isValidNote({ template: 2, lure: 'bell', slot: 1 }), false);
     assert.equal(isValidNote({ template: 4, lure: 'bell' }), false);
     assert.equal(isValidNote({ template: 99 }), false);
-    assert.equal(renderNote({ template: 2, lure: 'honey', slot: 0 }), 'The honey goes first.');
+    assert.equal(renderNote({ template: 2, lure: 'honey' }), 'It really loves sweet things.');
+    assert.equal(renderNote({ template: 0, lure: 'lamp' }), 'It likes shiny things.');
+    // No tip ever names a spot.
+    assert.ok(NOTE_TEMPLATES.every((template) => !template.includes('{slot}')));
   });
 });
 
@@ -279,8 +283,10 @@ void describe('the cast', () => {
     });
   });
 
-  void it('starts with Pipkin on 2026-12-07, and a cast seed asks for one by name', () => {
-    assert.equal(generateDay('2026-12-07').creature.name, 'Pipkin');
+  void it('starts with Dimple on 2026-12-07, and a cast seed asks for one by name', () => {
+    assert.equal(generateDay('2026-12-07').creature.name, 'Dimple');
+    // Renamed: the old seed still finds it.
+    assert.equal(generateDay('cast:Pipkin').creature.name, 'Dimple');
     assert.equal(generateDay(`2026-12-07`).creature.name, generateDay('2027-01-26').creature.name);
     assert.equal(generateDay('cast:Mopsy').creature.name, 'Mopsy');
     assert.ok(isFieldName('mopsy'));
@@ -417,12 +423,12 @@ void describe('the sub picks tomorrow\'s place', () => {
 });
 
 void describe('honest tips', () => {
-  void it('suggests up to three backed tips, exact spots first, one per lure', () => {
+  void it('suggests up to three backed tips, sure bets first, one per lure', () => {
     // berry: heart in slot 0; acorn: z; bell: ? in slot 2.
     const rows = [evaluateOffer(['berry', 'acorn', 'bell'], ['berry', 'bell', 'honey'])];
     const tips = tipSuggestions(rows);
     assert.deepEqual(tips, [
-      { template: 2, lure: 'berry', slot: 0 },
+      { template: 2, lure: 'berry' },
       { template: 3, lure: 'bell' },
       { template: 1, lure: 'acorn' },
     ]);
@@ -430,14 +436,14 @@ void describe('honest tips', () => {
     assert.deepEqual(tipSuggestions([]), [{ template: 4 }]);
     // Whisper days only back hearts.
     const hushed = [evaluateOffer(['berry', 'acorn', 'bell'], ['berry', 'bell', 'honey'], 'whisper')];
-    assert.deepEqual(tipSuggestions(hushed), [{ template: 2, lure: 'berry', slot: 0 }]);
+    assert.deepEqual(tipSuggestions(hushed), [{ template: 2, lure: 'berry' }]);
   });
 
   void it('only allows tips backed by what the writer saw', () => {
     const rows = [evaluateOffer(['berry', 'acorn', 'bell'], ['berry', 'bell', 'honey'])];
     // berry: loves in slot 0; acorn: ignores; bell: curious.
-    assert.equal(noteIsBacked({ template: 2, lure: 'berry', slot: 0 }, rows), true);
-    assert.equal(noteIsBacked({ template: 2, lure: 'berry', slot: 1 }, rows), false);
+    assert.equal(noteIsBacked({ template: 2, lure: 'berry' }, rows), true);
+    assert.equal(noteIsBacked({ template: 2, lure: 'bell' }, rows), false);
     assert.equal(noteIsBacked({ template: 1, lure: 'acorn' }, rows), true);
     assert.equal(noteIsBacked({ template: 1, lure: 'berry' }, rows), false);
     assert.equal(noteIsBacked({ template: 3, lure: 'bell' }, rows), true);
@@ -475,10 +481,10 @@ void describe('Four-spot Friday', () => {
     assert.ok(!isValidOffer(['berry', 'acorn', 'bell', 'lamp']));
   });
 
-  void it('names 4 spots in tips', () => {
-    assert.ok(isValidNote({ template: 2, lure: 'bell', slot: 3 }, 4));
-    assert.ok(!isValidNote({ template: 2, lure: 'bell', slot: 3 }));
-    assert.equal(renderNote({ template: 2, lure: 'bell', slot: 1 }, 4), 'The bell goes second.');
+  void it('tips on 4-spot days never name a spot either', () => {
+    assert.ok(isValidNote({ template: 2, lure: 'bell' }, 4));
+    assert.ok(!isValidNote({ template: 2, lure: 'bell', slot: 3 }, 4));
+    assert.equal(renderNote({ template: 2, lure: 'bell' }, 4), 'It really loves shiny things.');
   });
 
   void it('stays winnable in 5 offers for a careful player', () => {

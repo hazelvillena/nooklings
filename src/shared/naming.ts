@@ -77,7 +77,7 @@ export function tallyNames(suggestions: readonly Suggestion[]): Omit<Nickname, '
   return best ? { name: best.name, by: best.by, votes: best.votes } : undefined;
 }
 
-/** A tip as the game posts it: "Tip for the next visitor: >!The honey goes first.!<" */
+/** A tip as the game posts it: "Tip for the next visitor: >!It likes sweet things.!<" */
 export function tipComment(text: string): string {
   return `Tip for the next visitor: >!${text}!<`;
 }

@@ -49,8 +49,11 @@ export function isFieldName(name: string): boolean {
   return CAST.some((member) => member.name.toLowerCase() === lower);
 }
 
-/** Days since the cast's first day: 2026-12-07 is Pipkin. */
+/** Days since the cast's first day: 2026-12-07 is Dimple. */
 const CAST_EPOCH = Math.floor(Date.parse('2026-12-07T00:00:00Z') / 86_400_000);
+
+/** Old cast names that saved seeds may still carry. */
+const RENAMED: Readonly<Record<string, string>> = { Pipkin: 'Dimple' };
 
 /**
  * Today's cast member. Daily posts walk the cast in order, one a day, so all
@@ -58,8 +61,10 @@ const CAST_EPOCH = Math.floor(Date.parse('2026-12-07T00:00:00Z') / 86_400_000);
  * and a "cast:Name" seed picks that one.
  */
 export function castMember(seed: string): CastMember {
-  // "cast:Pipkin" asks for one nookling by name (the welcome friends use it).
-  const named = seed.startsWith('cast:') ? CAST.find((member) => member.name === seed.slice(5)) : undefined;
+  // "cast:Dimple" asks for one nookling by name (the welcome friends use it).
+  // Renamed nooklings keep answering to their old seed, which yards store.
+  const wanted = seed.startsWith('cast:') ? (RENAMED[seed.slice(5)] ?? seed.slice(5)) : undefined;
+  const named = wanted ? CAST.find((member) => member.name === wanted) : undefined;
   if (named) return named;
   const day = dayNumber(seed);
   const index = day === undefined ? hashString(`cast:${seed}`) : day - CAST_EPOCH;
