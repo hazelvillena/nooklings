@@ -96,6 +96,8 @@ export type PuzzleResponse = {
   quotes?: ThreadQuote[];
   /** Logged out: the round plays, and signing in keeps it (ADR 0037). */
   guest?: boolean;
+  /** A visitor's round (1 or 2): just for fun, counts toward nothing (ADR 0038). */
+  visitor?: number;
   /** The player reset from the mod menu: the device forgets this day (or, with all, everything) once. */
   reset?: { at: number; all: boolean };
 };

@@ -41,6 +41,7 @@
 
         <div class="panel" role="tabpanel" id="panel-play" aria-labelledby="tab-play">
           <div id="play-area">
+            <p class="visitor-bar" id="visitor-bar" hidden><span id="visitor-label"></span> <button class="link-button" id="visitor-leave" type="button">Back to today's nookling</button></p>
             <p class="field-note" id="field-note" hidden></p>
             <div class="basket" id="basket" aria-label="Lures. Tap 3, in order."></div>
             <div class="dish-row">
@@ -84,6 +85,12 @@
                 <p class="share-preview" id="share-preview" aria-label="What your comment will show"></p>
                 <button class="button button-primary button-big share-main" id="share-button" type="button">Share to comments</button>
                 <button class="link-button share-link" id="share-link" type="button" hidden>See your reply in the comments</button>
+              </div>
+              <!-- After today's round: two passing visitors, just for fun (ADR 0038). -->
+              <div class="visitor-invite" id="visitor-invite" hidden>
+                <p class="help-copy" id="visitor-copy">Two passing nooklings are around tonight. Just for fun, they don't stay.</p>
+                <button class="button button-big" id="visitor-go" type="button">Meet a visitor</button>
+                <button class="link-button" id="visitor-back" type="button" hidden>Back to today's nookling</button>
               </div>
               <div class="guest-keep" id="guest-keep" hidden>
                 <p class="help-copy" id="guest-copy"></p>

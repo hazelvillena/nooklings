@@ -65,10 +65,34 @@ export const TWISTS: Record<Exclude<Twist, 'none'>, { name: string; tag: string;
 
 /** Daily posts (YYYY-MM-DD seeds) get the weekday's twist; practice posts never do. */
 export function twistFor(seed: string): Twist {
+  // Visitors bring a twist of their own: the first Four-spot, the second Whisper.
+  const visitor = visitorNumber(seed);
+  if (visitor) return visitor === 1 ? 'four' : 'whisper';
   const date = /^(\d{4}-\d{2}-\d{2})(@[a-z-]+)?$/.exec(seed)?.[1];
   if (!date) return 'none';
   const weekday = new Date(`${date}T12:00:00Z`).getUTCDay();
   return weekday === 0 ? 'stumper' : weekday === 3 ? 'whisper' : weekday === 5 ? 'four' : weekday === 6 ? 'wild' : 'none';
+}
+
+/**
+ * Visitors: two passing nooklings a day, met after today's round, just for
+ * fun (ADR 0038). Their seeds are `visitor-<date>-<n>`.
+ */
+export const VISITORS_PER_DAY = 2;
+
+export function visitorSeed(date: string, visitor: number): string {
+  return `visitor-${date}-${visitor}`;
+}
+
+/** 1 or 2 for a visitor's seed, else undefined. */
+export function visitorNumber(seed: string): number | undefined {
+  const match = /^visitor-\d{4}-\d{2}-\d{2}-([12])$/.exec(seed);
+  return match ? Number(match[1]) : undefined;
+}
+
+/** The date a visitor's seed belongs to. */
+export function visitorDate(seed: string): string | undefined {
+  return /^visitor-(\d{4}-\d{2}-\d{2})-[12]$/.exec(seed)?.[1];
 }
 
 /**

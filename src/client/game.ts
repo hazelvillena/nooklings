@@ -15,6 +15,7 @@ import {
   triesFor,
   twistFor,
   TWISTS,
+  VISITORS_PER_DAY,
   arrivalLabel,
   seedDate,
   specialDay,
@@ -267,6 +268,91 @@ function forgetAfterReset(reset: { at: number; all: boolean } | undefined, seed:
   }
 }
 
+/* Visitors ----------------------------------------------------------- */
+
+/**
+ * Visitors: two passing nooklings a day, met after today's round, just for
+ * fun (ADR 0038). Which one you're with survives the reload that opens it.
+ */
+const VISITOR_KEY = 'nooklings:visitor';
+
+function readVisitor(): number {
+  let raw = new URLSearchParams(window.location.hash.slice(1)).get('visitor') ?? '';
+  try {
+    // Read once: a later reload or reopening the post lands on today again.
+    raw ||= window.sessionStorage.getItem(VISITOR_KEY) ?? '';
+    window.sessionStorage.removeItem(VISITOR_KEY);
+  } catch {
+    // The hash still has it.
+  }
+  const visitor = Number(raw);
+  return visitor === 1 || visitor === 2 ? visitor : 0;
+}
+
+let visitorRound = readVisitor();
+
+/** Open a visitor (1 or 2), or today's nookling again (0): a soft fade, then a fresh load. */
+function goVisitor(visitor: number): void {
+  try {
+    if (visitor) window.sessionStorage.setItem(VISITOR_KEY, String(visitor));
+    else window.sessionStorage.removeItem(VISITOR_KEY);
+  } catch {
+    // The hash carries it.
+  }
+  const hash = visitor ? `#visitor=${visitor}` : '';
+  document.body.classList.add('is-leaving');
+  window.setTimeout(() => {
+    if (window.location.hash !== hash) window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${hash}`);
+    window.location.reload();
+  }, reducedMotion() ? 0 : 220);
+}
+
+function isVisitor(): boolean {
+  return Boolean(puzzle.visitor);
+}
+
+/** Visitor words over the result and the end window: they wave goodbye and count toward nothing. */
+function renderVisitorResult(): void {
+  const invite = $('#visitor-invite');
+  const go = $<HTMLButtonElement>('#visitor-go');
+  const back = $<HTMLButtonElement>('#visitor-back');
+  if (!isVisitor()) {
+    // Today's round is done: invite the first visitor not yet met.
+    invite.hidden = !game.finished;
+    go.textContent = 'Meet a visitor';
+    back.hidden = true;
+    return;
+  }
+  const next = (puzzle.visitor ?? 0) < 2;
+  invite.hidden = false;
+  $('#visitor-copy').textContent = next ? 'One more visitor is around tonight.' : "That's everyone tonight. A new nookling arrives at " + arrivalLabel() + '.';
+  go.hidden = !next;
+  go.textContent = 'Meet the next visitor';
+  back.hidden = false;
+  $('.share-box').hidden = true;
+  $('#naming').hidden = true;
+  $('#guest-keep').hidden = true;
+  els.resultTitle.textContent = game.befriended ? `${todayName()} waves hello!` : `${todayName()} wandered off`;
+  els.resultCopy.textContent = game.befriended ? "Visitors don't stay, but you made its evening." : "Visitors don't stay. Tomorrow's nookling arrives at " + arrivalLabel() + '.';
+  els.revealKicker.textContent = 'VISITOR';
+  els.revealStamp.textContent = game.befriended ? 'HELLO' : 'BYE';
+  els.revealRibbons.hidden = true;
+}
+
+function renderVisitorFinish(): void {
+  if (!isVisitor()) return;
+  const next = (puzzle.visitor ?? 0) < 2;
+  $('#finish-kicker').textContent = 'VISITOR';
+  $('#finish-title').textContent = game.befriended ? `${todayName()} waves hello!` : `${todayName()} wandered off`;
+  $('#finish-stats').hidden = true;
+  $('#finish-goal').hidden = true;
+  $('#finish-share').hidden = true;
+  const gift = $<HTMLButtonElement>('#finish-gift');
+  gift.hidden = false;
+  gift.textContent = next ? 'Meet the next visitor' : "Back to today's nookling";
+  gift.dataset.visitor = next ? '2' : '0';
+}
+
 /** Playing logged out: the round plays, and the rest of the day asks to sign in. */
 function isGuest(): boolean {
   return puzzle.guest === true;
@@ -280,7 +366,7 @@ function signIn(): void {
 
 async function api(path: string, init?: RequestInit): Promise<unknown> {
   let response: Response;
-  const withGuest = `${path}${path.includes('?') ? '&' : '?'}g=${guestId()}`;
+  const withGuest = `${path}${path.includes('?') ? '&' : '?'}g=${guestId()}${visitorRound ? `&visitor=${visitorRound}` : ''}`;
   try {
     response = await fetch(`/api${withGuest}`, {
       ...init,
@@ -450,7 +536,8 @@ function renderTwist(): void {
   const { name, rule, short, tag, tip: twistTip } = TWISTS[twist];
   badge.hidden = false;
   // Narrow phones show the short tag; the full name and rule are a tap on ? away.
-  badge.replaceChildren(h('span', { className: 'twist-full', text: name }), h('span', { className: 'twist-tag', text: tag }));
+  // A visitor's twist isn't the weekday's, so it goes by its plain tag.
+  badge.replaceChildren(h('span', { className: 'twist-full', text: puzzle.visitor ? tag : name }), h('span', { className: 'twist-tag', text: tag }));
   badge.title = rule;
   note.hidden = false;
   $('#intro-twist-name').textContent = name;
@@ -464,7 +551,7 @@ function renderTwist(): void {
   if (twist === 'whisper') {
     els.legend.replaceChildren(
       h('span', { className: 'legend-item' }, [h('span', { className: 'mark mark-loves', text: '♥' }), ' right spot']),
-      h('span', { className: 'legend-item' }, [h('span', { className: 'mark mark-hush', text: '·' }), ' not a heart (whisper day)']),
+      h('span', { className: 'legend-item' }, [h('span', { className: 'mark mark-hush', text: '·' }), puzzle.visitor ? ' not a heart' : ' not a heart (whisper day)']),
     );
   }
 }
@@ -728,6 +815,7 @@ function renderResult(celebrate = false): void {
     els.resultTitle.textContent = `${todayName()} slipped away`;
     els.resultCopy.textContent = isGuest() ? 'Tomorrow brings a new one.' : 'Saved in Home as spotted. Tomorrow brings a new one.';
   }
+  renderVisitorResult();
 
   // One row per offer count, then X for visitors it never trusted.
   const missed = Math.max(0, stats.players - stats.befriended);
@@ -925,7 +1013,8 @@ function stepView(id: GuideId): BuddyView {
  */
 function renderGuide(fresh = false): void {
   // Guests keep their round by signing in; the day's steps wait until then.
-  if (isGuest()) {
+  // Visitors have no steps: they wave goodbye.
+  if (isGuest() || isVisitor()) {
     if (game.finished) hideBuddy();
     return;
   }
@@ -1219,6 +1308,7 @@ function endCoach(): void {
 
 /** Tips open after a few offers: say so once, beside them. */
 function nudgeTips(): void {
+  if (isVisitor()) return;
   try {
     if (window.localStorage.getItem(TIPS_NUDGED_KEY) === '1') return;
     window.localStorage.setItem(TIPS_NUDGED_KEY, '1');
@@ -1842,8 +1932,8 @@ async function offer(): Promise<void> {
 /** Ribbons for what today added to the collections. */
 async function renderRibbons(): Promise<void> {
   els.revealRibbons.replaceChildren();
-  // A guest's collection starts when they sign in.
-  if (isGuest()) return;
+  // A guest's collection starts when they sign in; visitors don't join it.
+  if (isGuest() || isVisitor()) return;
   const entries = await fetchJournal().catch(() => []);
   const found = discoveriesFor(
     puzzle.seed,
@@ -1974,6 +2064,7 @@ function showFinish(befriended: boolean): void {
   share.classList.toggle('button-primary', !giftWaiting);
   // The guide waits until this window closes.
   hideBuddy();
+  renderVisitorFinish();
   if (!els.finish.open) els.finish.showModal();
   (giftWaiting || isGuest() ? gift : puzzle.shared ? $<HTMLButtonElement>('#finish-close') : share).focus();
 }
@@ -2000,7 +2091,7 @@ function openGift(): void {
 let yardLoaded = false;
 let journalLoading: Promise<unknown> | undefined;
 async function syncTodayGift(): Promise<void> {
-  if (isGuest()) return;
+  if (isGuest() || isVisitor()) return;
   if (game.befriended && !yardLoaded) {
     journalLoading ??= fetchJournal().catch(() => []);
     await journalLoading;
@@ -3073,7 +3164,14 @@ function bindControls(): void {
   $('#intro-close').addEventListener('click', closeIntro);
   $('#finish-x').addEventListener('click', closeFinish);
   $('#finish-close').addEventListener('click', closeFinish);
-  $('#finish-gift').addEventListener('click', () => (isGuest() ? signIn() : openGift()));
+  $('#finish-gift').addEventListener('click', (event) => {
+    const button = event.currentTarget as HTMLButtonElement;
+    if (isVisitor()) goVisitor(Number(button.dataset.visitor ?? 0));
+    else if (isGuest()) signIn();
+    else openGift();
+  });
+  $('#visitor-go').addEventListener('click', () => goVisitor(isVisitor() ? 2 : 1));
+  for (const id of ['#visitor-back', '#visitor-leave']) $(id).addEventListener('click', () => goVisitor(0));
   $('#guest-sign-in').addEventListener('click', signIn);
   // One bubble, two guides: the first round's coach while you play, the day's guide after.
   onBuddy({
@@ -3179,13 +3277,19 @@ async function start(): Promise<void> {
     puzzle = reply;
     game = reply.game;
     document.body.classList.toggle('is-guest', isGuest());
+    document.body.classList.toggle('is-visitor', isVisitor());
     if (!isGuest()) forgetGuest();
     forgetAfterReset(reply.reset, reply.seed);
     today = generateDay(puzzle.seed);
     const { creature, place, hideout } = today;
     applyTheme(place, creature);
-    placeLabel = seedDate(puzzle.seed) ? place.name : `Practice · ${place.name}`;
+    placeLabel = seedDate(puzzle.seed) || puzzle.visitor ? place.name : `Practice · ${place.name}`;
     els.placeName.textContent = placeLabel;
+    if (puzzle.visitor) {
+      $('#visitor-bar').hidden = false;
+      $('#visitor-label').textContent = `Visitor ${puzzle.visitor} of ${VISITORS_PER_DAY} · just for fun`;
+      $('#tips').hidden = true;
+    }
     els.scene.setAttribute('aria-label', `A nookling hiding in ${HIDEOUT_LABELS[hideout]}, ${place.name}`);
     scene = new Scene(els.scene, puzzle.seed, today);
     scene.setReveal(game.finished ? 3 : trustLevel(), true);
@@ -3197,7 +3301,11 @@ async function start(): Promise<void> {
     renderAll();
 
     const twist = twistFor(puzzle.seed);
-    if (game.befriended) setStatus(`${todayName()} is your friend. A new one arrives at ${arrivalLabel()}.`);
+    if (puzzle.visitor && !game.finished) {
+      // A visitor skips the welcome and the coach: one plain line says what it is.
+      const rule = twist !== 'none' ? ` ${TWISTS[twist].short}` : '';
+      setStatus(game.rows.length ? `${todayName()} is still peeking at you.` : `A visitor is peeking out!${rule} Pick ${slots()} lures.`);
+    } else if (game.befriended) setStatus(`${todayName()} is your friend. A new one arrives at ${arrivalLabel()}.`);
     else if (game.finished) setStatus(`${todayName()} is hiding again. A new one arrives at ${arrivalLabel()}.`);
     else if (game.rows.length) setStatus(`${todayName()} is still watching you.`);
     else {
@@ -3224,7 +3332,8 @@ async function start(): Promise<void> {
     // A first visit opens with the two-card welcome, then the nookling coaches
     // one round by playing. Returning players get How to play once on twist
     // days, so the changed rule is never a surprise.
-    coachFirst = !hasSeenIntro() && !game.finished && game.rows.length === 0;
+    coachFirst = !puzzle.visitor && !hasSeenIntro() && !game.finished && game.rows.length === 0;
+    if (puzzle.visitor) twistSeen = true;
     if (coachFirst) {
       coachAfterIntro = true;
       showIntro();
@@ -3232,6 +3341,13 @@ async function start(): Promise<void> {
     journeys.appReady();
     if (!game.finished) journeys.start();
   } catch (error) {
+    // A visitor that can't come (today's round isn't done, or the day turned):
+    // quietly go back to today's nookling instead.
+    if (visitorRound) {
+      visitorRound = 0;
+      goVisitor(0);
+      return;
+    }
     // Still show today's place behind one clear retry, not an empty game.
     document.body.classList.add('is-offline');
     try {

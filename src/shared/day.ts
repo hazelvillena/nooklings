@@ -1,6 +1,7 @@
 import { CREATURE_PALETTES, PLACES, type Body, type Crown, type CreaturePalette, type Eyes, type Feature, type Hideout, type Mouth, type Pattern, type Place, type Tail } from './palettes';
 import { CAST, type CastMember } from './roster';
 import { createRandom, hashString, pick, shuffled } from './random';
+import { visitorDate, visitorNumber } from './rules';
 
 /**
  * The daily content engine. A seed (the UTC date for daily posts) decides the
@@ -66,6 +67,15 @@ export function castMember(seed: string): CastMember {
   const wanted = seed.startsWith('cast:') ? (RENAMED[seed.slice(5)] ?? seed.slice(5)) : undefined;
   const named = wanted ? CAST.find((member) => member.name === wanted) : undefined;
   if (named) return named;
+  // A visitor comes from far along the cast: never today's nookling, nor one
+  // due in the next few weeks (ADR 0038).
+  const visitorDay = visitorDate(seed);
+  if (visitorDay) {
+    const base = (dayNumber(visitorDay) ?? 0) - CAST_EPOCH;
+    const offset = 20 + 9 * (visitorNumber(seed) ?? 1);
+    const length = CAST.length;
+    return CAST[(((base + offset) % length) + length) % length] ?? (CAST[0] as CastMember);
+  }
   const day = dayNumber(seed);
   const index = day === undefined ? hashString(`cast:${seed}`) : day - CAST_EPOCH;
   const length = CAST.length;

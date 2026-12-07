@@ -25,6 +25,11 @@ import {
   starterNames,
   getUtcDate,
   type GuideEntry,
+  visitorSeed,
+  VISITORS_PER_DAY,
+  LURES,
+  type DayStats,
+  type Hedge,
 } from '../../shared/nooklings';
 import { getAnswer, getClue } from '../core/puzzle';
 import { welcomeFor } from '../../shared/welcome';
@@ -99,6 +104,76 @@ async function requirePlayer(
   return { postId: playable, userId: `guest:${guestId}`, guest: true, guestId };
 }
 
+/** Which visitor (1 or 2) a request is for, from ?visitor=, else 0: today's nookling. */
+function visitorFrom(c: Context): number {
+  const raw = Number(c.req.query('visitor'));
+  return Number.isInteger(raw) && raw >= 1 && raw <= VISITORS_PER_DAY ? raw : 0;
+}
+
+/** A visitor's round lives beside today's, never in it. */
+const visitorPost = (postId: string, visitor: number) => `${postId}:visitor${visitor}`;
+
+const EMPTY_STATS = (tries: number): DayStats => ({ players: 0, befriended: 0, distribution: Array.from({ length: tries }, () => 0) });
+const EMPTY_HEDGE = (): Hedge => Object.fromEntries(LURES.map((lure) => [lure, 0])) as Hedge;
+
+/**
+ * A visitor's round (ADR 0038): opens once today's round is done, plays with
+ * its twist, and counts toward nothing: no stats, hedge, goal, journal,
+ * streak, tips or names. Kept 2 days.
+ */
+async function visitorPuzzle(c: Context, ids: { postId: string; userId: string; guest: boolean }, visitor: number) {
+  const date = await getPostDate(ids.postId);
+  const today = await getGame(ids.postId, ids.userId);
+  if (!today.finished) return c.json({ error: "Visitors come by once you've met today's nookling." }, 409);
+  const seed = visitorSeed(date, visitor);
+  const game = await getGame(visitorPost(ids.postId, visitor), ids.userId);
+  const streak = ids.guest ? 0 : await getStreak(ids.userId, date);
+  const response: PuzzleResponse = {
+    date,
+    seed,
+    game,
+    stats: EMPTY_STATS(triesFor(seed)),
+    hedge: EMPTY_HEDGE(),
+    streak,
+    noteLeft: true,
+    subreddit: context.subredditName ?? '',
+    joined: true,
+    nickname: null,
+    namingUrl: '',
+    topNames: [],
+    myName: null,
+    goal: { target: 0, met: false },
+    friendsToday: [],
+    clue: getClue(seed),
+    placeVote: null,
+    shared: true,
+    ...(game.finished && !game.befriended ? { answer: getAnswer(seed) } : {}),
+    ...(ids.guest ? { guest: true } : {}),
+    visitor,
+  };
+  return c.json(response);
+}
+
+async function visitorOffer(c: Context, ids: { postId: string; userId: string }, visitor: number, offer: unknown) {
+  const date = await getPostDate(ids.postId);
+  const seed = visitorSeed(date, visitor);
+  const key = visitorPost(ids.postId, visitor);
+  const game = await getGame(key, ids.userId);
+  if (!isValidOffer(offer, slotsFor(seed))) return c.json({ error: `Offer ${slotsFor(seed)} different lures.` }, 400);
+  if (!inBasket(offer, seed)) return c.json({ error: 'That lure isn’t in the basket.' }, 400);
+  if (game.finished) return c.json({ error: 'This visitor already said goodbye.' }, 409);
+  if (game.rows.some((row) => row.offer.every((lure, index) => lure === offer[index]))) {
+    return c.json({ error: 'You already tried exactly that. Change one lure or its spot.' }, 409);
+  }
+  const result = evaluateOffer(offer, getAnswer(seed), twistFor(seed));
+  const tries = game.rows.length + 1;
+  const updated: PlayerGame = { rows: [...game.rows, result], befriended: result.befriended, finished: result.befriended || tries >= triesFor(seed) };
+  await saveGame(key, ids.userId, updated);
+  await redis.expire(keys.game(key, ids.userId), 2 * 24 * 60 * 60);
+  const answer = updated.finished && !updated.befriended ? getAnswer(seed) : undefined;
+  return c.json({ result, game: updated, stats: EMPTY_STATS(triesFor(seed)), hedge: EMPTY_HEDGE(), streak: 0, goal: { target: 0, met: false }, ...(answer ? { answer } : {}) });
+}
+
 /** Guest games are kept a few days, long enough to sign in and keep the round. */
 const GUEST_GAME_TTL_SECONDS = 3 * 24 * 60 * 60;
 
@@ -158,6 +233,8 @@ api.get('/puzzle', async (c) => {
   if (!ids) return c.json({ error: 'Open Nooklings from its post to play.' }, 401);
   if (!(await loadAnswerSalt())) return c.json({ error: 'Nooklings is still being set up here. Try again in a few minutes.' }, 503);
   const { postId, userId, guest } = ids;
+  const visitor = visitorFrom(c);
+  if (visitor) return visitorPuzzle(c, ids, visitor);
 
   const seed = await getPostSeed(postId);
   const date = await getPostDate(postId);
@@ -228,6 +305,8 @@ api.post('/offer', async (c) => {
 
   const body: unknown = await c.req.json();
   const offer: unknown = typeof body === 'object' && body !== null ? Reflect.get(body, 'offer') : undefined;
+  const visitor = visitorFrom(c);
+  if (visitor) return visitorOffer(c, ids, visitor, offer);
   const [seed, date, game] = await Promise.all([getPostSeed(postId), getPostDate(postId), getGame(postId, userId)]);
   if (!isValidOffer(offer, slotsFor(seed))) return c.json({ error: `Offer ${slotsFor(seed)} different lures.` }, 400);
   if (!inBasket(offer, seed)) return c.json({ error: 'That lure isn’t in today’s basket.' }, 400);
@@ -265,6 +344,8 @@ api.post('/offer', async (c) => {
 api.get('/notes', async (c) => {
   const ids = await requirePlayer(c, false);
   if (!ids) return c.json({ error: 'Open Nooklings from its post to read tips.' }, 401);
+  // Visitors come without tips.
+  if (visitorFrom(c)) return c.json({ locked: false, notes: [] });
   const game = await getGame(ids.postId, ids.userId);
   // Tips help the stuck, not the fresh: they unlock with 2 offers to go.
   const seed = await getPostSeed(ids.postId);
