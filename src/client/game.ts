@@ -2119,9 +2119,14 @@ function closeFinish(): void {
 
 /** A fresh finish: the result opens on the reward card, and the friend is already home. */
 function finishDay(befriended: boolean): void {
-  newFriendSeed = puzzle.seed;
+  // A visitor doesn't move in: no gift, no Home dot.
+  if (!isVisitor()) newFriendSeed = puzzle.seed;
   setStatus(
-    isGuest()
+    isVisitor()
+      ? befriended
+        ? `${todayName()} waves hello! Visitors don't stay.`
+        : `${todayName()} wandered off.`
+      : isGuest()
       ? befriended
         ? `${todayName()} trusts you! Sign in to keep it.`
         : `${todayName()} slipped away. Tomorrow brings a new one.`
@@ -2129,7 +2134,7 @@ function finishDay(befriended: boolean): void {
         ? `${todayName()} moved in, with a gift for you.`
         : `${todayName()} slipped away. It's saved as spotted.`
   );
-  if (befriended) {
+  if (befriended && !isVisitor()) {
     setHomeDot(true);
     replay(els.journalBadge, 'is-new');
   }

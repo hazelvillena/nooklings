@@ -362,9 +362,11 @@ function place(): void {
     ],
   ];
   // Never over what it points at: the target (and the spot pointed at)
-  // plus a margin stays clear, or the next side is tried.
+  // plus a margin stays clear, as do cards to read; else the next side is tried.
   // A pointed spot (a keepsake in the yard) only needs itself kept clear.
-  const keepClear = [view?.point ? undefined : view?.target?.getBoundingClientRect(), rect].filter(
+  // Cards you read stay clear too: the reward card after a round.
+  const cards = [...document.querySelectorAll<HTMLElement>('.reward')].map((card) => card.getBoundingClientRect());
+  const keepClear = [view?.point ? undefined : view?.target?.getBoundingClientRect(), rect, ...cards].filter(
     (box): box is DOMRect => Boolean(box && box.width)
   );
   const covers = (x: number, y: number) =>
