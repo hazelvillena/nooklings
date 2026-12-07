@@ -68,7 +68,7 @@ export function twistFor(seed: string): Twist {
   // Visitors bring a twist of their own: the first Four-spot, the second Whisper.
   const visitor = visitorNumber(seed);
   if (visitor) return visitor === 1 ? 'four' : 'whisper';
-  const date = /^(\d{4}-\d{2}-\d{2})(@[a-z-]+)?$/.exec(seed)?.[1];
+  const date = /^(\d{4}-\d{2}-\d{2})(@[a-z-]+)?(~[2-9])?$/.exec(seed)?.[1];
   if (!date) return 'none';
   const weekday = new Date(`${date}T12:00:00Z`).getUTCDay();
   return weekday === 0 ? 'stumper' : weekday === 3 ? 'whisper' : weekday === 5 ? 'four' : weekday === 6 ? 'wild' : 'none';

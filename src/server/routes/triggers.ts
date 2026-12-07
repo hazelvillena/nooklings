@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { createDailyPost, ensureEvergreenPost } from '../core/post';
+import { createDailyPost, ensureEvergreenPost, freshEditionOnce } from '../core/post';
 
 export const triggers = new Hono();
 
@@ -41,6 +41,8 @@ triggers.post('/on-app-install', async (c) => {
  */
 triggers.post('/on-app-upgrade', async (c) => {
   try {
+    // Dec 7 2026 only: a fresh nookling for the day the clock change repeated.
+    await freshEditionOnce().catch((error: unknown) => console.error('Fresh Dec 7 edition failed:', error));
     const post = await ensureEvergreenPost();
     return c.json({ status: 'success', postId: post.id });
   } catch (error) {

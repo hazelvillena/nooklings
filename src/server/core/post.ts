@@ -1,5 +1,5 @@
 import { context, redis, reddit } from '@devvit/web/server';
-import { generateDay, getUtcDate, PLACES, placeChoices, seedWithPlace, TWISTS, twistFor, winningPlace } from '../../shared/nooklings';
+import { generateDay, getUtcDate, seedDate, seedEdition, PLACES, placeChoices, seedWithPlace, TWISTS, twistFor, winningPlace } from '../../shared/nooklings';
 import { countPlaceVotes, finalizeName, finalNames } from './naming';
 import { getStats, goldDays, keys } from './store';
 import { nextGoal, triesFor, weeklyRecap, type RecapDay } from '../../shared/nooklings';
@@ -20,7 +20,7 @@ const EVERGREEN_FLAG = (postId: string) => `nk:evergreen:${postId}`;
 /** The evergreen post's title: it never names a day, since it always opens today's. */
 export const EVERGREEN_TITLE = 'Nooklings · A new shy friend hides here every day';
 
-type CreateOptions = { demo?: boolean };
+type CreateOptions = { demo?: boolean; edition?: number };
 
 function isPostId(id: string): id is `t3_${string}` {
   return id.startsWith('t3_');
@@ -97,7 +97,7 @@ async function closePlaceVote(date: string): Promise<(typeof PLACES)[number] | u
  * The scheduler, install trigger and moderator menu all call this.
  */
 export async function createDailyPost(date = getUtcDate(), options: CreateOptions = {}): Promise<{ id: string }> {
-  if (!options.demo) {
+  if (!options.demo && !options.edition) {
     // Never go back in time: if the current post is for this date or a later
     // one (the Dec 7 post went up a day early before ADR 0034), keep it. This
     // comes first, so an older post for this date (a Dec 6 one) never returns.
@@ -109,8 +109,14 @@ export async function createDailyPost(date = getUtcDate(), options: CreateOption
   }
 
   // Yesterday's pinned comment ran a vote for today's place.
-  const picked = options.demo ? undefined : await closePlaceVote(date);
-  const seed = options.demo ? `demo-${Date.now().toString(36)}` : picked ? seedWithPlace(date, picked) : date;
+  const picked = options.demo || options.edition ? undefined : await closePlaceVote(date);
+  const seed = options.demo
+    ? `demo-${Date.now().toString(36)}`
+    : options.edition
+      ? `${date}~${options.edition}`
+      : picked
+        ? seedWithPlace(date, picked)
+        : date;
   const { creature, place } = generateDay(seed);
   // Tomorrow's choices: places not seen today or the two days before.
   const choices = options.demo ? [] : placeChoices([seed, ...(await recentSeeds(date))]).map((option) => option.name);
@@ -131,7 +137,9 @@ export async function createDailyPost(date = getUtcDate(), options: CreateOption
   const post = await reddit.submitCustomPost({
     title: options.demo
       ? `Nooklings · practice · Something is rustling in the ${place.name.toLowerCase()}`
-      : `Nooklings · ${dayLabel} · Something is rustling in the ${place.name.toLowerCase()}${twistTitle}`,
+      : options.edition
+        ? `Nooklings · ${dayLabel} · A fresh nookling is rustling in the ${place.name.toLowerCase()}${twistTitle}`
+        : `Nooklings · ${dayLabel} · Something is rustling in the ${place.name.toLowerCase()}${twistTitle}`,
     textFallback: { text: 'A shy new nookling is hiding today. Open the post to make a friend.' },
     // The feed card's own copy of the day, for when the game's server can't answer.
     postData: { date, seed },
@@ -258,6 +266,22 @@ export async function isDemoPost(postId: string): Promise<boolean> {
  */
 export async function isEvergreenPost(postId: string): Promise<boolean> {
   return (await redis.get(EVERGREEN_FLAG(postId))) === '1';
+}
+
+/**
+ * Once, on Dec 7 2026: the clock change (ADR 0034) had already posted Dec 7
+ * the evening before, so Dec 7 would have run two days with one nookling.
+ * The first upload that day posts a second edition (a fresh nookling, place
+ * and answer) and points today, and the evergreen post, at it. Idempotent:
+ * it only runs while today's post is still the first edition of Dec 7.
+ */
+export async function freshEditionOnce(): Promise<void> {
+  const date = getUtcDate();
+  if (date !== '2026-12-07') return;
+  const current = await redis.get(CURRENT_DAILY_POST);
+  const seed = current ? await redis.get(SEED_KEY(current)) : undefined;
+  if (!seed || seedDate(seed) !== date || seedEdition(seed) > 1) return;
+  await createDailyPost(date, { edition: 2 });
 }
 
 /** The post whose day a request plays: the current daily post for the evergreen post, else the post itself. */

@@ -5,6 +5,8 @@ import { getAnswer, getClue, useAnswerSalt } from './puzzle';
 // Tests use their own key; the real one is a secret setting on Reddit.
 useAnswerSalt('test-salt-not-the-real-one');
 import {
+  seedDate,
+  seedEdition,
   visitorSeed,
   visitorNumber,
   visitorDate,
@@ -762,5 +764,22 @@ void describe('visitors (ADR 0038)', () => {
 
   void it('gives a visitor its own answer', () => {
     assert.notDeepEqual(getAnswer('visitor-2026-12-08-1'), getAnswer('2026-12-08'));
+  });
+});
+
+void describe('a second edition of a day', () => {
+  void it('is a fresh nookling, place and answer on the same date', () => {
+    const first = generateDay('2026-12-07');
+    const second = generateDay('2026-12-07~2');
+    const tomorrow = generateDay('2026-12-08');
+    assert.equal(seedDate('2026-12-07~2'), '2026-12-07');
+    assert.equal(seedEdition('2026-12-07~2'), 2);
+    assert.equal(seedEdition('2026-12-07'), 1);
+    assert.notEqual(second.creature.name, first.creature.name);
+    assert.notEqual(second.creature.name, tomorrow.creature.name);
+    assert.notEqual(second.place.name, first.place.name);
+    assert.notDeepEqual(getAnswer('2026-12-07~2'), getAnswer('2026-12-07'));
+    assert.equal(twistFor('2026-12-07~2'), twistFor('2026-12-07'));
+    console.log('edition 2:', second.creature.name, 'in', second.place.name, '| first:', first.creature.name, 'in', first.place.name);
   });
 });

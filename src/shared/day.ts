@@ -77,7 +77,8 @@ export function castMember(seed: string): CastMember {
     return CAST[(((base + offset) % length) + length) % length] ?? (CAST[0] as CastMember);
   }
   const day = dayNumber(seed);
-  const index = day === undefined ? hashString(`cast:${seed}`) : day - CAST_EPOCH;
+  // A second edition skips ahead in the cast, clear of tomorrow and the visitors.
+  const index = day === undefined ? hashString(`cast:${seed}`) : day - CAST_EPOCH + 13 * (seedEdition(seed) - 1);
   const length = CAST.length;
   return CAST[((index % length) + length) % length] ?? (CAST[0] as CastMember);
 }
@@ -136,7 +137,16 @@ export function specialDay(seed: string): string | undefined {
  * comments, the seed carries it: YYYY-MM-DD@mossy-ruins. Practice seeds are
  * anything else.
  */
-const DAILY_SEED = /^(\d{4}-\d{2}-\d{2})(?:@([a-z-]+))?$/;
+const DAILY_SEED = /^(\d{4}-\d{2}-\d{2})(?:@([a-z-]+))?(?:~([2-9]))?$/;
+
+/**
+ * A second edition of a day ("2026-12-07~2"): a fresh nookling, place and
+ * answer on the same date. Used once, when the clock change (ADR 0034) made
+ * Dec 7 last two days. Every other seed is edition 1.
+ */
+export function seedEdition(seed: string): number {
+  return Number(DAILY_SEED.exec(seed)?.[3] ?? 1);
+}
 
 /** The date part of a daily seed; undefined for practice seeds. */
 export function seedDate(seed: string): string | undefined {
@@ -190,7 +200,8 @@ export function rotation<T>(list: readonly T[], salt: string, day: number): T {
 /** Same seed, same nookling and place, on every device and on the server. */
 export function generateDay(seed: string): Day {
   // The sub's place pick changes the place only, never the nookling.
-  const random = createRandom(hashString(`look:${seedDate(seed) ?? seed}`));
+  const edition = seedEdition(seed);
+  const random = createRandom(hashString(`look:${seedDate(seed) ?? seed}${edition > 1 ? `~${edition}` : ''}`));
   const day = dayNumber(seed);
   const member = castMember(seed);
   // The look comes from the cast now, but the same draws are still taken from
@@ -218,7 +229,7 @@ export function generateDay(seed: string): Day {
     size: member.size,
   };
   const rolledPlace = pick(random, PLACES);
-  const usual = pickedPlace(seed) ?? (day === undefined ? rolledPlace : rotation(PLACES, 'place', day));
+  const usual = pickedPlace(seed) ?? (day === undefined ? rolledPlace : rotation(PLACES, 'place', day + 6 * (edition - 1)));
   const place = isSnowDay(seed) ? snowedIn(usual) : usual;
   const scarf = HOLIDAY_SCARVES[seedDate(seed)?.slice(5) ?? ''];
   if (scarf) creature.scarf = scarf;
