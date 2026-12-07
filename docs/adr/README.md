@@ -38,3 +38,4 @@ One file per decision, numbered, never rewritten; supersede with a new ADR inste
 | [0032](0032-starter-names-and-a-steady-home.md) | Starter names, a welcome yard, a steady Home, and shorter lines | Accepted |
 | [0033](0033-a-cast-of-fifty.md) | A cast of fifty hand-designed nooklings | Accepted |
 | [0034](0034-puzzle-date-matches-the-local-day.md) | The puzzle date matches the local day | Accepted |
+| [0035](0035-the-nookling-guides-the-day.md) | Today's nookling guides the rest of the day | Accepted |

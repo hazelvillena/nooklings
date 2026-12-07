@@ -53,6 +53,11 @@ const HEART_PIXELS: readonly (readonly [number, number])[] = [
 
 const ARRANGE_STEP = 2;
 const WELCOME_MS = 1600;
+/** A new keepsake falls into the yard and bounces once. */
+const DROP_MS = 560;
+/** Set down after a drag: a quick squash, then still. */
+const SETTLE_MS = 240;
+const DUST = '#d8cfb8';
 
 type Walker = {
   friend: Friend;
@@ -86,6 +91,8 @@ export class HomeScene {
   private selected: Keepsake | undefined;
   private drag: { keepsake: Keepsake; dx: number; dy: number; pointer: number; moved: boolean } | undefined;
   private welcomeUntil = 0;
+  private dropping: { seed: string; start: number } | undefined;
+  private settling: { seed: string; start: number } | undefined;
   private ground: HTMLCanvasElement | undefined;
   private readonly sprites = new Map<string, HTMLCanvasElement>();
   private scale = 1;
@@ -135,6 +142,30 @@ export class HomeScene {
     this.draw(performance.now());
   }
 
+  /** Pick one keepsake to move, e.g. the one that just arrived. */
+  select(seed: string): void {
+    const keepsake = this.keepsakes.find((item) => item.seed === seed);
+    if (!keepsake) return;
+    this.selected = keepsake;
+    this.draw(performance.now());
+  }
+
+  /** Drop a keepsake in from above, with a bounce and a puff of dust. */
+  dropIn(seed: string): void {
+    if (reducedMotion()) return;
+    this.dropping = { seed, start: performance.now() };
+  }
+
+  /** Everyone says hi at once. */
+  wave(): void {
+    const now = performance.now();
+    this.walkers.forEach((walker, index) => {
+      walker.cheerUntil = now + CHEER_MS + index * 80;
+      walker.restUntil = walker.cheerUntil;
+    });
+    if (!this.running) this.draw(now);
+  }
+
   private artPoint(event: PointerEvent): [number, number] {
     const rect = this.canvas.getBoundingClientRect();
     const px = ((event.clientX - rect.left) / Math.max(1, rect.width)) * this.canvas.width;
@@ -181,6 +212,7 @@ export class HomeScene {
     const drag = this.drag;
     if (!drag || event.pointerId !== drag.pointer) return;
     this.drag = undefined;
+    if (drag.moved && !reducedMotion()) this.settling = { seed: drag.keepsake.seed, start: performance.now() };
     if (drag.moved) this.events.onMove?.(drag.keepsake);
     else this.events.onSelect?.(drag.keepsake);
     this.draw(performance.now());
@@ -478,14 +510,45 @@ export class HomeScene {
     const { ctx, scale } = this;
     const width = cols(keepsake.grid);
     const height = rows(keepsake.grid);
+    // Dropping in: it falls from above, lands, bounces once and puffs a little dust.
+    const drop = this.dropping?.seed === keepsake.seed ? (now - this.dropping.start) / DROP_MS : 1;
+    if (drop >= 1 && this.dropping?.seed === keepsake.seed) this.dropping = undefined;
+    const fall = drop < 0.55 ? -Math.round(36 * (1 - (drop / 0.55) ** 2)) : drop < 1 ? -Math.round(Math.sin(((drop - 0.55) / 0.45) * Math.PI) * 4) : 0;
     // A just-picked gift drops in with a little hop.
-    const welcome = keepsake.isNew && now < this.welcomeUntil && !still ? Math.round(Math.abs(Math.sin(((this.welcomeUntil - now) / WELCOME_MS) * Math.PI * 3)) * -4) : 0;
-    const lifted = this.drag?.keepsake === keepsake ? -2 : 0;
-    ctx.fillStyle = 'rgb(0 0 0 / 0.16)';
+    const welcome = drop >= 1 && keepsake.isNew && now < this.welcomeUntil && !still ? Math.round(Math.abs(Math.sin(((this.welcomeUntil - now) / WELCOME_MS) * Math.PI * 3)) * -4) : 0;
+    // Lifted while dragged: it rises and its shadow stays on the ground, smaller.
+    const held = this.drag?.keepsake === keepsake;
+    const lifted = held ? -4 : 0;
+    // Set down: a quick squash, wide and low, then back.
+    const settle = this.settling?.seed === keepsake.seed ? (now - this.settling.start) / SETTLE_MS : 1;
+    if (settle >= 1 && this.settling?.seed === keepsake.seed) this.settling = undefined;
+    const squash = settle < 0.5 ? 0.14 : settle < 1 ? 0.06 : 0;
+    const shadow = fall < -8 || held ? 0.6 : 1;
+    ctx.fillStyle = `rgb(0 0 0 / ${held ? 0.1 : 0.16})`;
     ctx.beginPath();
-    ctx.ellipse((keepsake.x + width / 2) * scale, (keepsake.y + height - 1.5) * scale, (width / 2 - 1) * scale, 2 * scale, 0, 0, Math.PI * 2);
+    ctx.ellipse((keepsake.x + width / 2) * scale, (keepsake.y + height - 1.5) * scale, (width / 2 - 1) * shadow * scale, 2 * scale, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.drawImage(this.keepsakeSprite(keepsake), Math.round(keepsake.x * scale), Math.round((keepsake.y + welcome + lifted) * scale));
+    const sprite = this.keepsakeSprite(keepsake);
+    const drawWidth = Math.round(sprite.width * (1 + squash));
+    const drawHeight = Math.round(sprite.height * (1 - squash));
+    const left = Math.round(keepsake.x * scale - (drawWidth - sprite.width) / 2);
+    const top = Math.round((keepsake.y + welcome + lifted + fall) * scale + (sprite.height - drawHeight));
+    ctx.drawImage(sprite, left, top, drawWidth, drawHeight);
+    // Dust on landing and on setting down.
+    const dust = drop >= 0.55 && drop < 1 ? (drop - 0.55) / 0.45 : settle < 1 ? settle : -1;
+    if (dust >= 0) {
+      ctx.globalAlpha = 1 - dust;
+      ctx.fillStyle = DUST;
+      const baseY = keepsake.y + height - 2;
+      for (const side of [-1, 1]) {
+        for (let puff = 0; puff < 3; puff += 1) {
+          const x = keepsake.x + width / 2 + side * (width / 2 + Math.round(dust * 6) + puff * 2);
+          const y = baseY - puff - Math.round(dust * 2);
+          ctx.fillRect(Math.round(x * scale), Math.round(y * scale), Math.ceil(scale * (puff === 0 ? 2 : 1)), Math.ceil(scale * (puff === 0 ? 2 : 1)));
+        }
+      }
+      ctx.globalAlpha = 1;
+    }
     if (!this.arranging) return;
     // Arranging: every keepsake gets a dashed frame; the picked one a solid one.
     const picked = keepsake === this.selected;
@@ -497,11 +560,11 @@ export class HomeScene {
       // The picked one: ink first, light on top, so it reads on any ground.
       ctx.strokeStyle = '#1d1a24';
       ctx.lineWidth = Math.max(2, Math.round(scale));
-      ctx.strokeRect(Math.round((keepsake.x - 1) * scale), Math.round((keepsake.y - 1 + lifted) * scale), Math.round((width + 2) * scale), Math.round((height + 2) * scale));
+      ctx.strokeRect(Math.round((keepsake.x - 1) * scale), Math.round((keepsake.y - 1 + lifted + fall) * scale), Math.round((width + 2) * scale), Math.round((height + 2) * scale));
       ctx.strokeStyle = '#fffaf0';
       ctx.lineWidth = Math.max(1, Math.round(scale / 2));
     }
-    ctx.strokeRect(Math.round((keepsake.x - 1) * scale) + 0.5, Math.round((keepsake.y - 1 + lifted) * scale) + 0.5, Math.round((width + 2) * scale), Math.round((height + 2) * scale));
+    ctx.strokeRect(Math.round((keepsake.x - 1) * scale) + 0.5, Math.round((keepsake.y - 1 + lifted + fall) * scale) + 0.5, Math.round((width + 2) * scale), Math.round((height + 2) * scale));
     ctx.restore();
   }
 }

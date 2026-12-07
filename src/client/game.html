@@ -85,21 +85,10 @@
               </div>
             </section>
 
-            <!-- A new friend's gift, until it's picked: one clear way to Home. -->
-            <button class="gift-slip" id="gift-slip" type="button" hidden>
-              <span class="gift-slip-icon" id="gift-slip-icon" aria-hidden="true"></span>
-              <span class="gift-slip-text">
-                <strong id="gift-slip-title"></strong>
-                <span>Pick one of two keepsakes for your yard.</span>
-              </span>
-              <span class="gift-slip-go">Open gift</span>
-            </button>
-
             <!-- Together: the sub's goal, then everything else folded, each row showing where it stands. -->
             <section class="naming together" id="naming" aria-labelledby="help-title">
               <div class="together-head">
                 <h3 class="section-label" id="help-title">Join the sub</h3>
-                <span class="together-count" id="sub-steps-count"></span>
               </div>
               <div class="sub-goal" id="sub-goal">
                 <p class="sub-goal-copy" id="sub-goal-copy"></p>
@@ -145,7 +134,6 @@
                     </form>
                   </div>
                 </details>
-                <p class="sub-done" id="sub-done" hidden></p>
                 <details class="fold everyone" id="everyone">
                   <summary><span class="fold-title">How everyone did</span><span class="fold-state" id="everyone-state"></span></summary>
                   <div class="fold-body">
@@ -191,8 +179,6 @@
               <p class="caption" id="home-caption" aria-live="polite"></p>
             </div>
           </div>
-          <!-- After today's gift lands: the way back to today's card. -->
-          <button class="link-button back-today" id="back-today" type="button" hidden>← Back to today's card</button>
 
           <div class="segments" role="tablist" aria-label="Your collections">
             <button class="segment" role="tab" id="seg-friends" aria-selected="true" aria-controls="view-friends">Friends <span class="count" id="count-nooklings"></span></button>
@@ -292,6 +278,45 @@
         <button class="link-button" id="finish-close" type="button">See your card</button>
       </div>
     </dialog>
+
+    <!-- Today's guide, finished: everything done or left for later, and when to come back. -->
+    <dialog class="window modal finale" id="finale" aria-labelledby="finale-title">
+      <header class="window-titlebar">
+        <button class="window-close" id="finale-x" type="button" aria-label="Close"></button>
+        <h2 class="window-title">ALL DONE</h2>
+      </header>
+      <div class="finale-stage" id="finale-stage">
+        <div class="finale-art" id="finale-art"></div>
+        <div class="finale-burst" id="finale-burst" aria-hidden="true"></div>
+      </div>
+      <h3 class="finale-title" id="finale-title"></h3>
+      <p class="finale-milestone" id="finale-milestone" hidden></p>
+      <ul class="finale-recap" id="finale-recap" aria-label="Today"></ul>
+      <p class="finale-next" id="finale-next"></p>
+      <div class="finish-actions">
+        <button class="button button-primary button-big" id="finale-home" type="button">Explore your home</button>
+        <button class="link-button" id="finale-close" type="button">Close</button>
+      </div>
+    </dialog>
+
+    <!-- Today's guide: today's nookling, one step at a time. It never covers a tap. -->
+    <aside class="buddy" id="buddy" aria-label="Today's steps" hidden>
+      <div class="buddy-card" id="buddy-card">
+        <ol class="buddy-pips" id="buddy-pips" role="img"></ol>
+        <div class="buddy-row">
+          <div class="buddy-art" id="buddy-art" aria-hidden="true"></div>
+          <div class="buddy-bubble">
+            <p class="buddy-say" id="buddy-say"></p>
+            <div class="buddy-actions">
+              <button class="button button-primary buddy-go" id="buddy-go" type="button"></button>
+              <button class="link-button buddy-later" id="buddy-later" type="button">Later</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="sr-only" id="buddy-live" aria-live="polite"></p>
+    </aside>
+    <div class="buddy-paw" id="buddy-paw" aria-hidden="true"></div>
 
     <!-- Home: a closer look at a journal card or a place. -->
     <dialog class="window modal reveal detail" id="detail" aria-labelledby="detail-title">

@@ -557,74 +557,13 @@
   margin-top: var(--space-7);
 }
 
-/* Today's gift, until it's picked: one clear way to Home. */
-.gift-slip {
-  display: flex;
-  align-items: center;
-  gap: var(--space-5);
-  width: 100%;
-  margin-top: var(--space-6);
-  padding: var(--space-4) var(--space-5);
-  font: inherit;
-  color: var(--color-ink);
-  text-align: left;
-  background: var(--color-highlight);
-  border: var(--border);
-  box-shadow: var(--shadow-sm);
-  cursor: pointer;
-}
 
-.gift-slip[hidden] {
-  display: none;
-}
 
-.gift-slip:hover,
-.gift-slip:focus-visible {
-  background: var(--color-sticky);
-}
 
-.gift-slip:active {
-  box-shadow: none;
-  transform: translate(2px, 2px);
-}
 
-.gift-slip-icon {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  background: var(--place-ground);
-  border: var(--border);
-}
 
-.gift-slip-text {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
-  font-size: var(--text-sm);
-  line-height: 1.35;
-  color: var(--color-ink-soft);
-}
 
-.gift-slip-text strong {
-  font-family: var(--font-display);
-  font-size: var(--text-md);
-  font-weight: var(--weight-regular);
-  color: var(--color-ink);
-}
 
-.gift-slip-go {
-  flex: none;
-  padding: var(--space-2) var(--space-4);
-  font-family: var(--font-display);
-  font-size: var(--text-sm);
-  color: var(--accent-ink);
-  background: var(--accent);
-  border: var(--border);
-}
 
 /* With the sub: the goal, then one stack of folded rows. Each row shows
    where it stands, so nothing needs to be open to read the page. */
@@ -641,10 +580,6 @@
   gap: var(--space-4);
 }
 
-.together-count {
-  font-size: var(--text-sm);
-  color: var(--color-ink-soft);
-}
 
 .together-intro {
   margin: var(--space-6) 0 var(--space-3);
@@ -671,10 +606,6 @@
 }
 
 /* The next step with the sub: a warm summary that nudges once. */
-.fold.is-next:not([open]) > summary {
-  background: var(--color-highlight);
-  animation: nudge var(--duration-slow) var(--ease-pop) var(--duration-slow);
-}
 
 .fold.is-done .fold-check {
   background: var(--accent);
@@ -685,17 +616,7 @@
   content: '✓';
 }
 
-.sub-done {
-  margin: 0;
-  padding: var(--space-4) 0;
-  border-bottom: 1px solid var(--color-paper-line);
-  font-size: var(--text-sm);
-  line-height: 1.45;
-}
 
-.sub-done[hidden] {
-  display: none;
-}
 
 .folds {
   margin-top: var(--space-6);
@@ -760,14 +681,7 @@
   margin-top: var(--space-5);
 }
 
-.back-today {
-  display: block;
-  margin: var(--space-5) 0 0;
-}
 
-.back-today[hidden] {
-  display: none;
-}
 
 /* The end of the day: a summary window, shown once. */
 .finish {
@@ -2193,4 +2107,137 @@ button.guide-row:focus-visible {
 .card-welcome .stamp {
   color: var(--color-ink-soft);
   border-color: var(--color-ink-soft);
+}
+
+/* Today's guide: docked above the thumb on phones; on the two-window
+   layout it stands beside what to tap, with a tail pointing at it. */
+.buddy {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 5;
+  padding: 0 var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+  pointer-events: none;
+}
+
+.buddy[hidden] {
+  display: none;
+}
+
+.buddy-card {
+  max-width: 440px;
+  margin: 0 auto;
+  animation: modal-in var(--duration-base) var(--ease-pop);
+}
+
+/* Room below the page so the docked card never covers the end of it. */
+body.has-buddy {
+  padding-bottom: var(--buddy-room, 128px);
+}
+
+.buddy .buddy-go,
+.buddy .buddy-later {
+  min-height: var(--tap-comfy);
+}
+
+.name-chip {
+  position: relative;
+}
+
+.name-chips.has-pick .name-chip:not(.is-mine) {
+  opacity: 0.6;
+}
+
+.fold {
+  position: relative;
+}
+
+.tomorrow.is-all-done {
+  color: var(--color-ink);
+}
+
+.all-done-leaf {
+  display: inline-block;
+  margin-right: var(--space-3);
+  line-height: 0;
+  vertical-align: -2px;
+}
+
+@media (min-width: 640px) and (min-aspect-ratio: 1/1) {
+  .buddy {
+    inset: 0;
+    padding: 0;
+  }
+
+  body.has-buddy {
+    padding-bottom: 0;
+  }
+
+  .buddy .buddy-go,
+  .buddy .buddy-later {
+    min-height: var(--tap-target);
+  }
+
+  .buddy-card {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 300px;
+    margin: 0;
+    transform: translate(var(--x, 0), var(--y, 0));
+    transition: transform var(--duration-hop) var(--ease-pixel);
+  }
+
+  .buddy[data-side='dock'] .buddy-card {
+    top: auto;
+    left: auto;
+    right: var(--space-6);
+    bottom: var(--space-6);
+    transform: none;
+  }
+
+  .buddy-card::before {
+    content: '';
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    background: var(--color-highlight);
+    border: var(--border);
+    transform: rotate(45deg);
+  }
+
+  .buddy[data-side='dock'] .buddy-card::before {
+    display: none;
+  }
+
+  .buddy[data-side='right'] .buddy-card::before {
+    left: -8px;
+    top: var(--tail, 50%);
+    margin-top: -6px;
+    border-top: 0;
+    border-right: 0;
+  }
+
+  .buddy[data-side='left'] .buddy-card::before {
+    right: -8px;
+    top: var(--tail, 50%);
+    margin-top: -6px;
+    border-bottom: 0;
+    border-left: 0;
+  }
+
+  .buddy[data-side='below'] .buddy-card::before {
+    top: -8px;
+    left: var(--tail, 50%);
+    margin-left: -6px;
+    border-right: 0;
+    border-bottom: 0;
+  }
+
+  .buddy[data-side='above'] .buddy-card::before {
+    bottom: -8px;
+    left: var(--tail, 50%);
+    margin-left: -6px;
+    border-top: 0;
+    border-left: 0;
+  }
 }
