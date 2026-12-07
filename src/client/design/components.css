@@ -54,6 +54,13 @@ body {
   image-rendering: crisp-edges;
 }
 
+/* Fine art (scenery, lures, gifts) is drawn at the screen's resolution and
+   sized here; any component rule that sizes its canvas wins. */
+:where(.pixel.is-fine) {
+  width: var(--art-width);
+  height: auto;
+}
+
 /* Dotted ground, the backdrop behind every window. */
 /* Flat backdrop in the day's ground color. Texture lives in the art only. */
 .ground {

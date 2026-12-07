@@ -1,5 +1,5 @@
 import { clampSpot, createRandom, hashString, type Creature, type Gift, type Place, type Wearable, PLACES } from '../shared/nooklings';
-import { CREATURE_SIZE, drawGrid, type Expression, type Grid } from './pixels';
+import { artHeight, artWidth, CREATURE_SIZE, drawGrid, type Expression, type Grid } from './pixels';
 import { dressedGrid } from './decor';
 import { buildBackdrop, buildHome, WORLD_HEIGHT, WORLD_WIDTH } from './world';
 
@@ -645,10 +645,11 @@ const ARROW_OUTLINE: readonly (readonly [number, number])[] = [
   [0, -1],
 ];
 
+/** A keepsake's size in art pixels (its grid may be drawn finer). */
 function cols(grid: Grid): number {
-  return grid[0]?.length ?? 0;
+  return artWidth(grid);
 }
 
 function rows(grid: Grid): number {
-  return grid.length;
+  return artHeight(grid);
 }
