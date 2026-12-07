@@ -2129,6 +2129,12 @@ button.guide-row:focus-visible {
   animation: modal-in var(--duration-base) var(--ease-pop);
 }
 
+/* While you play on a phone, the card sits over the scene, clear of the lures and Offer. */
+.buddy[data-dock='top'] {
+  inset: 0 0 auto;
+  padding: calc(var(--space-2) + max(var(--top-room, 0px), env(safe-area-inset-top, 0px))) var(--space-4) 0;
+}
+
 /* Room below the page so the docked card never covers the end of it. */
 body.has-buddy {
   padding-bottom: var(--buddy-room, 128px);

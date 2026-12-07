@@ -1,4 +1,4 @@
-# 0035. Today's nookling guides the rest of the day
+# 0035. Today's nookling guides the first round and the rest of the day
 
 - Status: Accepted
 - Date: 2026-12-07
@@ -17,6 +17,16 @@ Today's nookling becomes the guide for the rest of the day, one step at a time, 
 - **Every step pays.** The gift is a wrapped box that wiggles until tapped: the lid pops and the two keepsakes fan out. A keepsake drops into the yard with a bounce and dust, already picked up in Arrange; it lifts while dragged and squashes when set down; Done finishes the step. A name flips onto the nookling as a tag. A place pick gets a stamped check. Each finished step fills its pip with a pop and a few sparkles, and the nookling hops.
 - **The finale.** The pips gather, and a card rises: the nookling bouncing in a burst of leaves ("You're all done!"), or peeking after a miss ("That's it for today!"); a recap of the day's steps, with any left for later faint and a tap away; a live countdown to the next nookling; Explore your home or Close. A first friend or a 3- or 7-day streak adds confetti and one line. Later visits that day show "All done for today" and the countdown, and the guide stays away.
 - **Removed:** the gift slip, the "N of M done" counter, the closing line under the folds, and Home's "Next: …" link. The folds stay, so everything is still reachable without the guide.
+
+### The first visit
+
+A first visit no longer opens How to play. The same bubble, spotlight and paw coach one round by doing, with the nookling as a silhouette (it is still hiding):
+
+1. **Pick:** "Read my clue, then tap 3 lures in order." The field note and lures are lit; the empty spots call out 1, 2, 3 as you pick. A twist day leads with its rule in one line ("Today only: 4 spots.").
+2. **Offer:** "Offer them!" on the Offer button (wide screens add the keys: 1-8 pick, Enter offers).
+3. **Read:** this offer's marks, one per lure with its icon ("? move it"), then "Keep the hearts, move the ?, swap the z." and offers left. The next lure tap ends it, and How to play counts as seen.
+
+Later skips all of it. Returning players never see it (twist days still reopen How to play once for them). When tips unlock, a bubble says so once, beside the tips row. Naming, Home, the sub goal and the arrival time are taught where they happen, so How to play's second page is reference only, behind **?**. The rules are in `shared/coach.ts`, tested. On phones the bubble sits over the scene while you play, under the title bar, clear of the lures and Offer; on wide screens it stands outside the panel, level with the target.
 
 ## Consequences
 

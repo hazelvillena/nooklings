@@ -83,6 +83,7 @@ import {
   type GuideMemory,
   type GuideStep,
 } from '../shared/guide';
+import { COACH_BEATS, coachBeat, coachDone, twistLine, type CoachBeat, type CoachFacts } from '../shared/coach';
 import { journeys } from './journeys';
 import { h, query, replay } from './design/dom';
 import { haptic, motion, wait } from './design/motion';
@@ -185,7 +186,6 @@ const els = {
 };
 
 const INTRO_SEEN_KEY = 'nooklings:intro-seen';
-const COACH_SEEN_KEY = 'nooklings:coach-seen';
 const INTRO_LURES: readonly Lure[] = ['berry', 'bell', 'honey'];
 
 let puzzle: PuzzleResponse;
@@ -832,18 +832,22 @@ function renderGuide(fresh = false): void {
     const selector = foldFor[step.id];
     if (selector) $(selector).classList.toggle('is-done', step.status === 'done');
   }
-  setBuddy(puzzle.seed, today.creature);
+  setBuddy(`${puzzle.seed}:loves`, creatureGrid(today.creature, 'loves'));
   const next = currentStep(plan);
   const blocked = !game.finished || guideMemory.finale || els.finish.open || els.intro.open;
   if (blocked) {
     guideBefore = plan;
     guideCurrent = next?.id;
     if (game.finished && !next && !guideMemory.finale) saveGuide({ ...guideMemory, finale: true });
-    hideBuddy();
+    // While you play, the bubble belongs to the first round's coach.
+    if (game.finished) hideBuddy();
     return;
   }
   const finished = plan.filter((step, index) => step.status === 'done' && guideBefore[index]?.status === 'todo' && guideBefore.length === plan.length);
-  renderPips(plan, next ? GUIDE_TEXT[next.id].label : '');
+  renderPips(
+    plan.map((step) => step.status),
+    next ? GUIDE_TEXT[next.id].label : ''
+  );
   guideBefore = plan;
   const moved = next?.id !== guideCurrent;
   guideCurrent = next?.id;
@@ -939,6 +943,146 @@ function placeTodayGift(dropIn = false): void {
     els.homeCaption.textContent = 'Drag it anywhere, then tap Done.';
     renderGuide(true);
   });
+}
+
+/* The first round -------------------------------------------------------- */
+
+/**
+ * A first visit learns by playing, not from a rules window: the hidden
+ * nookling peeks from a bubble and coaches one round (pick, offer, read the
+ * marks). Returning players never see it; How to play stays behind "?".
+ */
+let coachFirst = false;
+let coachSkipped = false;
+/** The first offer's marks are up, until the next lure tap. */
+let coachReading = false;
+let coachShown = false;
+const TIPS_NUDGED_KEY = 'nooklings:tips-nudged';
+let tipsNudge = false;
+
+function coachFacts(): CoachFacts {
+  return {
+    firstVisit: coachFirst,
+    skipped: coachSkipped,
+    finished: game.finished,
+    offers: game.rows.length,
+    picked: filledCount(),
+    slots: slots(),
+    reading: coachReading,
+  };
+}
+
+/** The coach or the tips nudge has the bubble; the day's guide waits for the result. */
+function coaching(): boolean {
+  return coachBeat(coachFacts()) !== undefined || tipsNudge;
+}
+
+const COACH_LABEL: Record<CoachBeat, string> = { pick: 'pick lures', offer: 'offer them', read: 'read the marks' };
+
+function coachView(beat: CoachBeat): BuddyView {
+  const twist = twistFor(puzzle.seed);
+  const note = $<HTMLElement>('#field-note');
+  // Wide screens: over the scene, beside the whole panel, so no lure or button is covered.
+  const playing = { label: COACH_LABEL[beat], dock: 'top' as const, beside: $<HTMLElement>('#panel-play').closest<HTMLElement>('.window') ?? $<HTMLElement>('#panel-play') };
+  if (beat === 'pick') {
+    const lead = twistLine(twist);
+    const ask = note.hidden || twist === 'wild' ? `Tap ${slots()} lures in order.` : `Read my clue, then tap ${slots()} lures in order.`;
+    return { ...playing, line: lead ? `${lead} ${ask}` : ask, target: els.basket, ...(note.hidden ? {} : { also: [note] }) };
+  }
+  if (beat === 'offer') {
+    const keys = wideLayout.matches ? ' Keys: 1-8 pick, Enter offers.' : '';
+    return { ...playing, line: `Offer them!${keys}`, target: els.offerButton, focus: els.offerButton };
+  }
+  // Read: this offer's marks, one per lure, then what to do with them.
+  const row = game.rows[0];
+  const meaning: Record<Reaction, string> = { loves: 'right spot', curious: 'move it', ignores: 'not wanted', hush: 'not a heart' };
+  const left = maxTries() - game.rows.length;
+  const advice = twist === 'whisper' ? 'Keep the hearts, change the rest.' : 'Keep the hearts, move the ?, swap the z.';
+  const body: (Node | string)[] = [
+    h(
+      'span',
+      { className: 'coach-marks' },
+      (row?.offer ?? []).map((lure, index) => {
+        const reaction = row?.reactions[index] ?? 'ignores';
+        return h('span', { className: 'coach-mark' }, [gridCanvas(lureGrid(lure), 1, LURE_LABELS[lure]), reactionMark(reaction), h('span', { text: meaning[reaction] })]);
+      })
+    ),
+    `${advice} ${left} ${left === 1 ? 'offer' : 'offers'} left.`,
+  ];
+  return { ...playing, line: `${advice} ${left} offers left.`, body, target: els.history };
+}
+
+/** Draw the coach for where the first round is; ends it (and How to play counts as seen) once it's over. */
+function renderCoach(fresh = false): void {
+  const facts = coachFacts();
+  if (coachDone(facts)) {
+    coachFirst = false;
+    markIntroSeen();
+  }
+  document.body.classList.toggle('is-coaching', coachBeat(coachFacts()) === 'pick');
+  if (tipsNudge) {
+    showTipsNudge();
+    return;
+  }
+  const beat = coachBeat(coachFacts());
+  if (!beat) {
+    if (coachShown) hideBuddy();
+    coachShown = false;
+    return;
+  }
+  coachShown = true;
+  setBuddy(`${puzzle.seed}:peek`, silhouette(creatureGrid(today.creature, 'idle'), today.place.hedgeShade));
+  const at = COACH_BEATS.indexOf(beat);
+  renderPips(
+    COACH_BEATS.map((_, index) => (index < at ? 'done' : 'todo')),
+    COACH_LABEL[beat]
+  );
+  const view = coachView(beat);
+  showStep(view, fresh, `Step ${at + 1} of ${COACH_BEATS.length}: ${COACH_LABEL[beat]}. ${view.line}`);
+}
+
+function endCoach(): void {
+  coachSkipped = true;
+  coachReading = false;
+  tipsNudge = false;
+  markIntroSeen();
+  document.body.classList.remove('is-coaching');
+  coachShown = false;
+  hideBuddy();
+}
+
+/** Tips open after a few offers: say so once, beside them. */
+function nudgeTips(): void {
+  try {
+    if (window.localStorage.getItem(TIPS_NUDGED_KEY) === '1') return;
+    window.localStorage.setItem(TIPS_NUDGED_KEY, '1');
+  } catch {
+    return;
+  }
+  tipsNudge = true;
+  renderCoach(true);
+}
+
+function showTipsNudge(): void {
+  const tips = $<HTMLDetailsElement>('#tips');
+  const summary = tips.querySelector<HTMLElement>('summary') ?? tips;
+  coachShown = true;
+  setBuddy(`${puzzle.seed}:peek`, silhouette(creatureGrid(today.creature, 'idle'), today.place.hedgeShade));
+  renderPips([], '');
+  replay(tips, 'is-pulse');
+  showStep(
+    { line: 'Stuck? Tips from earlier visitors just opened.', label: 'tips', target: summary, dock: 'top', beside: tips.closest<HTMLElement>('.window') ?? tips },
+    true,
+    'Stuck? Tips from earlier visitors just opened.'
+  );
+}
+
+function markIntroSeen(): void {
+  try {
+    window.localStorage.setItem(INTRO_SEEN_KEY, '1');
+  } catch {
+    // Private mode: a first visit is coached again next time, which is fine.
+  }
 }
 
 /* The finale ------------------------------------------------------------ */
@@ -1340,32 +1484,6 @@ function advanceIntro(): void {
   else closeIntro();
 }
 
-/**
- * After the very first offer, explain the marks using what just happened,
- * once. Players who ignore "?" are the ones who run out of offers.
- */
-function coachFirstOffer(result: OfferResult): void {
-  try {
-    if (window.localStorage.getItem(COACH_SEEN_KEY) === '1') return;
-    window.localStorage.setItem(COACH_SEEN_KEY, '1');
-  } catch {
-    return;
-  }
-  const at = (reaction: Reaction) => result.reactions.indexOf(reaction);
-  const curious = at('curious');
-  const loved = at('loves');
-  const lure = (index: number) => LURE_LABELS[result.offer[index] ?? 'berry'];
-  const tip =
-    result.reactions.includes('hush')
-      ? [h('span', { className: 'mark mark-hush', text: '·' }), ` Whisper day: · just means "not a heart".`]
-      : curious >= 0
-      ? [h('span', { className: 'mark mark-curious', text: '?' }), ` On the ${lure(curious)}: wanted, but in another spot.`]
-      : loved >= 0
-        ? [h('span', { className: 'mark mark-loves', text: '♥' }), ` On the ${lure(loved)}: right lure, right spot.`]
-        : [h('span', { className: 'mark mark-ignores', text: 'z' }), ` means it doesn't want that lure at all.`];
-  els.status.append(h('span', { className: 'coach-line' }, tip));
-}
-
 function closeIntro(): void {
   els.intro.close();
   try {
@@ -1403,6 +1521,10 @@ function toggleLure(lure: Lure, fromSpot = false): void {
   haptic(6);
   sound.tap();
   renderBasket();
+  // A lure tap moves the coach on: past the marks, or to Offer once the dish is full.
+  coachReading = false;
+  tipsNudge = false;
+  if (coachShown || coachFirst) renderCoach();
 }
 
 /** The first empty spot, or -1 when the dish is full. */
@@ -1519,8 +1641,13 @@ async function offer(): Promise<void> {
                     : 'None of those. Try other lures.';
       // The meter shows offers left; the line only speaks up for the last one.
       setStatus(`${mood}${kept.size ? ` ${kept.size === 1 ? 'Your heart stays' : 'Hearts stay'} in place.` : ''}${left === 1 ? ' Last offer!' : ''}`);
-      if (game.rows.length === 1) coachFirstOffer(result);
-      if (game.rows.length === tipsUnlockAfter(puzzle.seed)) void loadNotes(true);
+      // First visit: the coach reads this offer's marks with you.
+      if (game.rows.length === 1 && coachFirst) coachReading = true;
+      if (game.rows.length === tipsUnlockAfter(puzzle.seed)) {
+        void loadNotes(true);
+        nudgeTips();
+      }
+      renderCoach(true);
       // Short screens: the reactions have played and the caption may have grown,
       // so bring the dish and Offer up just enough to see them.
       if (window.innerHeight < 700) {
@@ -2701,7 +2828,13 @@ function bindControls(): void {
   $('#finish-x').addEventListener('click', closeFinish);
   $('#finish-close').addEventListener('click', closeFinish);
   $('#finish-gift').addEventListener('click', openGift);
-  onBuddy({ go: goGuide, later: laterGuide });
+  // One bubble, two guides: the first round's coach while you play, the day's guide after.
+  onBuddy({
+    go: () => {
+      if (!coaching()) goGuide();
+    },
+    later: () => (coaching() ? endCoach() : laterGuide()),
+  });
   for (const id of ['#finale-x', '#finale-close']) $(id).addEventListener('click', closeFinale);
   $('#finale-home').addEventListener('click', () => {
     closeFinale();
@@ -2838,7 +2971,11 @@ async function start(): Promise<void> {
     } catch {
       // Private mode: the badge and status still say it.
     }
-    if ((!hasSeenIntro() || !twistSeen) && !game.finished) showIntro();
+    // A first visit is coached by playing; returning players get How to play
+    // once on twist days, so the changed rule is never a surprise.
+    coachFirst = !hasSeenIntro() && !game.finished && game.rows.length === 0;
+    if (coachFirst) renderCoach(true);
+    else if (!twistSeen && !game.finished) showIntro();
     journeys.appReady();
     if (!game.finished) journeys.start();
   } catch (error) {

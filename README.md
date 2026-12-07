@@ -33,7 +33,7 @@ Tap **Make a friend** on the post. On a phone the game opens full screen; on des
 4. **Try again.** You have 5 offers. Hearts stay in place, the basket remembers what you learned, and the nookling leans further out as you get closer.
 5. **Befriend it.** It hops out and you get its card: name, rarity, size, nature and where you met. Run out of offers and you see what it wanted; it's still logged as **spotted**.
 
-First-time players get a two-page **How to play**: the rules, then how the sub plays together. The **?** button reopens it, and **♪** mutes the sound.
+First-time players learn by playing: the hidden nookling coaches one round from a small bubble (pick, offer, read the marks). The two-page **How to play** sits behind the **?** button, and **♪** mutes the sound.
 
 ### A week with a rhythm
 

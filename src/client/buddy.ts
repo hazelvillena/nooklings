@@ -1,19 +1,21 @@
-import type { Creature } from '../shared/nooklings';
-import type { GuideStep } from '../shared/guide';
-import { creatureGrid, gridCanvas } from './pixels';
+import type { GuideStatus } from '../shared/guide';
+import { gridCanvas, type Grid } from './pixels';
 import { iconGrid } from './icons';
 import { h, query, replay } from './design/dom';
 
 /**
- * Today's nookling as the guide: a small card with leaf pips, the nookling,
- * one line in its voice, a plain button and a quiet Later. On phones it sits
- * at the bottom, above the thumb; on wide screens it stands beside the thing
- * to tap, with a tail. It points (a soft outline, a paw when you seem stuck)
- * and never covers a tap.
+ * Today's nookling as a guide, for the first round (the coach) and for the
+ * rest of the day (the journey): a small card with leaf pips, the nookling,
+ * one line in its voice, a plain button and a quiet Later. On phones it
+ * docks at the bottom, above the thumb (or at the top, over the scene, while
+ * you play); on wide screens it stands beside the thing to tap, with a tail.
+ * It points (a soft outline, a paw when you seem stuck) and never covers a tap.
  */
 export type BuddyView = {
   /** One short line in the nookling's voice. */
   line: string;
+  /** Richer content in place of the line, e.g. lures with their marks. */
+  body?: (Node | string)[];
   /** What the step is, for screen readers ("place your keepsake"). */
   label: string;
   /** A plain button label, shown when the target is somewhere else (another tab, a closed fold). */
@@ -26,6 +28,12 @@ export type BuddyView = {
   focus?: HTMLElement;
   /** A side to try first on wide screens, e.g. below a tab so the title bar's buttons stay clear. */
   prefer?: 'right' | 'left' | 'below' | 'above';
+  /** More to light up with the target, e.g. the field note with the lures. */
+  also?: HTMLElement[];
+  /** Wide screens: stand outside this box (e.g. the whole panel), level with the target. */
+  beside?: HTMLElement;
+  /** Phones: dock at the top (over the scene) instead of the bottom. */
+  dock?: 'top' | 'bottom';
 };
 
 const IDLE_MS = 5000;
@@ -45,7 +53,7 @@ const live = query<HTMLParagraphElement>('#buddy-live');
 const paw = query<HTMLElement>('#buddy-paw');
 
 let view: BuddyView | undefined;
-let spotlit: HTMLElement | undefined;
+let spotlit: HTMLElement[] = [];
 let idleTimer: number | undefined;
 let dimTimer: number | undefined;
 let frame = 0;
@@ -53,11 +61,11 @@ let artSeed = '';
 
 paw.replaceChildren(gridCanvas(iconGrid('paw'), 3, ''));
 
-/** Today's nookling, drawn once a day. */
-export function setBuddy(seed: string, creature: Creature): void {
-  if (artSeed === seed) return;
-  artSeed = seed;
-  art.replaceChildren(gridCanvas(creatureGrid(creature, 'loves'), 2, ''));
+/** The nookling in the card: hidden as a silhouette while you play, delighted after. */
+export function setBuddy(key: string, grid: Grid): void {
+  if (artSeed === key) return;
+  artSeed = key;
+  art.replaceChildren(gridCanvas(grid, 2, ''));
 }
 
 export function onBuddy(handlers: { go: () => void; later: () => void }): void {
@@ -83,7 +91,12 @@ export function buddyShown(): boolean {
 }
 
 /** Leaf pips: filled for done, empty for left for later, ringed for now. */
-export function renderPips(plan: readonly GuideStep[], label: string): void {
+export function renderPips(
+  statuses: readonly GuideStatus[],
+  label: string
+): void {
+  const plan = statuses.map((status) => ({ status }));
+  pips.hidden = plan.length === 0;
   const now = plan.findIndex((step) => step.status === 'todo');
   const before = [...pips.children].map((pip) =>
     pip.className.includes('is-done')
@@ -130,10 +143,11 @@ export function showStep(
   view = next;
   root.hidden = false;
   document.body.classList.add('has-buddy');
-  say.textContent = next.line;
+  root.dataset.dock = next.dock ?? 'bottom';
+  say.replaceChildren(...(next.body ?? [next.line]));
   go.hidden = !next.action;
   go.textContent = next.action ?? '';
-  spot(next.target, fresh);
+  spot([...(next.target ? [next.target] : []), ...(next.also ?? [])], fresh);
   if (changed) {
     replay(card, 'is-hop');
     live.textContent = announce;
@@ -163,7 +177,7 @@ export function cheer(line: string): void {
   say.textContent = line;
   go.hidden = true;
   replay(art, 'is-cheer');
-  spot(undefined, false);
+  spot([], false);
   paw.hidden = true;
 }
 
@@ -179,7 +193,7 @@ export function hideBuddy(): void {
   root.hidden = true;
   paw.hidden = true;
   document.body.classList.remove('has-buddy');
-  spot(undefined, false);
+  spot([], false);
   view = undefined;
   window.clearTimeout(idleTimer);
 }
@@ -200,19 +214,20 @@ export function gatherPips(): Promise<void> {
   );
 }
 
-function spot(target: HTMLElement | undefined, fresh: boolean): void {
-  if (spotlit !== target) {
-    spotlit?.classList.remove('is-spotlit', 'is-dimming');
-    spotlit = target;
+function spot(targets: HTMLElement[], fresh: boolean): void {
+  for (const old of spotlit) {
+    if (!targets.includes(old))
+      old.classList.remove('is-spotlit', 'is-dimming');
   }
-  if (!target) return;
-  target.classList.add('is-spotlit');
-  if (fresh) {
+  spotlit = targets;
+  for (const target of targets) target.classList.add('is-spotlit');
+  const [first] = targets;
+  if (fresh && first) {
     // The rest dims a little for a moment, then the outline alone keeps pointing.
-    target.classList.add('is-dimming');
+    first.classList.add('is-dimming');
     window.clearTimeout(dimTimer);
     dimTimer = window.setTimeout(
-      () => target.classList.remove('is-dimming'),
+      () => first.classList.remove('is-dimming'),
       1600
     );
   }
@@ -251,9 +266,18 @@ function schedulePlace(): void {
 /** Beside the target on wide screens, docked at the bottom on phones or when the target is out of view. */
 function place(): void {
   if (root.hidden) return;
+  document.body.classList.toggle('has-buddy', root.dataset.dock !== 'top');
   document.body.style.setProperty(
     '--buddy-room',
     `${card.offsetHeight + 16}px`
+  );
+  // Docked at the top: just under the game window's title bar, so its buttons stay free.
+  const bar = document
+    .querySelector('.window-titlebar')
+    ?.getBoundingClientRect();
+  root.style.setProperty(
+    '--top-room',
+    `${Math.max(0, Math.round(bar ? bar.bottom : 0))}px`
   );
   const anchor = view?.anchor ?? view?.target;
   const rect = anchor?.getBoundingClientRect();
@@ -277,7 +301,15 @@ function place(): void {
   const gap = 16;
   const clampY = (y: number) => Math.min(Math.max(8, y), vh - height - 8);
   const clampX = (x: number) => Math.min(Math.max(8, x), vw - width - 8);
+  const beside = view?.beside?.getBoundingClientRect();
+  const middle = clampY(rect.top + rect.height / 2 - height / 2);
   const options: [string, number, number][] = [
+    ...(beside
+      ? ([
+          ['left', beside.left - gap - width, middle],
+          ['right', beside.right + gap, middle],
+        ] as [string, number, number][])
+      : []),
     [
       'right',
       rect.right + gap,

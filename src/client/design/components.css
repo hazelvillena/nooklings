@@ -2282,3 +2282,55 @@ h3,
     opacity: 0;
   }
 }
+
+/* The first round's coach: this offer's marks, one per lure. */
+.coach-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: var(--space-3);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+}
+
+.coach-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.coach-mark canvas {
+  width: 16px;
+  height: 16px;
+  image-rendering: pixelated;
+}
+
+/* While the coach asks for lures, the spots call out in order, 1, 2, 3. */
+.is-coaching .slot.is-next {
+  outline: 3px solid var(--guide-ring);
+  outline-offset: 2px;
+  animation: coach-slot 900ms var(--ease-pixel) infinite;
+}
+
+/* Tips just opened: the row pulses once. */
+.tips.is-pulse > summary {
+  animation: nudge var(--duration-slow) var(--ease-pixel) 2;
+  background: var(--color-sticky);
+}
+
+@keyframes coach-slot {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-coaching .slot.is-next,
+  .tips.is-pulse > summary {
+    animation: none;
+  }
+}

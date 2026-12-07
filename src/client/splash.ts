@@ -34,7 +34,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /** known is false when neither the server nor the post said which day it is. */
-type FeedState = { known: boolean; seed: string; date: string; hedge: Hedge; players: number; friends: number; befriended: boolean; finished: boolean; streak: number; latest: string; yesterday: string; nickname: string; goal: number; goalMet: boolean };
+type FeedState = { known: boolean; subreddit: string; seed: string; date: string; hedge: Hedge; players: number; friends: number; befriended: boolean; finished: boolean; streak: number; latest: string; yesterday: string; nickname: string; goal: number; goalMet: boolean };
 
 /** "Thu, Dec 3" from "2026-12-03"; falls back to the raw seed for demo posts. */
 function formatDate(date: string): string {
@@ -54,7 +54,7 @@ async function load(): Promise<FeedState> {
   }
   // The post knows its own day; never guess one from the clock.
   const own = readPostData(context?.postData);
-  const blank = { hedge: emptyHedge(), players: 0, friends: 0, befriended: false, finished: false, streak: 0, latest: '', yesterday: '', nickname: '', goal: 0, goalMet: false };
+  const blank = { subreddit: context?.subredditName ?? '', hedge: emptyHedge(), players: 0, friends: 0, befriended: false, finished: false, streak: 0, latest: '', yesterday: '', nickname: '', goal: 0, goalMet: false };
   if (own) return { known: true, seed: own.seed, date: own.date, ...blank };
   return { known: false, seed: getUtcDate(), date: '', ...blank };
 }
@@ -85,7 +85,8 @@ async function fetchState(): Promise<FeedState | undefined> {
       const nickname = isRecord(body.nickname) && typeof body.nickname.name === 'string' ? body.nickname.name : '';
       const goal = isRecord(body.goal) && typeof body.goal.target === 'number' ? body.goal.target : 0;
       const goalMet = isRecord(body.goal) && body.goal.met === true;
-      return { known: true, seed: body.seed, date, hedge, players, friends, befriended, finished, streak, latest, yesterday, nickname, goal, goalMet };
+      const subreddit = typeof body.subreddit === 'string' ? body.subreddit : '';
+      return { known: true, subreddit, seed: body.seed, date, hedge, players, friends, befriended, finished, streak, latest, yesterday, nickname, goal, goalMet };
     }
   } catch {
     // Offline or not ready; the caller retries, then falls back.
@@ -94,7 +95,7 @@ async function fetchState(): Promise<FeedState | undefined> {
 }
 
 async function start(): Promise<void> {
-  const { known, seed, date, players, friends, befriended, finished, streak, latest, yesterday, nickname, goal, goalMet } = await load();
+  const { known, subreddit, seed, date, players, friends, befriended, finished, streak, latest, yesterday, nickname, goal, goalMet } = await load();
   const day = generateDay(seed);
   const { creature, place, hideout } = day;
   applyTheme(place, creature);
@@ -155,10 +156,10 @@ async function start(): Promise<void> {
   if (goalLine && goalFill && goalText && goal) {
     goalLine.hidden = false;
     goalFill.style.width = `${Math.min(100, Math.round((friends / goal) * 100))}%`;
-    goalText.textContent = goalMet
-      ? `The sub hit its goal: today's card is gold for everyone!`
-      : `Sub goal: ${friends} of ${goal} friends · everyone's card turns gold`;
-    if (goalShort) goalShort.textContent = goalMet ? 'Goal hit: gold card for all!' : `Sub goal ${friends}/${goal} · gold for all`;
+    // Plain words for a first-timer: who, how many, and what it unlocks.
+    const sub = subreddit ? `r/${subreddit}` : 'The sub';
+    goalText.textContent = goalMet ? 'Goal reached! Every card is gold today.' : `${sub} made ${friends} of ${goal} friends today`;
+    if (goalShort) goalShort.textContent = goalMet ? 'Goal reached! Every card is gold.' : `${sub} made ${friends} of ${goal} friends`;
     goalLine.classList.toggle('is-met', goalMet);
   }
   if (startButton && finished) startButton.textContent = befriended ? 'Visit your friend' : 'See what it wanted';
