@@ -643,6 +643,8 @@ function renderHud(): void {
     ...Array.from({ length: maxTries() }, (_, index) => h('span', { className: `pip pip-dot${index < left ? ' is-on' : ''}` }))
   );
   els.offersLeft.setAttribute('aria-label', `${left} of ${maxTries()} offers left`);
+  // The short form, for a narrow bar under the scene (the pips read it aloud).
+  $('#offers-count').textContent = `${left} left`;
 }
 
 const REACTION_TEXT: Record<Reaction, { symbol: string; label: string }> = {
@@ -807,81 +809,146 @@ function nookOnScreen(): Box | undefined {
 }
 
 /**
- * The badge and your offers sit in the scene's corner. Measured, never
- * guessed: the box drops below the badge if they'd touch and folds its
- * oldest rows into one "earlier offers" line until it clears the nook (the
- * newest row always shows). If even that would cover the nook (a short
- * screen), both move to a bar under the scene. Runs on every new row and
+ * The badge and your offers sit in the scene's top-left corner. Measured,
+ * never guessed, against the nook (the hole, its rim, the nookling fully out
+ * and its bubble):
+ * - the badge stays in the scene if it clears the nook, else it moves to the
+ *   bar under the scene;
+ * - the box goes under the badge and folds its oldest rows into one
+ *   "earlier offers" line until it clears the nook (the newest row always
+ *   shows); if even one row would cover the nook, it moves to the bar,
+ *   newest row only, with "+N";
+ * - opened, the earlier rows stack in the bar, or in the corner box with a
+ *   height cap so the list scrolls instead of reaching the nook.
+ * Before the first offer a hidden stand-in row asks the same question, so
+ * nothing moves house after the first offer. Runs on every new row and
  * whenever the scene changes size.
  */
-function fitOffers(inBar = false): void {
+/**
+ * The bar keeps to one line: if the newest row and the badge don't fit side
+ * by side, the dots become "3 left", then the twist's tag steps out (the
+ * dish and the first status line already show the twist), then both.
+ * Measured with a stand-in row before the first offer.
+ */
+function fitBarLine(standIn: boolean): void {
+  const probe = standIn ? historyRow({ offer: Array<Lure>(slots()).fill('berry'), reactions: [], befriended: false }, 0) : undefined;
+  if (probe) {
+    probe.style.visibility = 'hidden';
+    els.history.append(probe);
+    offersBox.hidden = false;
+  }
+  const oneLine = (): boolean => {
+    const a = hud.getBoundingClientRect();
+    const b = offersBox.getBoundingClientRect();
+    return a.top < b.bottom && b.top < a.bottom;
+  };
+  for (const step of [[], ['is-count'], ['is-untagged'], ['is-count', 'is-untagged']]) {
+    hud.classList.remove('is-count', 'is-untagged');
+    hud.classList.add(...step);
+    if (oneLine()) break;
+  }
+  if (probe) {
+    probe.remove();
+    offersBox.hidden = true;
+  }
+}
+
+function fitOffers(): void {
   const rows = [...els.history.children].filter((row): row is HTMLElement => row instanceof HTMLElement);
-  // Always try the corner first (the scene is bigger without the bar).
-  if (!inBar) sceneBar.hidden = true;
-  const frame = sceneFrame.getBoundingClientRect();
-  if (!frame.height) return;
-  if (inBar && hud.parentElement !== sceneBar) sceneBar.append(hud, offersBox);
-  if (!inBar && hud.parentElement !== sceneFrame) sceneFrame.append(hud, offersBox);
-  sceneBar.hidden = !inBar;
-  offersBox.hidden = rows.length === 0;
+  const room = OFFERS_ROOM;
+  hud.classList.remove('is-count', 'is-untagged');
+  // Start from the corner, everything shown: the scene is biggest without the bar.
+  sceneBar.hidden = true;
+  if (hud.parentElement !== sceneFrame) sceneFrame.prepend(hud);
+  if (offersBox.parentElement !== sceneFrame) sceneFrame.append(offersBox);
   offersBox.style.removeProperty('top');
+  els.history.style.removeProperty('max-height');
+  els.history.classList.remove('is-capped');
   for (const row of rows) row.hidden = false;
   offersEarlier.hidden = true;
   offersEarlier.setAttribute('aria-expanded', String(offersOpen));
-  if (!rows.length && inBar) return;
-  const room = OFFERS_ROOM;
+  offersBox.hidden = rows.length === 0;
+  let frame = sceneFrame.getBoundingClientRect();
+  let nook = nookOnScreen();
+  if (!frame.height || !nook) return;
+  // Showing the bar shrinks the frame and moves the nook: measure again after.
+  const showBar = (): boolean => {
+    sceneBar.hidden = false;
+    frame = sceneFrame.getBoundingClientRect();
+    nook = nookOnScreen() ?? nook;
+    return Boolean(frame.height);
+  };
+
+  let inBar = false;
   const fold = (count: number): void => {
     rows.forEach((row, index) => (row.hidden = index < count));
     offersEarlier.hidden = count === 0 && !offersOpen;
     const label = offersOpen ? 'Fold earlier offers' : `${count} earlier ${count === 1 ? 'offer' : 'offers'}`;
-    // In the bar there's room for "+2" only; it still reads in full.
-    offersEarlier.textContent = inBar && !offersOpen ? `+${count}` : label;
+    // In the bar there's room for "+2" or "Less" only; it still reads in full.
+    offersEarlier.textContent = inBar ? (offersOpen ? 'Less' : `+${count}`) : label;
     offersEarlier.setAttribute('aria-label', label);
   };
-  if (inBar) {
-    fold(offersOpen ? 0 : Math.max(0, rows.length - 1));
-    return;
-  }
-  const nook = nookOnScreen();
-  if (!nook) return;
+  const clearOf = (box: DOMRect | Box): boolean => Boolean(nook) && apart(box, nook!, room) && box.bottom + room <= frame.bottom;
+
+  // The badge.
   const badge = hud.getBoundingClientRect();
-  const hudClear = !badge.width || apart(badge, nook, room);
-  if (rows.length) {
-    const first = offersBox.getBoundingClientRect();
-    if (badge.width && !apart(badge, first, room / 2)) {
-      offersBox.style.top = `${Math.round(badge.bottom - frame.top + room / 2)}px`;
-    }
+  let badgeInBar = Boolean(badge.width) && !clearOf(badge);
+  if (badgeInBar) {
+    sceneBar.append(hud);
+    if (!showBar()) return;
   }
-  // Before the first offer, a hidden stand-in row asks whether one row will
-  // fit, so the badge doesn't move house after the first offer.
+
+  // The box: under the badge if they'd touch, then fold until it clears.
   const probe = rows.length ? undefined : historyRow({ offer: Array<Lure>(slots()).fill('berry'), reactions: [], befriended: false }, 0);
   if (probe) {
     probe.style.visibility = 'hidden';
     els.history.append(probe);
     offersBox.hidden = false;
-    const first = offersBox.getBoundingClientRect();
-    if (badge.width && !apart(badge, first, room / 2)) offersBox.style.top = `${Math.round(badge.bottom - frame.top + room / 2)}px`;
   }
+  const below = (): void => {
+    const now = hud.getBoundingClientRect();
+    const first = offersBox.getBoundingClientRect();
+    if (!badgeInBar && now.width && !apart(now, first, room / 2)) offersBox.style.top = `${Math.round(now.bottom - frame.top + room / 2)}px`;
+  };
+  below();
+  const shown = probe ? [probe] : rows;
+  let folded = 0;
+  while (!clearOf(offersBox.getBoundingClientRect()) && folded < shown.length - 1) fold((folded += 1));
+  inBar = !clearOf(offersBox.getBoundingClientRect());
   if (probe) {
-    const box = offersBox.getBoundingClientRect();
-    const fitsOne = apart(box, nook, room) && box.bottom + room <= frame.bottom;
     probe.remove();
     offersBox.hidden = true;
     offersBox.style.removeProperty('top');
-    if (!fitsOne || !hudClear) fitOffers(true);
+  }
+
+  if (inBar) {
+    offersBox.style.removeProperty('top');
+    sceneBar.prepend(offersBox);
+    showBar();
+    // The nook moved up with the smaller frame: the badge may now touch it.
+    if (!badgeInBar && hud.getBoundingClientRect().width && !clearOf(hud.getBoundingClientRect())) {
+      sceneBar.append(hud);
+      badgeInBar = true;
+    }
+    if (rows.length) fold(offersOpen ? 0 : rows.length - 1);
+    if (badgeInBar) fitBarLine(rows.length === 0);
     return;
   }
-  const clear = (): boolean => {
-    const now = offersBox.getBoundingClientRect();
-    return apart(now, nook, room) && now.bottom + room <= frame.bottom;
-  };
-  if (offersOpen) {
-    fold(0);
+  sceneBar.hidden = !badgeInBar;
+  if (!rows.length) return;
+  if (!offersOpen) {
+    if (folded) fold(folded);
     return;
   }
-  let folded = 0;
-  while (!clear() && folded < rows.length - 1) fold((folded += 1));
-  if (!clear() || !hudClear) fitOffers(true);
+  // Opened in the corner: every row, in a list that scrolls before it reaches the nook.
+  fold(0);
+  const box = offersBox.getBoundingClientRect();
+  if (!clearOf(box)) {
+    const list = els.history.getBoundingClientRect();
+    const limit = (box.right + room > nook.left && box.left < nook.right + room ? nook.top - room : frame.bottom - room) - list.top - (box.bottom - list.bottom);
+    els.history.style.maxHeight = `${Math.max(0, Math.floor(limit))}px`;
+    els.history.classList.add('is-capped');
+  }
 }
 
 offersEarlier.addEventListener('click', () => {
@@ -1474,7 +1541,7 @@ function showTipsNudge(): void {
   const tips = $<HTMLDetailsElement>('#tips');
   const summary = tips.querySelector<HTMLElement>('summary') ?? tips;
   replay(tips, 'is-pulse');
-  coachInline({ line: 'Stuck? Tips from earlier players just opened.', label: 'tips', target: summary }, [], '', true);
+  coachInline({ line: 'Stuck? Tips just opened below.', label: 'tips', target: summary }, [], '', true);
 }
 
 function markIntroSeen(): void {

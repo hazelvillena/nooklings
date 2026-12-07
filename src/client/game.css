@@ -457,14 +457,24 @@
   display: none;
 }
 
+/* Opened in the corner: the list scrolls before it would reach the nook. */
+.offers-box .history.is-capped {
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
 .offers-box .history .try {
   width: 10px;
   font-size: var(--text-xs);
 }
 
-/* Earlier rows, folded into one quiet line you can open. */
+/* Earlier rows, folded into one quiet line you can open. The tap area is
+   padded out to 32 px while it looks the same size. */
 .offers-earlier {
-  padding: var(--space-1) 0;
+  min-width: 32px;
+  min-height: 32px;
+  margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-3));
+  padding: var(--space-3);
   border: 0;
   background: none;
   font: inherit;
@@ -485,7 +495,7 @@
 }
 
 .offers-box.is-ringing {
-  animation: offers-ring 700ms var(--ease-out);
+  animation: offers-ring var(--duration-ring) var(--ease-out);
 }
 
 @keyframes offer-hop {
@@ -556,6 +566,23 @@
 .scene-bar .hud {
   order: 2;
   margin-left: auto;
+}
+
+/* Narrow bars: "3 left" instead of the dots, then no tag (game.ts measures). */
+.hud-count,
+.hud.is-count .pips,
+.hud.is-untagged .twist-badge {
+  display: none;
+}
+
+.hud.is-count .hud-count {
+  display: inline;
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.scene-bar .history li {
+  padding-block: 0;
 }
 
 .scene-bar .offers-box {
@@ -2509,7 +2536,55 @@ button.guide-row:focus-visible {
      gives up some height so the whole board, tips included, fits on
      screen without scrolling. */
   .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .scene-frame {
-    min-height: clamp(140px, 26dvh, 420px);
+    min-height: 30dvh;
+  }
+
+  /* Making an offer fits one screen: the legend steps out while you play
+     (the welcome and the coach teach the marks), the lure tiles tighten but
+     stay a comfortable tap, and the tray's padding gives a little. */
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) #legend {
+    display: none;
+  }
+
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) #panel-play {
+    padding-block: var(--space-4) var(--space-3);
+  }
+
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) {
+    --gap: var(--space-4);
+  }
+
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .tile {
+    min-height: 44px;
+    gap: 0;
+    padding-block: var(--space-1);
+  }
+
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .tile canvas {
+    max-width: 24px;
+  }
+
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .tile > span:not(.tile-order, .tile-known) {
+    line-height: 1.15;
+  }
+
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .dish .slot,
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) #offer-button {
+    height: 44px;
+    min-height: 44px;
+  }
+
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .dish-row {
+    margin-top: var(--space-2);
+    padding-block: var(--space-2);
+  }
+
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .board .tab {
+    padding-block: var(--space-2);
+  }
+
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .scene-bar {
+    padding-block: var(--space-1);
   }
 
   .field-note .field-note-label {
@@ -2688,6 +2763,13 @@ button.guide-row:focus-visible {
 
   .stage .status {
     min-height: calc(2 * 1.4em + 2 * var(--space-5));
+  }
+
+  /* A one-line status sits in the middle of its strip, like the coach. */
+  .stage .status:not(.status-coach) {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
   }
 
   .atlas {
