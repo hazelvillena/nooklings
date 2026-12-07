@@ -409,7 +409,7 @@ async function api(path: string, init?: RequestInit): Promise<unknown> {
   try {
     body = JSON.parse(text);
   } catch {
-    body = { error: `The woods are quiet right now (${response.status}). Try again in a moment.` };
+    body = { error: `The woods are quiet right now. Try again in a moment.` };
   }
   if (!response.ok) {
     const raw = isRecord(body) && typeof body.error === 'string' ? body.error.trim() : '';
