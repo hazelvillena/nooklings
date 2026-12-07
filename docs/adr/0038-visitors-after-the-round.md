@@ -19,8 +19,10 @@ Once today's nookling is met (befriended or slipped away), two visitors come by.
 
 ## Update: practice rounds, findable from Home
 
-Players reached the end-of-day window and tapped Explore your home, and the visitors were lost. Visitors are now named for what they are: practice rounds. The result, the finale and a new card in Home (under the yard) say "Want to play again? Two visitors are around for practice rounds. Just for fun, they don't count." with "Play a practice round". The round's tag reads "Practice 1 of 2 · doesn't count", with "Back to today". The device remembers who you met, so the invite moves on to the next one and then steps aside. It also waits while today's guide still has steps, so only one thing asks at a time.
+Players reached the end-of-day window and tapped Explore your home, and the visitors were lost. Visitors are now named for what they are: practice rounds. The result, the finale and a new card in Home (under the yard) say "Want to play again? Two visitors are around for practice rounds, just for fun." with "Play a practice round". The round's tag reads "Practice 1 of 2 · just for fun", with "Back to today". The device remembers who you met, so the invite moves on to the next one and then steps aside. It also waits while today's guide still has steps, so only one thing asks at a time.
 
 ## Consequences
 
 A new player gets three rounds on their first day, each a different rule, and today's real nookling stays the only one that moves into Home. The cap of two keeps the daily rhythm. Preview: finish today's round in `npm run preview`, then tap "Meet a visitor".
+
+Later the same day Hazel found "doesn't count" harsh, so the words are warmer: "Practice 1 of 2 · just for fun" and "…around for practice rounds, just for fun."

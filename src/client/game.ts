@@ -339,8 +339,8 @@ function renderVisitorResult(): void {
     invite.hidden = !game.finished || !upcoming || (!isGuest() && guideRunning());
     const copy =
       upcoming === 2
-        ? 'Want one more? Another visitor is around for a practice round, just for fun.'
-        : 'Want to play again? Two visitors are around for practice rounds, just for fun.';
+        ? "Want one more? Another visitor is around for a practice round, just for fun."
+        : "Want to play again? Two visitors are around for practice rounds, just for fun.";
     const label = upcoming === 2 ? 'Play another practice round' : 'Play a practice round';
     $('#visitor-copy').textContent = copy;
     go.textContent = label;
