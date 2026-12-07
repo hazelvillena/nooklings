@@ -14,6 +14,7 @@ Built with Devvit Web for Reddit's [Game of the Day Hackathon 2026](https://redd
 | --- | --- |
 | **Subreddit** | [r/nooklings](https://www.reddit.com/r/nooklings) |
 | **Demo post** | [Nooklings on r/nooklings](https://www.reddit.com/r/nooklings/s/okT7x5mRzL) |
+| **Play** | The pinned evergreen post always opens today's nookling |
 | **App listing** | [developers.reddit.com/apps/nooklings-game](https://developers.reddit.com/apps/nooklings-game) |
 
 Tap **Make a friend** on the post. On a phone the game opens full screen; on desktop it opens in a window over the feed. A new nookling arrives every morning at 12:00 UTC (7 AM in New York), shown in each player's own time.
@@ -59,7 +60,9 @@ One puzzle, the whole sub at once, and each visitor makes it better for the next
 - **A shared goal.** Every friend counts toward the sub's daily goal. Reach it and that day's card turns gold in everyone's Home.
 - **Field rank flair.** Wear your rank as user flair, from Seedling to Old Oak.
 
-- **A cast of fifty.** Fifty hand-designed nooklings, one a day: a tiny sprout who naps in teacups, a one-eyed ghost with a cold blue flame, a horned loaf with glowing eyes, a snail who carries its house, a legendary star. Each has its own face, size and nature.
+## A cast of fifty
+
+Fifty hand-designed nooklings, one a day: a tiny sprout who naps in teacups, a one-eyed ghost with a cold blue flame, a horned loaf with glowing eyes, a snail who carries its house, a legendary star. Each has its own face, size and nature.
 
 ## Home
 
@@ -93,7 +96,7 @@ Install the app and a post appears every day at 12:00 UTC (and one right away). 
 - **Client:** plain TypeScript and canvas, built with Vite. Every creature, place, lure and icon is pixel art drawn in code; the only image files are the postcards. No game engine, and the feed card loads in under 100 KB.
 - **Server:** Hono on Devvit's serverless Node runtime, with Redis for state.
 - **A secret answer.** Each day's answer comes from the date and a secret app setting (`answerSalt`), only on the server, and is sent to a player only once their game is over.
-- **Reddit:** interactive posts with an inline feed card and an expanded game, scheduled daily posts, comments as the player, user flair, menu actions and an install trigger.
+- **Reddit:** interactive posts with an inline feed card and an expanded game, scheduled daily posts, game replies under one pinned comment (posted by the app with a "from u/player via the game" byline), user flair, menu actions and an install trigger.
 
 ## Run it locally
 

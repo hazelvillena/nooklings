@@ -14,8 +14,6 @@ import { h, query, replay } from './design/dom';
 export type BuddyView = {
   /** One short line in the nookling's voice. */
   line: string;
-  /** Richer content in place of the line, e.g. lures with their marks. */
-  body?: (Node | string)[];
   /** What the step is, for screen readers ("place your keepsake"). */
   label: string;
   /** A plain button label, shown when the target is somewhere else (another tab, a closed fold). */
@@ -32,6 +30,8 @@ export type BuddyView = {
   also?: HTMLElement[];
   /** Wide screens: stand outside this box (e.g. the whole panel), level with the target. */
   beside?: HTMLElement;
+  /** A spot inside the target to point the paw at, e.g. one keepsake in the yard. */
+  point?: () => DOMRect | undefined;
   /** Phones: dock at the top (over the scene) instead of the bottom. */
   dock?: 'top' | 'bottom';
 };
@@ -53,6 +53,8 @@ const live = query<HTMLParagraphElement>('#buddy-live');
 const paw = query<HTMLElement>('#buddy-paw');
 
 let view: BuddyView | undefined;
+/** Pointing without the card (pointAt). */
+let pointing = false;
 let spotlit: HTMLElement[] = [];
 let idleTimer: number | undefined;
 let dimTimer: number | undefined;
@@ -141,10 +143,11 @@ export function showStep(
   // A new place to point at is a fresh start: into view, and focus there.
   if (view?.target !== next.target && next.target) fresh = true;
   view = next;
+  pointing = false;
   root.hidden = false;
   document.body.classList.add('has-buddy');
   root.dataset.dock = next.dock ?? 'bottom';
-  say.replaceChildren(...(next.body ?? [next.line]));
+  say.textContent = next.line;
   go.hidden = !next.action;
   go.textContent = next.action ?? '';
   spot([...(next.target ? [next.target] : []), ...(next.also ?? [])], fresh);
@@ -152,24 +155,48 @@ export function showStep(
     replay(card, 'is-hop');
     live.textContent = announce;
   }
-  if (fresh && next.target) {
-    const target = next.target;
-    // Phones: bring it into view. Wide screens: keyboard focus moves there too.
-    const visible = target.getBoundingClientRect();
-    if (
-      visible.top < 0 ||
-      visible.bottom > window.innerHeight - card.offsetHeight
-    ) {
-      target.scrollIntoView({
-        block: 'center',
-        behavior: still() ? 'instant' : 'smooth',
-      });
-    }
-    if (window.matchMedia(WIDE).matches)
-      (next.focus ?? focusable(target))?.focus({ preventScroll: true });
-  }
+  bringIn(next, fresh, card.offsetHeight);
   armIdle();
   schedulePlace();
+}
+
+/**
+ * Point without the card: the outline, the paw when idle, focus. For a guide
+ * that speaks from somewhere else on screen (the first round's coach, which
+ * lives in the scene's status bar).
+ */
+export function pointAt(next: BuddyView, fresh: boolean): void {
+  if (view?.target !== next.target && next.target) fresh = true;
+  view = next;
+  pointing = true;
+  spot([...(next.target ? [next.target] : []), ...(next.also ?? [])], fresh);
+  bringIn(next, fresh, 0);
+  armIdle();
+}
+
+/** Ends pointing without the card; a card step that took over is left alone. */
+export function stopPointing(): void {
+  if (!pointing) return;
+  pointing = false;
+  paw.hidden = true;
+  spot([], false);
+  view = undefined;
+  window.clearTimeout(idleTimer);
+}
+
+/** Phones: bring the target into view. Wide screens: keyboard focus moves there too. */
+function bringIn(next: BuddyView, fresh: boolean, cover: number): void {
+  if (!fresh || !next.target) return;
+  const target = next.target;
+  const visible = target.getBoundingClientRect();
+  if (visible.top < 0 || visible.bottom > window.innerHeight - cover) {
+    target.scrollIntoView({
+      block: 'center',
+      behavior: still() ? 'instant' : 'smooth',
+    });
+  }
+  if (window.matchMedia(WIDE).matches)
+    (next.focus ?? focusable(target))?.focus({ preventScroll: true });
 }
 
 /** A cheer in the bubble, and a hop. */
@@ -245,12 +272,13 @@ function focusable(target: HTMLElement): HTMLElement | undefined {
 /** Stuck for a few seconds: a paw bobs over the target and the bubble wiggles once. */
 function armIdle(): void {
   window.clearTimeout(idleTimer);
-  if (root.hidden || !view?.target) return;
+  const active = () => (!root.hidden || pointing) && Boolean(view?.target);
+  if (!active()) return;
   idleTimer = window.setTimeout(() => {
-    if (root.hidden || !view?.target) return;
+    if (!active()) return;
     paw.hidden = false;
     placePaw();
-    replay(card, 'is-wiggle');
+    if (!root.hidden) replay(card, 'is-wiggle');
   }, IDLE_MS);
 }
 
@@ -354,14 +382,59 @@ function place(): void {
   );
 }
 
+type PawSide = 'right' | 'left' | 'below' | 'above';
+
+/**
+ * The paw sits at the target's corner, never on words: beside it when there
+ * is room, else straddling its bottom (or top) edge, sliding along until no
+ * text is under it.
+ */
 function placePaw(): void {
-  const rect = view?.target?.getBoundingClientRect();
+  const rect = view?.point?.() ?? view?.target?.getBoundingClientRect();
   if (!rect) return;
   const size = paw.offsetWidth || 33;
-  const below = rect.top - size < 4;
-  paw.classList.toggle('is-below', below);
-  paw.style.left = `${Math.round(rect.left + Math.min(rect.width / 2, 120) - size / 2)}px`;
-  paw.style.top = `${Math.round(below ? rect.bottom + 2 : rect.top - size - 2)}px`;
+  const vw = window.innerWidth;
+  const small = rect.height < size * 1.5;
+  const sideTop = small ? rect.top + rect.height / 2 - size / 2 : rect.bottom - size;
+  const words = textNear(rect, size);
+  const free = (left: number, top: number): boolean =>
+    left >= 2 &&
+    left + size <= vw - 2 &&
+    top >= 0 &&
+    !words.some((word) => word.left < left + size && word.right > left && word.top < top + size && word.bottom > top);
+  const candidates: [number, number, PawSide][] = [
+    [rect.right + 4, sideTop, 'right'],
+    [rect.left - 4 - size, sideTop, 'left'],
+  ];
+  // Along the bottom edge, then the top edge, from the right corner inward.
+  for (const [top, side] of [
+    [rect.bottom + 2, 'below'],
+    [rect.top - size - 2, 'above'],
+  ] as const) {
+    for (let left = rect.right - size - 8; left >= rect.left; left -= size / 2) candidates.push([left, top, side]);
+  }
+  const [left, top, side] = candidates.find(([x, y]) => free(x, y)) ?? [rect.right - size - 8, rect.bottom + 2, 'below'];
+  paw.dataset.side = side;
+  paw.style.left = `${Math.round(left)}px`;
+  paw.style.top = `${Math.round(top)}px`;
+}
+
+/** Visible words around a target (its own included), as line boxes. */
+function textNear(rect: DOMRect, pad: number): DOMRect[] {
+  const area = { left: rect.left - pad - 8, right: rect.right + pad + 8, top: rect.top - pad - 8, bottom: rect.bottom + pad + 8 };
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  const boxes: DOMRect[] = [];
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (!node.textContent?.trim() || paw.contains(node)) continue;
+    const parent = node.parentElement;
+    if (!parent || parent.closest('[hidden], .sr-only, .visually-hidden')) continue;
+    range.selectNodeContents(node);
+    for (const box of range.getClientRects()) {
+      if (box.width && box.right > area.left && box.left < area.right && box.bottom > area.top && box.top < area.bottom) boxes.push(box);
+    }
+  }
+  return boxes;
 }
 
 /** A few pixels rise from a filled pip. */

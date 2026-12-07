@@ -92,6 +92,10 @@ export class HomeScene {
   private drag: { keepsake: Keepsake; dx: number; dy: number; pointer: number; moved: boolean } | undefined;
   private welcomeUntil = 0;
   private dropping: { seed: string; start: number } | undefined;
+  /** The keepsake the guide points at: a ring that breathes while arranging. */
+  private highlighted: string | undefined;
+  /** Under the pointer while arranging: only it shows a dashed frame. */
+  private hovered: Keepsake | undefined;
   private settling: { seed: string; start: number } | undefined;
   private ground: HTMLCanvasElement | undefined;
   private readonly sprites = new Map<string, HTMLCanvasElement>();
@@ -156,6 +160,26 @@ export class HomeScene {
     this.dropping = { seed, start: performance.now() };
   }
 
+  /** Ring one keepsake while arranging (or none). */
+  highlight(seed: string | undefined): void {
+    this.highlighted = seed;
+    this.draw(performance.now());
+  }
+
+  /** Where a keepsake is on screen, for pointing at it. */
+  keepsakeRect(seed: string): DOMRect | undefined {
+    const keepsake = this.keepsakes.find((item) => item.seed === seed);
+    if (!keepsake) return undefined;
+    const box = this.canvas.getBoundingClientRect();
+    const ratio = box.width / Math.max(1, this.canvas.width);
+    return new DOMRect(
+      box.left + (this.offsetX + keepsake.x * this.scale) * ratio,
+      box.top + (this.offsetY + keepsake.y * this.scale) * ratio,
+      cols(keepsake.grid) * this.scale * ratio,
+      rows(keepsake.grid) * this.scale * ratio
+    );
+  }
+
   /** Everyone says hi at once. */
   wave(): void {
     const now = performance.now();
@@ -198,6 +222,15 @@ export class HomeScene {
 
   private pointerMove(event: PointerEvent): void {
     const drag = this.drag;
+    if (this.arranging && !drag) {
+      const [x, y] = this.artPoint(event);
+      const hovered = this.keepsakeAt(x, y);
+      if (hovered !== this.hovered) {
+        this.hovered = hovered;
+        this.canvas.style.cursor = hovered ? 'grab' : '';
+        if (!this.running) this.draw(performance.now());
+      }
+    }
     if (!drag || event.pointerId !== drag.pointer) return;
     const [x, y] = this.artPoint(event);
     const spot = this.fit(drag.keepsake, x - drag.dx, y - drag.dy);
@@ -550,8 +583,24 @@ export class HomeScene {
       ctx.globalAlpha = 1;
     }
     if (!this.arranging) return;
-    // Arranging: every keepsake gets a dashed frame; the picked one a solid one.
+    // Arranging: the picked keepsake gets a solid frame; others stay quiet
+    // (a dashed frame only under the pointer or while dragged).
     const picked = keepsake === this.selected;
+    if (keepsake.seed === this.highlighted && !held) {
+      // The guide's keepsake: a warm ring that breathes in pixel steps.
+      const pulse = still ? 2 : [1, 2, 3, 2][Math.floor(now / 220) % 4] ?? 2;
+      ctx.save();
+      ctx.strokeStyle = '#ffd23f';
+      ctx.lineWidth = Math.max(2, Math.round(scale));
+      ctx.strokeRect(
+        Math.round((keepsake.x - 1 - pulse) * scale),
+        Math.round((keepsake.y - 1 - pulse + lifted + fall) * scale),
+        Math.round((width + 2 + pulse * 2) * scale),
+        Math.round((height + 2 + pulse * 2) * scale)
+      );
+      ctx.restore();
+    }
+    if (!picked && this.hovered !== keepsake && !held) return;
     ctx.save();
     ctx.strokeStyle = picked ? '#fffaf0' : '#1d1a24';
     ctx.lineWidth = Math.max(1, Math.round(scale / 2));

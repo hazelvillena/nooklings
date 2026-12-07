@@ -1867,7 +1867,16 @@ h3,
   animation: paw-bob 900ms var(--ease-pixel) infinite;
 }
 
-.buddy-paw.is-below canvas {
+/* The paw art points down; turned to point in at the target from the side. */
+.buddy-paw[data-side='right'] canvas {
+  transform: rotate(90deg);
+}
+
+.buddy-paw[data-side='left'] canvas {
+  transform: rotate(-90deg);
+}
+
+.buddy-paw[data-side='below'] canvas {
   transform: scaleY(-1);
 }
 
@@ -2158,11 +2167,21 @@ h3,
 @keyframes paw-bob {
   0%,
   100% {
-    transform: translateY(0);
+    translate: 0 0;
   }
   50% {
-    transform: translateY(-6px);
+    translate: var(--bob-x, 0) var(--bob-y, -4px);
   }
+}
+
+.buddy-paw[data-side='right'] {
+  --bob-x: -4px;
+  --bob-y: 0;
+}
+
+.buddy-paw[data-side='left'] {
+  --bob-x: 4px;
+  --bob-y: 0;
 }
 
 @keyframes gift-wiggle {
@@ -2281,28 +2300,6 @@ h3,
   to {
     opacity: 0;
   }
-}
-
-/* The first round's coach: this offer's marks, one per lure. */
-.coach-marks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
-  margin-bottom: var(--space-3);
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-}
-
-.coach-mark {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.coach-mark canvas {
-  width: 16px;
-  height: 16px;
-  image-rendering: pixelated;
 }
 
 /* While the coach asks for lures, the spots call out in order, 1, 2, 3. */

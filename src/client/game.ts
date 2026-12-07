@@ -47,6 +47,7 @@ import {
   type Nickname,
   type PuzzleResponse,
   type Reaction,
+  clampSpot,
   defaultSpot,
   PLACES,
   giftChoices,
@@ -70,7 +71,7 @@ import { atlasSummary, placePicture, renderAtlas } from './atlas';
 import { HomeScene, type Friend, type Keepsake } from './home';
 import { dressedGrid, giftGrid } from './decor';
 import { iconGrid, type FactIcon } from './icons';
-import { cheer, gatherPips, hideBuddy, nameTag, onBuddy, renderPips, setBuddy, showStep, type BuddyView } from './buddy';
+import { cheer, gatherPips, hideBuddy, nameTag, onBuddy, pointAt, renderPips, setBuddy, showStep, stopPointing, type BuddyView } from './buddy';
 import {
   currentStep,
   emptyGuideMemory,
@@ -81,6 +82,7 @@ import {
   unskipStep,
   type GuideId,
   type GuideMemory,
+  type GuideStatus,
   type GuideStep,
 } from '../shared/guide';
 import { COACH_BEATS, coachBeat, coachDone, twistLine, type CoachBeat, type CoachFacts } from '../shared/coach';
@@ -812,9 +814,11 @@ function stepView(id: GuideId): BuddyView {
   if (id === 'place') {
     if (!onTab('journal')) return { ...base, action: text.action, target: tab('journal'), prefer: 'below' };
     if (!arranging) return { ...base, action: text.action, target: els.arrangeButton, anchor: els.yard };
-    // Keep focus on the yard so arrow keys keep nudging; Done is a Tab away.
-    if (keepsakeDropped) return { ...base, line: 'Looks great! Tap Done.', target: els.arrangeButton, anchor: els.yard, focus: els.home };
-    return { ...base, target: els.yard, focus: els.home };
+    // Keep focus on the yard so arrow keys keep nudging; Done is in the bubble.
+    // The paw points at today's keepsake, not the whole yard.
+    const point = (): DOMRect | undefined => homeScene?.keepsakeRect(puzzle.seed);
+    if (keepsakeDropped) return { ...base, line: 'Looks great! Tap Done.', action: 'Done', target: els.yard, focus: els.home, point };
+    return { ...base, line: 'Drag me anywhere, then tap Done.', action: 'Done', target: els.yard, focus: els.home, point };
   }
   const fold = $<HTMLDetailsElement>(foldFor[id] ?? '#fold-name');
   if (!onTab('play')) return { ...base, action: text.action, target: tab('play'), prefer: 'below' };
@@ -862,6 +866,9 @@ function renderGuide(fresh = false): void {
   presentGuide(fresh || moved);
 }
 
+/** Folds the guide opened by itself, once each, so closing one sticks. */
+const autoOpened = new Set<GuideId>();
+
 function presentGuide(fresh: boolean): void {
   const plan = todayPlan();
   const next = currentStep(plan);
@@ -883,6 +890,18 @@ function presentGuide(fresh: boolean): void {
     homeScene?.wave();
     renderGuide();
     return;
+  }
+  // The next fold is already on screen: open it in place, no detour button.
+  const selector = foldFor[next.id];
+  if (selector && onTab('play') && !autoOpened.has(next.id)) {
+    const fold = $<HTMLDetailsElement>(selector);
+    const summary = fold.querySelector('summary') ?? fold;
+    const box = summary.getBoundingClientRect();
+    if (!fold.open && box.height > 0 && box.top >= 0 && box.bottom <= innerHeight) {
+      autoOpened.add(next.id);
+      fold.open = true;
+      fresh = true;
+    }
   }
   const view = stepView(next.id);
   const index = plan.indexOf(next);
@@ -910,8 +929,10 @@ function goGuide(): void {
   else if (id === 'home') {
     showTab('journal');
     window.scrollTo({ top: 0, behavior: 'instant' });
-  } else if (id === 'place') placeTodayGift();
-  else openFold($<HTMLDetailsElement>(foldFor[id] ?? '#fold-name'));
+  } else if (id === 'place') {
+    if (arranging) setArranging(false);
+    else placeTodayGift();
+  } else openFold($<HTMLDetailsElement>(foldFor[id] ?? '#fold-name'));
 }
 
 function laterGuide(): void {
@@ -939,6 +960,7 @@ function placeTodayGift(dropIn = false): void {
     keepsakeDropped = false;
     setArranging(true);
     homeScene?.select(puzzle.seed);
+    homeScene?.highlight(puzzle.seed);
     if (dropIn) homeScene?.dropIn(puzzle.seed);
     els.homeCaption.textContent = 'Drag it anywhere, then tap Done.';
     renderGuide(true);
@@ -977,13 +999,26 @@ function coaching(): boolean {
   return coachBeat(coachFacts()) !== undefined || tipsNudge;
 }
 
+/** What to do with this offer's marks, naming only the marks that happened. */
+function markAdvice(reactions: readonly Reaction[]): string {
+  const has = (reaction: Reaction) => reactions.includes(reaction);
+  const hearts = reactions.filter((reaction) => reaction === 'loves').length;
+  const parts = [
+    ...(hearts ? [hearts === 1 ? 'keep the heart' : 'keep the hearts'] : []),
+    ...(has('curious') ? ['move the ?'] : []),
+    ...(has('ignores') ? ['swap the z'] : []),
+    ...(has('hush') ? [hearts ? 'change the rest' : 'try other lures or spots'] : []),
+  ];
+  const line = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : (parts[0] ?? 'try again');
+  return `${line.charAt(0).toUpperCase()}${line.slice(1)}.`;
+}
+
 const COACH_LABEL: Record<CoachBeat, string> = { pick: 'pick lures', offer: 'offer them', read: 'read the marks' };
 
 function coachView(beat: CoachBeat): BuddyView {
   const twist = twistFor(puzzle.seed);
   const note = $<HTMLElement>('#field-note');
-  // Wide screens: over the scene, beside the whole panel, so no lure or button is covered.
-  const playing = { label: COACH_LABEL[beat], dock: 'top' as const, beside: $<HTMLElement>('#panel-play').closest<HTMLElement>('.window') ?? $<HTMLElement>('#panel-play') };
+  const playing = { label: COACH_LABEL[beat] };
   if (beat === 'pick') {
     const lead = twistLine(twist);
     const ask = note.hidden || twist === 'wild' ? `Tap ${slots()} lures in order.` : `Read my clue, then tap ${slots()} lures in order.`;
@@ -993,23 +1028,10 @@ function coachView(beat: CoachBeat): BuddyView {
     const keys = wideLayout.matches ? ' Keys: 1-8 pick, Enter offers.' : '';
     return { ...playing, line: `Offer them!${keys}`, target: els.offerButton, focus: els.offerButton };
   }
-  // Read: this offer's marks, one per lure, then what to do with them.
-  const row = game.rows[0];
-  const meaning: Record<Reaction, string> = { loves: 'right spot', curious: 'move it', ignores: 'not wanted', hush: 'not a heart' };
+  // Read: what to do with the marks that just showed (the paw points at them).
   const left = maxTries() - game.rows.length;
-  const advice = twist === 'whisper' ? 'Keep the hearts, change the rest.' : 'Keep the hearts, move the ?, swap the z.';
-  const body: (Node | string)[] = [
-    h(
-      'span',
-      { className: 'coach-marks' },
-      (row?.offer ?? []).map((lure, index) => {
-        const reaction = row?.reactions[index] ?? 'ignores';
-        return h('span', { className: 'coach-mark' }, [gridCanvas(lureGrid(lure), 1, LURE_LABELS[lure]), reactionMark(reaction), h('span', { text: meaning[reaction] })]);
-      })
-    ),
-    `${advice} ${left} ${left === 1 ? 'offer' : 'offers'} left.`,
-  ];
-  return { ...playing, line: `${advice} ${left} offers left.`, body, target: els.history };
+  const advice = markAdvice(game.rows[0]?.reactions ?? []);
+  return { ...playing, line: `${advice} ${left} ${left === 1 ? 'offer' : 'offers'} left.`, target: els.history };
 }
 
 /** Draw the coach for where the first round is; ends it (and How to play counts as seen) once it's over. */
@@ -1026,19 +1048,50 @@ function renderCoach(fresh = false): void {
   }
   const beat = coachBeat(coachFacts());
   if (!beat) {
-    if (coachShown) hideBuddy();
+    if (coachShown) hideCoach();
     coachShown = false;
     return;
   }
-  coachShown = true;
-  setBuddy(`${puzzle.seed}:peek`, silhouette(creatureGrid(today.creature, 'idle'), today.place.hedgeShade));
   const at = COACH_BEATS.indexOf(beat);
-  renderPips(
-    COACH_BEATS.map((_, index) => (index < at ? 'done' : 'todo')),
-    COACH_LABEL[beat]
-  );
   const view = coachView(beat);
-  showStep(view, fresh, `Step ${at + 1} of ${COACH_BEATS.length}: ${COACH_LABEL[beat]}. ${view.line}`);
+  coachInline(view, COACH_BEATS.map((_, index) => (index < at ? 'done' : 'todo')), `Step ${at + 1} of ${COACH_BEATS.length}: ${COACH_LABEL[beat]}`, fresh);
+}
+
+/**
+ * The coach speaks from the scene's status bar, in the same footprint, so
+ * the hideout and the nookling stay in full view: small pips, the hidden
+ * nookling, one line, and Later on the same row.
+ */
+function coachInline(view: BuddyView, statuses: readonly GuideStatus[], label: string, fresh: boolean): void {
+  coachShown = true;
+  const host = $('#status-coach');
+  els.status.hidden = true;
+  host.hidden = false;
+  host.replaceChildren(
+    ...(statuses.length
+      ? [
+          h(
+            'span',
+            { className: 'coach-pips', attrs: { role: 'img', 'aria-label': label } },
+            statuses.map((status) => h('span', { className: `coach-pip is-${status}` }, [gridCanvas(iconGrid('leaf'), 1, '')]))
+          ),
+        ]
+      : []),
+    h('span', { className: 'coach-face', attrs: { 'aria-hidden': 'true' } }, [
+      gridCanvas(silhouette(creatureGrid(today.creature, 'idle'), today.place.hedgeShade), 1, ''),
+    ]),
+    // One line only: the marks themselves stay in the history row the paw points at.
+    h('span', { className: 'coach-text', text: view.line }),
+    h('button', { className: 'link-button coach-later', text: 'Later', attrs: { type: 'button' }, on: { click: endCoach } })
+  );
+  replay(host, 'is-new');
+  pointAt(view, fresh);
+}
+
+function hideCoach(): void {
+  $('#status-coach').hidden = true;
+  els.status.hidden = false;
+  stopPointing();
 }
 
 function endCoach(): void {
@@ -1048,7 +1101,7 @@ function endCoach(): void {
   markIntroSeen();
   document.body.classList.remove('is-coaching');
   coachShown = false;
-  hideBuddy();
+  hideCoach();
 }
 
 /** Tips open after a few offers: say so once, beside them. */
@@ -1066,15 +1119,8 @@ function nudgeTips(): void {
 function showTipsNudge(): void {
   const tips = $<HTMLDetailsElement>('#tips');
   const summary = tips.querySelector<HTMLElement>('summary') ?? tips;
-  coachShown = true;
-  setBuddy(`${puzzle.seed}:peek`, silhouette(creatureGrid(today.creature, 'idle'), today.place.hedgeShade));
-  renderPips([], '');
   replay(tips, 'is-pulse');
-  showStep(
-    { line: 'Stuck? Tips from earlier visitors just opened.', label: 'tips', target: summary, dock: 'top', beside: tips.closest<HTMLElement>('.window') ?? tips },
-    true,
-    'Stuck? Tips from earlier visitors just opened.'
-  );
+  coachInline({ line: 'Stuck? Tips from earlier visitors just opened.', label: 'tips', target: summary }, [], '', true);
 }
 
 function markIntroSeen(): void {
@@ -1244,7 +1290,7 @@ function renderNaming(): void {
         [
           h('span', { className: 'name-rank', text: `#${index + 1}` }),
           h('strong', { text: entry.name }),
-          h('span', { className: 'name-votes', text: votes(entry.votes) }),
+          h('span', { className: 'name-votes', text: entry.name === mine ? '✓ Your pick' : votes(entry.votes) }),
         ]
       )
     )
@@ -1287,7 +1333,7 @@ function renderPlaceVote(): void {
           attrs: { type: 'button', 'aria-label': `Pick ${entry.name}, ${votes(entry.votes)}`, 'aria-pressed': String(entry.name === mine) },
           on: { click: () => void pickPlace(entry.name) },
         },
-        [h('strong', { text: entry.name }), h('span', { className: 'name-votes', text: votes(entry.votes) })]
+        [h('strong', { text: entry.name }), h('span', { className: 'name-votes', text: entry.name === mine ? '✓ Your pick' : votes(entry.votes) })]
       )
     )
   );
@@ -1748,6 +1794,12 @@ function shareOf(count: number, players: number): number {
  * with everyone else today. Closing it leaves you on your card.
  */
 function showFinish(befriended: boolean): void {
+  // The round is over: the first round's coach steps aside for good.
+  if (coachShown) {
+    coachShown = false;
+    document.body.classList.remove('is-coaching');
+    hideCoach();
+  }
   const { creature } = today;
   const { players, befriended: friends, distribution } = puzzle.stats;
   const tries = game.rows.length;
@@ -2264,7 +2316,15 @@ function keepsakesFor(entries: readonly JournalEntry[]): Keepsake[] {
 
 /** Friends whose gift is still waiting to be picked, newest first. */
 function waitingGifts(entries: readonly JournalEntry[]): JournalEntry[] {
-  return entries.filter((entry) => entry.befriended && !yard[entry.seed]);
+  const waiting = entries.filter((entry) => entry.befriended && !yard[entry.seed]);
+  // While today's guide runs, only today's gift is offered; earlier friends' gifts wait for after the finale.
+  return guideRunning() ? waiting.filter((entry) => entry.seed === puzzle.seed) : waiting;
+}
+
+/** Today's guide has steps left (it isn't finished or skipped through yet). */
+function guideRunning(): boolean {
+  loadGuide();
+  return game.finished && !guideMemory.finale;
 }
 
 function renderGiftOffer(entries: readonly JournalEntry[]): void {
@@ -2381,7 +2441,8 @@ function giftLabelAfter(gift: Gift): string {
 }
 
 async function pickGift(entry: JournalEntry, gift: Gift): Promise<void> {
-  const spot = defaultSpot(Object.keys(yard).length);
+  // Today's keepsake lands in plain sight, just beside the stump; older gifts go round the edges.
+  const spot = entry.seed === puzzle.seed && guideRunning() ? clampSpot(144, 50) : defaultSpot(Object.keys(yard).length);
   els.giftOffer.setAttribute('aria-busy', 'true');
   for (const button of els.giftChoices.querySelectorAll('button')) button.disabled = true;
   try {
@@ -2423,6 +2484,7 @@ function setArranging(on: boolean): void {
   els.giftOffer.inert = on;
   els.giftOffer.classList.toggle('is-resting', on);
   homeScene?.setArranging(on);
+  if (!on) homeScene?.highlight(undefined);
   els.homeCaption.textContent = on ? 'Drag a keepsake, then tap Done.' : 'Saved.';
   if (on) els.home.focus({ preventScroll: true });
   else {

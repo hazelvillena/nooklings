@@ -88,12 +88,62 @@
   margin-top: var(--space-4);
 }
 
-/* First-offer coaching rides along in the status line. */
-.coach-line {
+/* A first visit: the coach speaks from the status bar, in its footprint,
+   so the scene stays in full view. Pips, the hidden nookling, one line, Later. */
+.status-coach {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  margin-top: var(--space-3);
+  gap: var(--space-4);
+  background: var(--color-highlight);
+}
+
+.status-coach[hidden] {
+  display: none;
+}
+
+.coach-pips {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  line-height: 0;
+}
+
+.coach-pip canvas {
+  width: 10px;
+  height: 10px;
+  image-rendering: pixelated;
+  filter: grayscale(1) brightness(1.5);
+  opacity: 0.6;
+}
+
+.coach-pip.is-done canvas {
+  filter: none;
+  opacity: 1;
+}
+
+.coach-face {
+  flex: none;
+  line-height: 0;
+}
+
+.coach-face canvas {
+  width: 28px;
+  height: 28px;
+  image-rendering: pixelated;
+}
+
+.coach-text {
+  flex: 1;
+  min-width: 0;
+  font-size: inherit;
+  line-height: 1.4;
+}
+
+.status-coach .coach-later {
+  flex: none;
+  align-self: center;
+  margin: 0;
+  min-height: var(--tap-target);
   font-size: var(--text-sm);
   color: var(--color-ink-soft);
 }
@@ -1001,10 +1051,32 @@
   opacity: 0.7;
 }
 
+/* Your pick: a calm green tint and a check, never the error red. */
 .name-chip.is-mine {
   opacity: 1;
-  background: var(--color-loves);
-  color: var(--color-highlight);
+  background: #e3f1dc;
+  border-color: var(--color-rarity-uncommon);
+  box-shadow: inset 4px 0 0 var(--color-rarity-uncommon);
+}
+
+.name-chip.is-mine:not(:disabled):hover {
+  background: #d6ead0;
+}
+
+/* A fresh pick stamps its own label instead of a corner badge. */
+.name-chip.is-stamped::after {
+  content: none;
+}
+
+.name-chip.is-stamped .name-votes {
+  display: inline-block;
+  animation: stamp var(--duration-base) var(--ease-pixel);
+}
+
+.name-chip.is-mine .name-votes {
+  opacity: 1;
+  font-weight: 700;
+  color: #2f6d38;
 }
 
 .name-rank,
@@ -2245,5 +2317,16 @@ body.has-buddy {
     margin-left: -6px;
     border-top: 0;
     border-left: 0;
+  }
+}
+
+.status-coach {
+  position: relative;
+  z-index: 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .name-chip.is-stamped .name-votes {
+    animation: none;
   }
 }
