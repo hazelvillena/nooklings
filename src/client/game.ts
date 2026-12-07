@@ -932,6 +932,7 @@ function fitOffers(): void {
     }
     if (rows.length) fold(offersOpen ? 0 : rows.length - 1);
     if (badgeInBar) fitBarLine(rows.length === 0);
+    if (offersOpen) capOpenedBar();
     return;
   }
   sceneBar.hidden = !badgeInBar;
@@ -949,6 +950,29 @@ function fitOffers(): void {
     els.history.style.maxHeight = `${Math.max(0, Math.floor(limit))}px`;
     els.history.classList.add('is-capped');
   }
+}
+
+/**
+ * Opened in the bar on a short phone, every row could push the lures under
+ * the dish: the list then scrolls in place, a row at a time, until every
+ * lure is clear again.
+ */
+function capOpenedBar(): void {
+  const dish = document.querySelector('.dish-row');
+  const tiles = [...document.querySelectorAll('#basket .tile')];
+  const last = tiles.at(-1);
+  if (!dish || !last) return;
+  const squeezed = (): boolean => last.getBoundingClientRect().bottom > dish.getBoundingClientRect().top + 0.5;
+  const row = els.history.querySelector('li')?.getBoundingClientRect().height ?? 0;
+  if (!row) return;
+  let height = els.history.getBoundingClientRect().height;
+  while (squeezed() && height > row) {
+    height = Math.max(row, height - row);
+    els.history.style.maxHeight = `${Math.floor(height)}px`;
+    els.history.classList.add('is-capped');
+  }
+  // Start at the newest row; the earlier ones are a scroll up.
+  els.history.scrollTop = els.history.scrollHeight;
 }
 
 offersEarlier.addEventListener('click', () => {
