@@ -133,8 +133,10 @@ async function inView(p, selector) {
     await p.waitForTimeout(400);
     await check(p, `${name} result`, layout, problems);
     await shot('5-result');
-    const shareIn = await inView(p, '#share-button');
-    if (!shareIn) problems.push(`${name} result: Share not on screen after the win`);
+    // The next step leads the end screen: a wrapped gift if one waits (ADR 0041), else Share.
+    const giftWaits = await p.evaluate(() => !document.querySelector('#result-gift')?.hidden);
+    const nextIn = await inView(p, giftWaits ? '#result-gift' : '#share-button');
+    if (!nextIn) problems.push(`${name} result: ${giftWaits ? 'the gift card' : 'Share'} not on screen after the win`);
     await p.evaluate(() => document.querySelector('#share-button')?.scrollIntoView({ block: 'center' }));
     await p.waitForTimeout(300);
     await shot('6-result-share');
