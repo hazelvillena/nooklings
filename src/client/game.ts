@@ -2960,7 +2960,7 @@ async function loadJournal(): Promise<void> {
     cards.append(
       h('div', { className: 'card card-empty' }, [
         h('span', { className: 'card-name', text: '?' }),
-        h('span', { className: 'card-meta', text: `Next nookling at ${arrivalLabel()}` }),
+        h('span', { className: 'card-meta', text: `Next nookling at ${arrivalLabel().replace(' ', '\u00a0')}` }),
       ])
     );
     if (fresh) {

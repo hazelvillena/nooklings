@@ -672,6 +672,29 @@
   margin-top: var(--space-7);
 }
 
+/* Right under the card: the card's own bottom margin is the gap, not both. */
+.reveal + .result-today {
+  margin-top: 0;
+}
+
+/* Short lines never end on one lone word. */
+.help-copy,
+.result-today p,
+#journal-intro {
+  text-wrap: pretty;
+}
+
+.sub-goal-copy {
+  text-wrap: balance;
+}
+
+/* Small phones: a step's state shrinks a size before it gets cut off. */
+@media (max-width: 359px) {
+  .fold-state {
+    font-size: var(--text-xs);
+  }
+}
+
 
 
 
@@ -1691,7 +1714,8 @@ body.is-leaving {
 
 .segments {
   display: flex;
-  margin: var(--space-7) 0 var(--space-6);
+  /* The caption above already holds a spare line, so a smaller step. */
+  margin: var(--space-6) 0 var(--space-6);
   border: var(--border);
 }
 
@@ -1774,6 +1798,7 @@ body.is-leaving {
 .home-stat dt {
   font-size: var(--text-xs);
   color: var(--color-ink-soft);
+  white-space: nowrap;
 }
 
 /* Your field rank on one line: badge, title, a bar to the next rank, and
