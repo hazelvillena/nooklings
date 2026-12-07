@@ -2606,8 +2606,8 @@ body.has-buddy {
   /* No side fits: the scene's corner, so the panel you read stays clear. */
   .buddy[data-side='dock'] .buddy-card {
     top: auto;
-    left: calc(var(--space-6) + var(--space-4));
-    bottom: calc(var(--space-6) + var(--space-4));
+    left: var(--dock-left, calc(var(--space-6) + var(--space-4)));
+    bottom: var(--dock-bottom, calc(var(--space-6) + var(--space-4)));
     transform: none;
   }
 
@@ -2623,6 +2623,11 @@ body.has-buddy {
 
   .buddy[data-side='dock'] .buddy-card::before {
     display: none;
+  }
+
+  /* Wide: the panel you read never greys out; the ring and the bubble point. */
+  .is-dimming {
+    box-shadow: none;
   }
 
   .buddy[data-side='right'] .buddy-card::before {
