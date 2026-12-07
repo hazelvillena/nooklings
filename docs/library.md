@@ -60,3 +60,14 @@ The yard as the stump grows, one upgrade at a time.
 ## Icons
 
 ![Icons](images/library/icons.png)
+
+## Video thumbnails
+
+Three 1280x720 thumbnails for the demo video, drawn from the same art: the yard, "Who is hiding?", and the trio on paper. Laid out in `tools/library/thumbnail.ts`.
+
+```bash
+node tools/library/thumbnail.mjs            # writes docs/images/thumbnails/*.png
+SCALE=2 node tools/library/thumbnail.mjs    # 2560x1440 copies
+```
+
+![The yard](images/thumbnails/thumb-yard.png)
