@@ -337,8 +337,17 @@ function renderVisitorResult(): void {
     // one thing asks at a time; the finale offers visitors too.
     const upcoming = nextVisitor();
     invite.hidden = !game.finished || !upcoming || (!isGuest() && guideRunning());
-    $('#visitor-copy').textContent = upcoming === 2 ? 'One more visitor is around today. Just for fun, it won\'t stay.' : "Two passing nooklings are around today. Just for fun, they don't stay.";
-    go.textContent = upcoming === 2 ? 'Meet the next visitor' : 'Meet a visitor';
+    const copy =
+      upcoming === 2
+        ? "Want one more? Another visitor is around for a practice round. Just for fun, it doesn't count."
+        : "Want to play again? Two visitors are around for practice rounds. Just for fun, they don't count.";
+    const label = upcoming === 2 ? 'Play another practice round' : 'Play a practice round';
+    $('#visitor-copy').textContent = copy;
+    go.textContent = label;
+    $('#home-visitor').hidden = invite.hidden;
+    $('#home-visitor-copy').textContent = copy;
+    $('#home-visitor-go').textContent = label;
+    $('#finale-visitor').textContent = label;
     back.hidden = true;
     $('#finale-visitor').hidden = !upcoming;
     return;
@@ -353,7 +362,7 @@ function renderVisitorResult(): void {
   }
   const next = (puzzle.visitor ?? 0) < 2;
   invite.hidden = false;
-  $('#visitor-copy').textContent = next ? 'One more visitor is around today.' : "That's everyone for today. A new nookling arrives at " + arrivalLabel() + '.';
+  $('#visitor-copy').textContent = next ? 'One more visitor is around for a practice round.' : "That's both practice rounds for today. A new nookling arrives at " + arrivalLabel() + '.';
   go.hidden = !next;
   go.textContent = 'Meet the next visitor';
   back.hidden = false;
@@ -1663,7 +1672,7 @@ let countdownTimer: number | undefined;
 function visitorLink(): Array<string | HTMLElement> {
   const upcoming = nextVisitor();
   if (isVisitor() || !game.finished || !upcoming) return [];
-  const link = h('button', { className: 'link-button', text: upcoming === 2 ? 'Meet the next visitor' : 'Meet a visitor', attrs: { type: 'button' } });
+  const link = h('button', { className: 'link-button', text: upcoming === 2 ? 'Play another' : 'Play one', attrs: { type: 'button' } });
   link.addEventListener('click', () => goVisitor(upcoming));
   return [' · ', link];
 }
@@ -3251,6 +3260,7 @@ function bindControls(): void {
     else openGift();
   });
   $('#visitor-go').addEventListener('click', () => goVisitor(isVisitor() ? 2 : nextVisitor() || 1));
+  $('#home-visitor-go').addEventListener('click', () => goVisitor(nextVisitor() || 1));
   for (const id of ['#visitor-back', '#visitor-leave']) $(id).addEventListener('click', () => goVisitor(0));
   $('#guest-sign-in').addEventListener('click', signIn);
   // One bubble, two guides: the first round's coach while you play, the day's guide after.
@@ -3371,7 +3381,7 @@ async function start(): Promise<void> {
     els.placeName.textContent = placeLabel;
     if (puzzle.visitor) {
       $('#visitor-bar').hidden = false;
-      $('#visitor-label').textContent = `Visitor ${puzzle.visitor} of ${VISITORS_PER_DAY} · just for fun`;
+      $('#visitor-label').textContent = `Practice ${puzzle.visitor} of ${VISITORS_PER_DAY} · doesn't count`;
       $('#tips').hidden = true;
     }
     els.scene.setAttribute('aria-label', `A nookling hiding in ${HIDEOUT_LABELS[hideout]}, ${place.name}`);
@@ -3388,7 +3398,7 @@ async function start(): Promise<void> {
     if (puzzle.visitor && !game.finished) {
       // A visitor skips the welcome and the coach: one plain line says what it is.
       const rule = twist !== 'none' ? ` ${TWISTS[twist].short}` : '';
-      setStatus(game.rows.length ? `${todayName()} is still peeking at you.` : `A visitor is peeking out!${rule} Pick ${slots()} lures.`);
+      setStatus(game.rows.length ? `${todayName()} is still peeking at you.` : `A visitor is peeking out! A practice round:${rule} Pick ${slots()} lures.`);
     } else if (puzzle.visitor) {
       setStatus(game.befriended ? `${todayName()} waves hello! Visitors don't stay.` : `${todayName()} wandered off.`);
     } else if (game.finished) {
@@ -3396,7 +3406,7 @@ async function start(): Promise<void> {
       const done = game.befriended ? `${todayName()} is your friend.` : `${todayName()} is hiding again.`;
       if ((!isGuest() && guideRunning()) || !nextVisitor()) setStatus(`${done} A new one arrives at ${arrivalLabel()}.`);
       else {
-        setStatus(`${done} ${nextVisitor() === 2 ? 'One more visitor is around' : 'Two visitors are around'}, just for fun.`);
+        setStatus(`${done} Want to play again? ${nextVisitor() === 2 ? 'One more practice round is' : 'Two practice rounds are'} waiting.`);
         els.status.append(' ', ...visitorLink().slice(1));
       }
     }

@@ -17,6 +17,10 @@ Once today's nookling is met (befriended or slipped away), two visitors come by.
 - **No friction.** No welcome cards, no coach, no tips, no guide bubble or gift banner. The switch is a short fade (`body.is-leaving`) and a fresh load with `#visitor=n` in the hash, so a reload stays in the visitor and reopening the post later lands on today again.
 - **Nothing counts.** `?visitor=n` on `/puzzle` and `/offer` is served by `visitorPuzzle` / `visitorOffer`: 409 unless today's round is finished, then a game kept for 2 days under `${postId}:visitorN`. No stats, hedge, goal, streak, journal, flair, tips, names or votes. Guests can meet visitors too.
 
+## Update: practice rounds, findable from Home
+
+Players reached the end-of-day window and tapped Explore your home, and the visitors were lost. Visitors are now named for what they are: practice rounds. The result, the finale and a new card in Home (under the yard) say "Want to play again? Two visitors are around for practice rounds. Just for fun, they don't count." with "Play a practice round". The round's tag reads "Practice 1 of 2 · doesn't count", with "Back to today". The device remembers who you met, so the invite moves on to the next one and then steps aside. It also waits while today's guide still has steps, so only one thing asks at a time.
+
 ## Consequences
 
 A new player gets three rounds on their first day, each a different rule, and today's real nookling stays the only one that moves into Home. The cap of two keeps the daily rhythm. Preview: finish today's round in `npm run preview`, then tap "Meet a visitor".

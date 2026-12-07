@@ -41,7 +41,7 @@
 
         <div class="panel" role="tabpanel" id="panel-play" aria-labelledby="tab-play">
           <div id="play-area">
-            <p class="visitor-bar" id="visitor-bar" hidden><span id="visitor-label"></span> <button class="link-button" id="visitor-leave" type="button">Back to today's nookling</button></p>
+            <p class="visitor-bar" id="visitor-bar" hidden><span id="visitor-label"></span> <button class="link-button" id="visitor-leave" type="button">Back to today</button></p>
             <p class="field-note" id="field-note" hidden></p>
             <div class="basket" id="basket" aria-label="Lures. Tap 3, in order."></div>
             <div class="dish-row">
@@ -92,8 +92,8 @@
               </div>
               <!-- After today's round: two passing visitors, just for fun (ADR 0038). -->
               <div class="visitor-invite" id="visitor-invite" hidden>
-                <p class="help-copy" id="visitor-copy">Two passing nooklings are around today. Just for fun, they don't stay.</p>
-                <button class="button" id="visitor-go" type="button">Meet a visitor</button>
+                <p class="help-copy" id="visitor-copy">Want to play again? Two visitors are around for practice rounds. Just for fun, they don't count.</p>
+                <button class="button" id="visitor-go" type="button">Play a practice round</button>
                 <button class="link-button" id="visitor-back" type="button" hidden>Back to today's nookling</button>
               </div>
             </section>
@@ -194,6 +194,12 @@
             <div class="yard-row">
               <p class="caption" id="home-caption" aria-live="polite"></p>
             </div>
+          </div>
+
+          <!-- After today's round, Home offers the practice rounds too, so they're never lost (ADR 0038). -->
+          <div class="visitor-invite home-visitor" id="home-visitor" hidden>
+            <p class="help-copy" id="home-visitor-copy"></p>
+            <button class="button" id="home-visitor-go" type="button">Play a practice round</button>
           </div>
 
           <div class="segments" role="tablist" aria-label="Your collections">
@@ -311,7 +317,7 @@
       <p class="finale-next" id="finale-next"></p>
       <div class="finish-actions">
         <button class="button button-primary button-big" id="finale-home" type="button">Explore your home</button>
-        <button class="button" id="finale-visitor" type="button">Meet a visitor, just for fun</button>
+        <button class="button" id="finale-visitor" type="button">Play a practice round</button>
         <button class="link-button" id="finale-close" type="button">Close</button>
       </div>
     </dialog>
