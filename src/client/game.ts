@@ -1628,6 +1628,14 @@ function untilNext(now = new Date()): string {
 
 let countdownTimer: number | undefined;
 
+/** A small "Meet a visitor" link for today's finished round (ADR 0038). */
+function visitorLink(): Array<string | HTMLElement> {
+  if (isVisitor() || !game.finished) return [];
+  const link = h('button', { className: 'link-button', text: 'Meet a visitor', attrs: { type: 'button' } });
+  link.addEventListener('click', () => goVisitor(1));
+  return [' · ', link];
+}
+
 function renderNextStep(): void {
   const canJoin = puzzle.subreddit !== '' && !puzzle.joined && !isGuest();
   els.joinButton.hidden = !canJoin;
@@ -3216,6 +3224,10 @@ function bindControls(): void {
     later: () => (coaching() ? endCoach() : laterGuide()),
   });
   for (const id of ['#finale-x', '#finale-close']) $(id).addEventListener('click', closeFinale);
+  $('#finale-visitor').addEventListener('click', () => {
+    closeFinale();
+    goVisitor(1);
+  });
   $('#finale-home').addEventListener('click', () => {
     closeFinale();
     showTab('journal');
@@ -3340,8 +3352,13 @@ async function start(): Promise<void> {
       // A visitor skips the welcome and the coach: one plain line says what it is.
       const rule = twist !== 'none' ? ` ${TWISTS[twist].short}` : '';
       setStatus(game.rows.length ? `${todayName()} is still peeking at you.` : `A visitor is peeking out!${rule} Pick ${slots()} lures.`);
-    } else if (game.befriended) setStatus(`${todayName()} is your friend. A new one arrives at ${arrivalLabel()}.`);
-    else if (game.finished) setStatus(`${todayName()} is hiding again. A new one arrives at ${arrivalLabel()}.`);
+    } else if (puzzle.visitor) {
+      setStatus(game.befriended ? `${todayName()} waves hello! Visitors don't stay.` : `${todayName()} wandered off.`);
+    } else if (game.finished) {
+      // A finished day says what's next in the one line always on screen, visitors included.
+      setStatus(`${game.befriended ? `${todayName()} is your friend.` : `${todayName()} is hiding again.`} Two visitors are around, just for fun.`);
+      els.status.append(' ', ...visitorLink().slice(1));
+    }
     else if (game.rows.length) setStatus(`${todayName()} is still watching you.`);
     else {
       // One short line, so the scene keeps its room: what's there, then what
