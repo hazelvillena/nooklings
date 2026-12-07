@@ -187,6 +187,32 @@ export function noteIsBacked(draft: NoteDraft, rows: readonly OfferResult[]): bo
   }
 }
 
+/**
+ * Ready-made tips for one tap: the most useful honest things this player can
+ * say, from their own offers. Exact spots first, then wanted-but-moved lures,
+ * then lures it ignored; one tip per lure, newest evidence first, at most
+ * three. A player with nothing specific to share gets the gentle fallback.
+ */
+export function tipSuggestions(rows: readonly OfferResult[], slots = SLOTS, limit = 3): NoteDraft[] {
+  const picks: NoteDraft[] = [];
+  const used = new Set<Lure>();
+  const newest = [...rows].reverse();
+  const add = (draft: NoteDraft) => {
+    if (picks.length >= limit || (draft.lure && used.has(draft.lure))) return;
+    if (!noteIsBacked(draft, rows) || !isValidNote(draft, slots)) return;
+    if (draft.lure) used.add(draft.lure);
+    picks.push(draft);
+  };
+  const each = (reaction: Reaction, make: (lure: Lure, slot: number) => NoteDraft) => {
+    for (const row of newest) row.offer.forEach((lure, slot) => row.reactions[slot] === reaction && add(make(lure, slot)));
+  };
+  each('loves', (lure, slot) => ({ template: 2, lure, slot }));
+  each('curious', (lure) => ({ template: 3, lure }));
+  each('ignores', (lure) => ({ template: 1, lure }));
+  if (!picks.length) add({ template: 4 });
+  return picks;
+}
+
 export function isValidNote(value: unknown, slots = SLOTS): value is NoteDraft {
   if (typeof value !== 'object' || value === null) return false;
   const template: unknown = Reflect.get(value, 'template');

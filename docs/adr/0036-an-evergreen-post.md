@@ -18,4 +18,4 @@ It is created once and remembered in Redis (`nk:evergreen-post`): on install, on
 - One link that always opens today's nookling on the latest build; this is the link for the hackathon submission.
 - Scores shared from it are posted under today's daily post, where the day's conversation is.
 - The moderator "reset" and "start over" menu items on it act on today's run.
-- If the evergreen post is deleted, the menu item will not make a new one until `nk:evergreen-post` is cleared.
+- If the evergreen post is deleted or removed, the next upgrade or the menu item makes a new one; if someone pins it, the next check unpins it.

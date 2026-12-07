@@ -31,6 +31,8 @@ body {
   font-size: var(--text-md);
   line-height: 1.4;
   color: var(--color-ink);
+  /* The pixel font draws "fi" as a broken ligature ("Arst"); spell letters out. */
+  font-variant-ligatures: none;
 }
 
 /* Eyebrow: a small label above a title (date, section). */

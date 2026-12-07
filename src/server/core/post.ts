@@ -273,7 +273,16 @@ export async function playablePostId(postId: string): Promise<string> {
  */
 export async function ensureEvergreenPost(): Promise<{ id: string; created: boolean }> {
   const existing = await redis.get(EVERGREEN_POST);
-  if (existing && isPostId(existing)) return { id: existing, created: false };
+  if (existing && isPostId(existing)) {
+    const post = await reddit.getPostById(existing).catch(() => undefined);
+    const gone = !post || post.isRemoved() || post.isSpam() || post.authorName === '[deleted]';
+    if (!gone) {
+      // A pinned game post shows as a bare row under Community highlights; keep it in the feed.
+      if (post.isStickied()) await post.unsticky().catch((error: unknown) => console.warn('Could not unpin the evergreen post:', error));
+      return { id: existing, created: false };
+    }
+    await redis.del(EVERGREEN_FLAG(existing));
+  }
   const post = await reddit.submitCustomPost({
     title: EVERGREEN_TITLE,
     textFallback: { text: 'A new shy nookling hides here every day. Open the post to make a friend.' },

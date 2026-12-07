@@ -2330,3 +2330,23 @@ body.has-buddy {
     animation: none;
   }
 }
+
+/* One-tap tips: a lure icon, then the sentence. */
+.tip-chip .tip-chip-icon {
+  display: inline-flex;
+  flex: none;
+}
+
+.tip-chip .tip-chip-icon canvas {
+  width: 24px;
+  height: 24px;
+  image-rendering: pixelated;
+}
+
+.tip-chip strong {
+  font-weight: 600;
+}
+
+#note-own {
+  margin-top: calc(-1 * var(--space-2));
+}

@@ -50,6 +50,7 @@ import {
   shareGrid,
   triesFor,
   noteIsBacked,
+  tipSuggestions,
   cluesFor,
   clueHolds,
   parsePlaceVote,
@@ -416,6 +417,22 @@ void describe('the sub picks tomorrow\'s place', () => {
 });
 
 void describe('honest tips', () => {
+  void it('suggests up to three backed tips, exact spots first, one per lure', () => {
+    // berry: heart in slot 0; acorn: z; bell: ? in slot 2.
+    const rows = [evaluateOffer(['berry', 'acorn', 'bell'], ['berry', 'bell', 'honey'])];
+    const tips = tipSuggestions(rows);
+    assert.deepEqual(tips, [
+      { template: 2, lure: 'berry', slot: 0 },
+      { template: 3, lure: 'bell' },
+      { template: 1, lure: 'acorn' },
+    ]);
+    assert.ok(tips.every((tip) => noteIsBacked(tip, rows)));
+    assert.deepEqual(tipSuggestions([]), [{ template: 4 }]);
+    // Whisper days only back hearts.
+    const hushed = [evaluateOffer(['berry', 'acorn', 'bell'], ['berry', 'bell', 'honey'], 'whisper')];
+    assert.deepEqual(tipSuggestions(hushed), [{ template: 2, lure: 'berry', slot: 0 }]);
+  });
+
   void it('only allows tips backed by what the writer saw', () => {
     const rows = [evaluateOffer(['berry', 'acorn', 'bell'], ['berry', 'bell', 'honey'])];
     // berry: loves in slot 0; acorn: ignores; bell: curious.

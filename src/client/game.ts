@@ -22,6 +22,7 @@ import {
   NOOK_NAMES,
   noteSlots,
   noteIsBacked,
+  tipSuggestions,
   NOTE_TEMPLATES,
   RARITY_LABELS,
   renderNote,
@@ -684,6 +685,7 @@ function renderResult(celebrate = false): void {
   );
   els.noteButton.disabled = puzzle.noteLeft;
   if (puzzle.noteLeft) els.noteButton.textContent = myTip ? `Your tip: “${myTip}”` : 'Tip posted';
+  renderTipChips();
   renderNaming();
   renderSubGoal();
   renderFriendsToday();
@@ -758,7 +760,7 @@ const GUIDE_TEXT: Record<GuideId, { line: string; label: string; action: string;
   home: { line: 'Your friends are waiting!', label: 'see your home', action: 'Go home', icon: 'home' },
   name: { line: 'What should we call me?', label: 'name it', action: 'Name it', icon: 'name' },
   vote: { line: 'Where should the next one hide?', label: "pick tomorrow's place", action: 'Pick a place', icon: 'found' },
-  tip: { line: "Help tomorrow's visitors!", label: 'leave a tip', action: 'Write a tip', icon: 'tip' },
+  tip: { line: 'Leave a tip for the next visitor.', label: 'leave a tip', action: 'Leave a tip', icon: 'tip' },
 };
 const CHEERS = ['Yay!', 'Perfect!', 'I love it!', 'Thank you!'];
 
@@ -2685,28 +2687,69 @@ function setupNoteForm(): void {
   $<HTMLButtonElement>('#note-cancel').addEventListener('click', () => toggleNoteForm(false));
   els.flairToggle.addEventListener('click', () => void toggleFlair());
 
-  els.noteForm.addEventListener('submit', async (event) => {
+  els.noteForm.addEventListener('submit', (event) => {
     event.preventDefault();
-    try {
-      const draft = readNoteDraft();
-      const reply = await api('/notes', { method: 'POST', body: JSON.stringify(draft) });
-      puzzle.noteLeft = true;
-      myTip = renderNote(draft, slots());
-      toggleNoteForm(false);
-      replay($('#more-help'), 'is-stamped');
-      setStatus(
-        isRecord(reply) && reply.merged === true
-          ? 'Someone already left that tip, so you gave it a ♥. It rises for the next visitor.'
-          : isRecord(reply) && reply.inReply === true
-            ? 'Your tip is up for the next visitor. It also rides along, behind a spoiler, when you share your result.'
-            : 'Your tip is up for the next visitor.'
-      );
-      renderResult();
-    } catch (error) {
-      setStatus(error instanceof Error ? error.message : 'Could not pin that note.');
-    }
+    void postNote(readNoteDraft());
   });
+  $<HTMLButtonElement>('#note-own').addEventListener('click', () => toggleNoteForm(true));
 }
+
+/** Post a tip (a one-tap suggestion or the builder's draft) for the next visitor. */
+async function postNote(draft: NoteDraft, chip?: HTMLButtonElement): Promise<void> {
+  const chips = [...document.querySelectorAll<HTMLButtonElement>('#tip-chips button')];
+  chips.forEach((button) => (button.disabled = true));
+  chip?.classList.add('is-mine');
+  try {
+    const reply = await api('/notes', { method: 'POST', body: JSON.stringify(draft) });
+    puzzle.noteLeft = true;
+    myTip = renderNote(draft, slots());
+    toggleNoteForm(false);
+    replay($('#more-help'), 'is-stamped');
+    setStatus(
+      isRecord(reply) && reply.merged === true
+        ? 'Someone already left that tip, so you gave it a ♥. It rises for the next visitor.'
+        : isRecord(reply) && reply.inReply === true
+          ? 'Your tip is up for the next visitor. It also rides along, behind a spoiler, when you share your result.'
+          : 'Your tip is up for the next visitor.'
+    );
+    renderResult();
+  } catch (error) {
+    chips.forEach((button) => (button.disabled = false));
+    chip?.classList.remove('is-mine');
+    setStatus(error instanceof Error ? error.message : 'Could not pin that note.');
+  }
+}
+
+/**
+ * Leave a tip in one tap: up to three honest tips from this player's own
+ * offers (tipSuggestions). "Write your own" opens the full builder.
+ */
+function renderTipChips(): void {
+  const building = !els.noteForm.hidden;
+  const tips = puzzle.noteLeft ? [] : tipSuggestions(game.rows, slots());
+  const offer = !puzzle.noteLeft && !building && tips.length > 0;
+  $('#tip-copy').hidden = !offer;
+  $('#tip-chips').hidden = !offer;
+  $('#note-own').hidden = !offer;
+  els.noteButton.hidden = building || offer;
+  if (!offer) return;
+  $('#tip-chips').replaceChildren(
+    ...tips.map((tip) => {
+      const text = renderNote(tip, slots());
+      const chip = h(
+        'button',
+        { className: 'name-chip tip-chip', attrs: { type: 'button', 'aria-label': `Post tip: ${text}` } },
+        [
+          ...(tip.lure ? [h('span', { className: 'tip-chip-icon', attrs: { 'aria-hidden': 'true' } }, [gridCanvas(lureGrid(tip.lure), 2, '')])] : []),
+          h('strong', { text }),
+        ]
+      );
+      chip.addEventListener('click', () => void postNote(tip, chip));
+      return chip;
+    })
+  );
+}
+
 /**
  * Tips only offer what this player saw: a lure shows up for a template only
  * if one of their own offers backs it (see noteIsBacked).
@@ -2749,6 +2792,7 @@ function updateNoteForm(): void {
 function toggleNoteForm(open: boolean): void {
   els.noteForm.hidden = !open;
   els.noteButton.hidden = open;
+  renderTipChips();
   if (open) {
     updateNoteForm();
     // Start on the most useful tip this player can honestly give.
