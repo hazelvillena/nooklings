@@ -67,7 +67,7 @@ export const TONES = {
 const T = TONES;
 
 export const CAST: readonly CastMember[] = [
-  { name: 'Pipkin', body: 'round', crown: 'sprout', pattern: 'cheeks', eyes: 'button', mouth: 'cat', features: [], tail: 'none', palette: T.peach, scale: 0.74, size: 7, rarity: 'common', nature: 'naps in teacups' },
+  { name: 'Dimple', body: 'round', crown: 'sprout', pattern: 'cheeks', eyes: 'button', mouth: 'cat', features: [], tail: 'none', palette: T.peach, scale: 0.74, size: 7, rarity: 'common', nature: 'naps in teacups' },
   { name: 'Bramble', body: 'loaf', crown: 'horns', pattern: 'mask', eyes: 'sly', mouth: 'fang', features: ['grumpy'], tail: 'spade', palette: T.ink, scale: 1.08, size: 26, rarity: 'uncommon', nature: 'grumpy until fed' },
   { name: 'Dewlet', body: 'drop', crown: 'none', pattern: 'belly', eyes: 'big', mouth: 'o', features: ['sweat'], tail: 'none', palette: T.sky, scale: 0.72, size: 6, rarity: 'common', nature: 'easily startled' },
   { name: 'Mossmop', body: 'cloud', crown: 'leaf-crest', pattern: 'belly', eyes: 'sleepy', mouth: 'smile', features: ['blush'], tail: 'fluffy', palette: T.moth, scale: 1.04, size: 20, rarity: 'common', nature: 'sleepy, always' },

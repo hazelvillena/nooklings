@@ -137,14 +137,19 @@ export function evaluateOffer(offer: Lure[], answer: Lure[], twist: Twist = 'non
   return { offer, reactions, befriended: reactions.every((reaction) => reaction === 'loves') };
 }
 
+/**
+ * Tips nudge, never solve: wanted lures are named only by their kind
+ * ("something sweet"), and no tip names a spot. Templates keep their index,
+ * since drafts store it; {kind} still needs a lure, which backs the tip.
+ */
 export const NOTE_TEMPLATES = [
-  'It perked up at the {lure}.',
-  "Don't bother with the {lure}.",
-  'The {lure} goes {slot}.',
-  'It sniffed the {lure}, but not there.',
+  'It likes {kind} things.',
+  "It didn't care for the {lure}.",
+  'It really loves {kind} things.',
+  'Something {kind} caught its eye.',
   'Be patient. It is shy.',
-  'Start with something sweet.',
-  'It loves shiny things.',
+  'Read the field note first.',
+  'Watch how it reacts to each lure.',
 ] as const;
 
 export const NOTE_SLOTS = ['first', 'in the middle', 'last'] as const;
@@ -158,7 +163,8 @@ export function noteSlots(slots = SLOTS): readonly string[] {
 export type NoteDraft = { template: number; lure?: Lure; slot?: number };
 
 export function templateNeedsLure(template: number): boolean {
-  return (NOTE_TEMPLATES[template] ?? '').includes('{lure}');
+  const text: string = NOTE_TEMPLATES[template] ?? '';
+  return text.includes('{lure}') || text.includes('{kind}');
 }
 
 export function templateNeedsSlot(template: number): boolean {
@@ -179,7 +185,7 @@ export function noteIsBacked(draft: NoteDraft, rows: readonly OfferResult[]): bo
     case 1:
       return saw((_, __, reaction) => reaction === 'ignores');
     case 2:
-      return saw((_, slot, reaction) => slot === draft.slot && reaction === 'loves');
+      return saw((_, __, reaction) => reaction === 'loves');
     case 3:
       return saw((_, __, reaction) => reaction === 'curious');
     default:
@@ -189,7 +195,7 @@ export function noteIsBacked(draft: NoteDraft, rows: readonly OfferResult[]): bo
 
 /**
  * Ready-made tips for one tap: the most useful honest things this player can
- * say, from their own offers. Exact spots first, then wanted-but-moved lures,
+ * say, from their own offers. Sure bets first, then wanted-but-moved lures,
  * then lures it ignored; one tip per lure, newest evidence first, at most
  * three. A player with nothing specific to share gets the gentle fallback.
  */
@@ -206,11 +212,18 @@ export function tipSuggestions(rows: readonly OfferResult[], slots = SLOTS, limi
   const each = (reaction: Reaction, make: (lure: Lure, slot: number) => NoteDraft) => {
     for (const row of newest) row.offer.forEach((lure, slot) => row.reactions[slot] === reaction && add(make(lure, slot)));
   };
-  each('loves', (lure, slot) => ({ template: 2, lure, slot }));
+  each('loves', (lure) => ({ template: 2, lure }));
   each('curious', (lure) => ({ template: 3, lure }));
   each('ignores', (lure) => ({ template: 1, lure }));
   if (!picks.length) add({ template: 4 });
-  return picks;
+  // Two lures of one kind would read the same: keep the first.
+  const said = new Set<string>();
+  return picks.filter((draft) => {
+    const text = renderNote(draft, slots);
+    if (said.has(text)) return false;
+    said.add(text);
+    return true;
+  });
 }
 
 export function isValidNote(value: unknown, slots = SLOTS): value is NoteDraft {
@@ -230,8 +243,9 @@ export function isValidNote(value: unknown, slots = SLOTS): value is NoteDraft {
 }
 
 export function renderNote(note: NoteDraft, slots = SLOTS): string {
-  const template = NOTE_TEMPLATES[note.template] ?? '';
+  const template: string = NOTE_TEMPLATES[note.template] ?? '';
   return template
+    .replace('{kind}', note.lure ? KIND_WORDS[kindOfLure(note.lure)] : '')
     .replace('{lure}', note.lure ? LURE_LABELS[note.lure].toLowerCase() : '')
     .replace('{slot}', note.slot === undefined ? '' : (noteSlots(slots)[note.slot] ?? ''));
 }
@@ -249,9 +263,15 @@ export const LURE_KINDS = {
 } as const satisfies Record<string, readonly Lure[]>;
 
 export type LureKind = keyof typeof LURE_KINDS;
+
+/** Which kind a lure belongs to; the few without one read as "tasty". */
+function kindOfLure(lure: Lure): LureKind | 'other' {
+  for (const [kind, lures] of Object.entries(LURE_KINDS) as [LureKind, readonly Lure[]][]) if (lures.includes(lure)) return kind;
+  return 'other';
+}
 export type Clue = { type: 'fond' | 'never' | 'first' | 'last'; kind: LureKind };
 
-const KIND_WORDS: Record<LureKind, string> = { sweet: 'sweet', shiny: 'shiny', soft: 'soft', nutty: 'nutty' };
+const KIND_WORDS: Record<LureKind | 'other', string> = { sweet: 'sweet', shiny: 'shiny', soft: 'soft', nutty: 'nutty', other: 'woodsy' };
 
 export function clueHolds(clue: Clue, answer: readonly Lure[]): boolean {
   const kinds: readonly Lure[] = LURE_KINDS[clue.kind];

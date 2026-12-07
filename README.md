@@ -53,7 +53,7 @@ Every puzzle is fair. The unit tests play every possible answer: a careful playe
 One puzzle, the whole sub at once, and each visitor makes it better for the next.
 
 - **The growing hedge.** Lures from everyone's offers stay in the scene: bare when it arrives, piled high by the end of the day.
-- **Tips for the next visitor.** Finishers leave a short tip from fixed phrases ("The honey goes first"). A tip can only claim what its writer saw, it stays blurred like a spoiler, and tips open once you have 2 offers left.
+- **Tips for the next visitor.** Finishers leave a short tip from fixed phrases ("It likes shiny things"). A tip can only claim what its writer saw, it stays blurred like a spoiler, and tips open once you have 2 offers left.
 - **One pinned comment.** Results post as replies under it as spoiler-free colored marks, with a live tally of today's votes.
 - **The sub names it.** Suggest a name or back one. When the next nookling arrives, the favorite is locked in for everyone and credited to whoever suggested it.
 - **The sub picks tomorrow's place** from those not seen in the last three days.
