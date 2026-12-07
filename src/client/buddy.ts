@@ -34,8 +34,6 @@ export type BuddyView = {
   point?: () => DOMRect | undefined;
   /** Show the arrow at once instead of after a pause (a small target in a big one). */
   pointNow?: boolean;
-  /** Wide screens: open a gap under the target and stand in it, so the card covers no control below. */
-  room?: boolean;
   /** Phones: dock at the top (over the scene) instead of the bottom. */
   dock?: 'top' | 'bottom';
 };
@@ -67,8 +65,6 @@ let movingTimer: number | undefined;
 /** A new step was shown while the card was stepping aside. */
 let moved = false;
 let artSeed = '';
-/** The target given a gap for the card (view.room), and its own bottom margin. */
-let roomFor: { el: HTMLElement; margin: string } | undefined;
 
 paw.replaceChildren(gridCanvas(iconGrid('arrow'), 2, ''));
 
@@ -116,9 +112,6 @@ export function renderPips(
   const plan = statuses.map((status) => ({ status }));
   pips.hidden = plan.length === 0;
   const now = plan.findIndex((step) => step.status === 'todo');
-  const before = [...pips.children].map((pip) =>
-    pip.className.includes('is-done')
-  );
   pips.replaceChildren(
     ...plan.map((step, index) =>
       h(
@@ -130,17 +123,6 @@ export function renderPips(
       )
     )
   );
-  // A pip that just filled pops, with a little sparkle rising from it.
-  [...pips.children].forEach((pip, index) => {
-    if (
-      plan[index]?.status === 'done' &&
-      before.length === plan.length &&
-      !before[index]
-    ) {
-      replay(pip as HTMLElement, 'is-pop');
-      sparkle(pip as HTMLElement);
-    }
-  });
   pips.setAttribute(
     'aria-label',
     now >= 0
@@ -187,7 +169,6 @@ export function showStep(
  * lives in the scene's status bar).
  */
 export function pointAt(next: BuddyView, fresh: boolean): void {
-  clearRoom();
   if (view?.target !== next.target && next.target) fresh = true;
   view = next;
   pointing = true;
@@ -230,16 +211,12 @@ export function cheer(line: string): void {
   paw.hidden = true;
 }
 
-/** The name the player gave it flips onto the nookling, which spins. */
-export function nameTag(name: string): void {
-  const tag = h('span', { className: 'buddy-tag', text: name });
-  art.querySelector('.buddy-tag')?.remove();
-  art.append(tag);
+/** The nookling spins for its new name (the name itself shows on the card, not here). */
+export function nameTag(): void {
   replay(art, 'is-spin');
 }
 
 export function hideBuddy(): void {
-  clearRoom();
   root.hidden = true;
   paw.hidden = true;
   document.body.classList.remove('has-buddy');
@@ -248,21 +225,6 @@ export function hideBuddy(): void {
   window.clearTimeout(idleTimer);
 }
 
-/** The last pip filled: the pips fly together into one leaf, then the card goes. */
-export function gatherPips(): Promise<void> {
-  const box = pips.getBoundingClientRect();
-  for (const pip of pips.children) {
-    const rect = pip.getBoundingClientRect();
-    (pip as HTMLElement).style.setProperty(
-      '--to',
-      `${box.left + box.width / 2 - (rect.left + rect.width / 2)}px`
-    );
-  }
-  replay(pips, 'is-gathering');
-  return new Promise((resolve) =>
-    window.setTimeout(resolve, still() ? 0 : 520)
-  );
-}
 
 function spot(targets: HTMLElement[], fresh: boolean): void {
   for (const old of spotlit) {
@@ -322,26 +284,8 @@ function schedulePlace(): void {
 }
 
 /** Beside the target on wide screens, docked at the bottom on phones or when the target is out of view. */
-function clearRoom(): void {
-  if (!roomFor) return;
-  roomFor.el.style.marginBottom = roomFor.margin;
-  roomFor = undefined;
-}
-
-/** Wide screens: a gap under the target just tall enough for the card. */
-function makeRoom(): void {
-  const el = view?.room && window.matchMedia(WIDE).matches ? view.target : undefined;
-  if (roomFor?.el !== el) clearRoom();
-  if (!el) return;
-  roomFor ??= { el, margin: el.style.marginBottom };
-  el.style.marginBottom = '';
-  const own = parseFloat(getComputedStyle(el).marginBottom) || 0;
-  el.style.marginBottom = `${Math.round(own + card.offsetHeight + 16)}px`;
-}
-
 function place(): void {
   if (root.hidden) return;
-  makeRoom();
   document.body.classList.toggle('has-buddy', root.dataset.dock !== 'top');
   document.body.style.setProperty(
     '--buddy-room',
@@ -513,18 +457,3 @@ function textNear(rect: DOMRect, pad: number): DOMRect[] {
   return boxes;
 }
 
-/** A few pixels rise from a filled pip. */
-function sparkle(from: HTMLElement): void {
-  if (still()) return;
-  for (let index = 0; index < 5; index += 1) {
-    const bit = h('span', {
-      className: 'buddy-spark',
-      style: {
-        '--dx': `${(index - 2) * 6}px`,
-        'animation-delay': `${index * 30}ms`,
-      },
-    });
-    from.append(bit);
-    window.setTimeout(() => bit.remove(), 700);
-  }
-}

@@ -72,7 +72,7 @@ import { atlasSummary, placePicture, renderAtlas } from './atlas';
 import { HomeScene, type Friend, type Keepsake } from './home';
 import { dressedGrid, giftGrid } from './decor';
 import { iconGrid, type FactIcon } from './icons';
-import { cheer, gatherPips, hideBuddy, nameTag, onBuddy, pointAt, renderPips, setBuddy, showStep, stopPointing, type BuddyView } from './buddy';
+import { cheer, hideBuddy, nameTag, onBuddy, pointAt, renderPips, setBuddy, showStep, stopPointing, type BuddyView } from './buddy';
 import {
   currentStep,
   emptyGuideMemory,
@@ -901,8 +901,7 @@ function stepView(id: GuideId): BuddyView {
     if (!onTab('journal')) return { ...base, action: text.action, target: tab('journal'), prefer: 'below' };
     const box = els.giftChoices.querySelector<HTMLElement>('.gift-box, .gift-choice') ?? undefined;
     if (els.giftOffer.hidden) return { ...base, target: els.yard };
-    // Wide screens: in a gap under the gift banner, over neither the garden nor a control.
-    return { ...base, target: els.giftOffer, prefer: 'below', room: true, ...(box ? { focus: box } : {}) };
+    return { ...base, target: els.giftOffer, ...(box ? { focus: box } : {}) };
   }
   if (id === 'place') {
     if (!onTab('journal')) return { ...base, action: text.action, target: tab('journal'), prefer: 'below' };
@@ -980,11 +979,8 @@ function presentGuide(fresh: boolean): void {
   if (!next) {
     if (!guideMemory.finale) {
       saveGuide({ ...guideMemory, finale: true });
-      if (guideMoved) void gatherPips().then(() => {
-        hideBuddy();
-        showFinale();
-      });
-      else hideBuddy();
+      hideBuddy();
+      if (guideMoved) showFinale();
     } else hideBuddy();
     renderNextStep();
     return;
@@ -1010,6 +1006,12 @@ function presentGuide(fresh: boolean): void {
   }
   const view = stepView(next.id);
   const index = plan.indexOf(next);
+  // The gift banner, with its ring, is the call to action: no bubble beside it.
+  if (next.id === 'gift' && onTab('journal') && !els.giftOffer.hidden) {
+    hideBuddy();
+    pointAt(view, fresh);
+    return;
+  }
   showStep(view, fresh, `Step ${index + 1} of ${plan.length}: ${GUIDE_TEXT[next.id].label}. ${view.line}`);
 }
 
@@ -1019,10 +1021,7 @@ const reducedMotion = (): boolean => matchMedia('(prefers-reduced-motion: reduce
 function celebrateStep(id: GuideId): void {
   sound.tap();
   haptic(12);
-  if (id === 'name') {
-    const name = puzzle.myName ?? puzzle.nickname?.name;
-    if (name) nameTag(name);
-  }
+  if (id === 'name') nameTag();
 }
 
 /** The button in the bubble: go where the step happens. */
@@ -1434,7 +1433,7 @@ function renderPlaceVote(): void {
   els.placeCopy.replaceChildren(
     ...(mine
       ? ['You picked ', h('strong', { text: mine }), `. Changed your mind? Tap another until ${arrivalLabel()}, when the most votes win.`]
-      : [`Where should the next nookling hide? Picks here count with the Place: replies in the comments; most votes at ${arrivalLabel()} wins.`])
+      : [`Pick where tomorrow's nookling hides. Most votes by ${arrivalLabel()} wins.`])
   );
   els.placeChips.classList.toggle('has-pick', Boolean(mine));
   els.placeChips.replaceChildren(
@@ -1473,7 +1472,7 @@ async function pickPlace(place: string): Promise<void> {
     renderGuide();
     haptic([10, 30, 10]);
     sound.tap();
-    setStatus(`You picked ${chosen} for tomorrow. Your pick counts with the Place: replies; most votes at ${arrivalLabel()} wins.`);
+    setStatus(`You picked ${chosen} for tomorrow. Most votes by ${arrivalLabel()} wins.`);
   } catch (error) {
     els.placeError.hidden = false;
     els.placeError.textContent = error instanceof Error ? error.message : 'Could not pick a place right now.';
@@ -1723,6 +1722,9 @@ async function offer(): Promise<void> {
   busy = true;
   renderBasket();
   setStatus('You hold out your offering...');
+  // While the nookling reacts, the coach steps back and nothing is ringed;
+  // it returns to read the marks with you once they land.
+  if (coachShown) hideCoach();
   try {
     const reply = await api('/offer', { method: 'POST', body: JSON.stringify({ offer: offered }) });
     if (!isRecord(reply) || !isOfferResult(reply.result) || !isPlayerGame(reply.game) || !isStats(reply.stats) || !isHedge(reply.hedge)) {
@@ -1931,7 +1933,12 @@ function showFinish(befriended: boolean): void {
   $('#finish-kicker').textContent = befriended ? 'NEW FRIEND' : 'SPOTTED';
   els.finish.classList.toggle('is-spotted', !befriended);
   els.finish.dataset.rarity = creature.rarity;
-  $('#finish-art').replaceChildren(gridCanvas(creatureGrid(creature, befriended ? 'loves' : 'idle'), 3, creature.name));
+  // A friend shines: a few pixel sparkles twinkle around it, more for the rarer ones.
+  const sparkles = befriended ? { common: 3, uncommon: 4, rare: 5, legendary: 7 }[creature.rarity] : 0;
+  $('#finish-art').replaceChildren(
+    gridCanvas(creatureGrid(creature, befriended ? 'loves' : 'idle'), 3, creature.name),
+    ...Array.from({ length: sparkles }, () => h('span', { className: 'finish-sparkle', attrs: { 'aria-hidden': 'true' } }))
+  );
   $('#finish-title').textContent = befriended ? `${todayName()} is your friend!` : `${todayName()} slipped away`;
   const sub = $('#finish-sub');
   sub.classList.remove('answer-line');
@@ -2721,11 +2728,27 @@ function shortDate(date: string): string {
   return name && day ? `${name} ${day}` : date;
 }
 
+/** What Home last drew, so a visit that changed nothing redraws nothing. */
+let journalDrawn = '';
+
+/**
+ * Home stays on screen while it refreshes: the last drawing stays put and
+ * the cards change only if the journal did. The very first visit shows a
+ * soft skeleton (three dashed cards) until the journal arrives.
+ */
 async function loadJournal(): Promise<void> {
-  els.journal.replaceChildren();
   els.journalBadge.hidden = true;
+  if (!journalDrawn && !els.journal.querySelector('.card-skeleton')) {
+    els.journal.replaceChildren(...[0, 1, 2].map(() => h('div', { className: 'card card-empty card-skeleton', attrs: { 'aria-hidden': 'true' } })));
+  }
+  if (journalDrawn) homeScene?.start();
   try {
     const entries = await fetchJournal();
+    const drawn = JSON.stringify([entries, welcomeEntries, yard, subGuide.length, arrivalLabel()]);
+    const fresh = drawn !== journalDrawn;
+    const first = !journalDrawn;
+    journalDrawn = drawn;
+    const cards = document.createDocumentFragment();
     const friends = entries.filter((entry) => entry.befriended).length;
     // Welcome friends bring their places along, so a new atlas isn't empty.
     const placed = [...entries, ...welcomeEntries.filter((entry) => !entries.some((own) => own.seed === entry.seed))];
@@ -2747,7 +2770,7 @@ async function loadJournal(): Promise<void> {
     );
     entries.forEach((entry, index) => {
       const { creature, place } = generateDay(entry.seed);
-      els.journal.append(
+      cards.append(
         h(
           'button',
           {
@@ -2774,7 +2797,7 @@ async function loadJournal(): Promise<void> {
     // Welcome friends follow your own cards, stamped so they never pass for yours.
     for (const entry of welcomeEntries) {
       const { creature, place } = generateDay(entry.seed);
-      els.journal.append(
+      cards.append(
         h('div', { className: `card card-welcome card-${creature.rarity}`, style: { '--card-ground': place.ground }, attrs: { 'data-rarity': creature.rarity } }, [
           gridCanvas(dressedGrid(creature, 'idle', wornBy(entry.seed)), 2, creature.name),
           h('span', { className: 'card-name', text: creature.name }),
@@ -2785,13 +2808,20 @@ async function loadJournal(): Promise<void> {
     }
     renderFieldGuide(entries);
     // One open slot says when the next card can arrive.
-    els.journal.append(
+    cards.append(
       h('div', { className: 'card card-empty' }, [
         h('span', { className: 'card-name', text: '?' }),
         h('span', { className: 'card-meta', text: `Next nookling at ${arrivalLabel()}` }),
       ])
     );
+    if (fresh) {
+      // Only the first drawing sticks its cards on one by one; a refresh swaps them quietly.
+      els.journal.classList.toggle('is-refresh', !first);
+      els.journal.replaceChildren(cards);
+    }
   } catch (error) {
+    journalDrawn = '';
+    els.journal.replaceChildren();
     renderHome([]);
     els.homeCaption.textContent = 'Your friends are safe. Tap Home again to call them back.';
     els.journalIntro.textContent = `${error instanceof Error ? error.message : 'Could not open your home.'} Tap Home again to retry.`;
