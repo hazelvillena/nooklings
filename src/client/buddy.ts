@@ -375,8 +375,26 @@ function place(): void {
       rect.top - gap - height,
     ],
   ];
+  // Never over what it points at: the target (and the spot pointed at)
+  // plus a margin stays clear, or the next side is tried.
+  // A pointed spot (a keepsake in the yard) only needs itself kept clear.
+  const keepClear = [view?.point ? undefined : view?.target?.getBoundingClientRect(), rect].filter(
+    (box): box is DOMRect => Boolean(box && box.width)
+  );
+  const covers = (x: number, y: number) =>
+    keepClear.some(
+      (box) =>
+        x < box.right + 8 &&
+        x + width > box.left - 8 &&
+        y < box.bottom + 8 &&
+        y + height > box.top - 8
+    );
   const fits = ([, x, y]: [string, number, number]) =>
-    x >= 8 && y >= 8 && x + width <= vw - 8 && y + height <= vh - 8;
+    x >= 8 &&
+    y >= 8 &&
+    x + width <= vw - 8 &&
+    y + height <= vh - 8 &&
+    !covers(x, y);
   const preferred = view?.prefer;
   if (preferred)
     options.sort(
