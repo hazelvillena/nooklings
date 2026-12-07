@@ -878,8 +878,8 @@ function stepView(id: GuideId): BuddyView {
     if (!onTab('journal')) return { ...base, action: text.action, target: tab('journal'), prefer: 'below' };
     const box = els.giftChoices.querySelector<HTMLElement>('.gift-box, .gift-choice') ?? undefined;
     if (els.giftOffer.hidden) return { ...base, target: els.yard };
-    // Wide screens: under the gift banner, never over the garden beside it.
-    return { ...base, target: els.giftOffer, prefer: 'below', ...(box ? { focus: box } : {}) };
+    // Wide screens: in a gap under the gift banner, over neither the garden nor a control.
+    return { ...base, target: els.giftOffer, prefer: 'below', room: true, ...(box ? { focus: box } : {}) };
   }
   if (id === 'place') {
     if (!onTab('journal')) return { ...base, action: text.action, target: tab('journal'), prefer: 'below' };
