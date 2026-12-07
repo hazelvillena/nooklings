@@ -20,13 +20,13 @@ Today's nookling becomes the guide for the rest of the day, one step at a time, 
 
 ### The first visit
 
-A first visit no longer opens How to play. The scene's status bar becomes the coach, in the same footprint, so the hideout and nookling stay in view: small pips, the nookling as a silhouette (it is still hiding), one line and Later in one row. The spotlight and paw coach one round by doing:
+A first visit opens with the two-card welcome (How to play, then Play together: a new nookling every day, tips, the sub goal), because players said it was the easiest way in. When it closes, the scene's status bar becomes the coach, in the same footprint, so the hideout and nookling stay in view: small pips, the nookling as a silhouette (it is still hiding), one line and Later in one row. The spotlight and paw coach one round by doing:
 
 1. **Pick:** "Read my clue, then tap 3 lures in order." The field note and lures are lit; the empty spots call out 1, 2, 3 as you pick. A twist day leads with its rule in one line ("Today only: 4 spots.").
 2. **Offer:** "Offer them!" on the Offer button (wide screens add the keys: 1-8 pick, Enter offers).
 3. **Read:** the paw points at the offer's marks, and the line names only the marks that happened ("Keep the hearts, swap the z.") and offers left. The next lure tap ends it, and How to play counts as seen.
 
-Later skips all of it. Returning players never see it (twist days still reopen How to play once for them). When tips unlock, a bubble says so once, beside the tips row. Naming, Home, the sub goal and the arrival time are taught where they happen, so How to play's second page is reference only, behind **?**. The rules are in `shared/coach.ts`, tested.
+Later skips all of it. Returning players never see it (twist days still reopen How to play once for them). When tips unlock, a bubble says so once, beside the tips row. Naming, Home, the sub goal and the arrival time are taught where they happen, and the welcome is reachable again behind **?**. The rules are in `shared/coach.ts`, tested.
 
 ## Consequences
 

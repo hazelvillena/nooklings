@@ -915,6 +915,29 @@
   width: 100%;
 }
 
+/* Logged out: keep today's friend by signing in, where Share would be. */
+.guest-keep {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+  text-align: center;
+}
+
+/* Naming, the place vote and tips are for signed-in players; the sub goal and everyone's numbers stay. */
+.is-guest #fold-name,
+.is-guest #place-vote,
+.is-guest #more-help,
+.is-guest #journal-badge {
+  display: none;
+}
+
+.guest-keep[hidden],
+.share-box[hidden] {
+  display: none;
+}
+
 .share-box .share-link {
   align-self: center;
   margin: 0;

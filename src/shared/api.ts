@@ -94,6 +94,8 @@ export type PuzzleResponse = {
   placeVote: PlaceVote | null;
   /** The thread's top comments right now, once you've finished; spoilers hidden. */
   quotes?: ThreadQuote[];
+  /** Logged out: the round plays, and signing in keeps it (ADR 0037). */
+  guest?: boolean;
 };
 
 /** Tomorrow's place, picked by "Place: X" replies under the pinned comment. */

@@ -1,4 +1,4 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { context, reddit } from '@devvit/web/server';
 import { redis } from '@devvit/web/server';
 import {
@@ -74,6 +74,61 @@ async function requireIds(): Promise<{ postId: string; userId: string } | undefi
   return { postId: await playablePostId(postId), userId };
 }
 
+/** A logged-out visitor's own id, made on their device and sent as ?g= (ADR 0037). */
+function guestIdFrom(c: Context): string | undefined {
+  const raw = c.req.query('g') ?? '';
+  return /^[a-z0-9]{12,40}$/.test(raw) ? raw : undefined;
+}
+
+/**
+ * Who plays today's round: a signed-in player, or a logged-out guest. Guests
+ * play the whole round, but nothing they do touches the sub's shared stats,
+ * hedge, goal or comments; signing in keeps their round (see claimGuestGame).
+ * Without a guest id, a logged-out visitor can still look (the feed card).
+ */
+async function requirePlayer(
+  c: Context,
+  needsId: boolean
+): Promise<{ postId: string; userId: string; guest: boolean; guestId?: string } | undefined> {
+  const { postId, userId } = context;
+  if (!postId) return undefined;
+  const playable = await playablePostId(postId);
+  const guestId = guestIdFrom(c);
+  if (userId) return { postId: playable, userId, guest: false, ...(guestId ? { guestId } : {}) };
+  if (!guestId) return needsId ? undefined : { postId: playable, userId: 'guest:none', guest: true };
+  return { postId: playable, userId: `guest:${guestId}`, guest: true, guestId };
+}
+
+/** Guest games are kept a few days, long enough to sign in and keep the round. */
+const GUEST_GAME_TTL_SECONDS = 3 * 24 * 60 * 60;
+
+/** A finished round counts for the player: the sub's stats, the goal, their journal, streak and flair. */
+async function settleFinish(postId: string, seed: string, date: string, userId: string, game: PlayerGame): Promise<number> {
+  const tries = game.rows.length;
+  const reachedGoal = await recordFinish(postId, seed, game.befriended, tries);
+  if (reachedGoal) await announceGoal(postId, await reddit.getCurrentUsername().catch(() => undefined));
+  // Misses still go in the journal as "spotted", so every day adds a page.
+  await addToJournal(userId, { seed, date, tries, befriended: game.befriended });
+  let streak = await getStreak(userId, date);
+  if (game.befriended && !(await isDemoPost(postId))) streak = await bumpStreak(userId, date);
+  if (game.befriended) await refreshFlair(userId);
+  return streak;
+}
+
+/**
+ * Just signed in after playing as a guest: the round moves to the account,
+ * unless the account already played this post. A finished round then counts
+ * as if it had been played signed in.
+ */
+async function claimGuestGame(postId: string, userId: string, guestId: string, date: string, seed: string): Promise<void> {
+  const [mine, theirs] = await Promise.all([getGame(postId, userId), getGame(postId, `guest:${guestId}`)]);
+  if (mine.rows.length > 0 || theirs.rows.length === 0) return;
+  await saveGame(postId, userId, theirs);
+  await redis.del(keys.game(postId, `guest:${guestId}`));
+  for (const row of theirs.rows) await dropIntoHedge(postId, row);
+  if (theirs.finished) await settleFinish(postId, seed, date, userId, theirs);
+}
+
 function isDailySeed(seed: string): boolean {
   return seedDate(seed) !== undefined;
 }
@@ -99,14 +154,15 @@ async function backfillPostData(postId: string, date: string, seed: string): Pro
 }
 
 api.get('/puzzle', async (c) => {
-  const ids = await requireIds();
-  if (!ids) return c.json({ error: 'Sign in and open Nooklings from its post to play.' }, 401);
+  const ids = await requirePlayer(c, false);
+  if (!ids) return c.json({ error: 'Open Nooklings from its post to play.' }, 401);
   if (!(await loadAnswerSalt())) return c.json({ error: 'Nooklings is still being set up here. Try again in a few minutes.' }, 503);
-  const { postId, userId } = ids;
+  const { postId, userId, guest } = ids;
 
   const seed = await getPostSeed(postId);
-  const [date, game, stats, hedge, noteLeft] = await Promise.all([
-    getPostDate(postId),
+  const date = await getPostDate(postId);
+  if (!guest && ids.guestId) await claimGuestGame(postId, userId, ids.guestId, date, seed);
+  const [game, stats, hedge, noteLeft] = await Promise.all([
     getGame(postId, userId),
     getStats(postId, triesFor(seed)),
     getHedge(postId),
@@ -155,15 +211,16 @@ api.get('/puzzle', async (c) => {
     shared: Boolean(shared),
     sharedUrl: shared && shared.startsWith('t1_') ? commentUrl(postId, shared, subreddit) : '',
     ...(game.finished && !game.befriended ? { answer: getAnswer(seed) } : {}),
+    ...(guest ? { guest: true } : {}),
   };
   return c.json(response);
 });
 
 api.post('/offer', async (c) => {
-  const ids = await requireIds();
-  if (!ids) return c.json({ error: 'Sign in to play.' }, 401);
+  const ids = await requirePlayer(c, true);
+  if (!ids) return c.json({ error: 'Open Nooklings from its post to play.' }, 401);
   if (!(await loadAnswerSalt())) return c.json({ error: 'Nooklings is still being set up here. Try again in a few minutes.' }, 503);
-  const { postId, userId } = ids;
+  const { postId, userId, guest } = ids;
 
   const body: unknown = await c.req.json();
   const offer: unknown = typeof body === 'object' && body !== null ? Reflect.get(body, 'offer') : undefined;
@@ -183,17 +240,15 @@ api.post('/offer', async (c) => {
     finished: result.befriended || tries >= triesFor(seed),
   };
   await saveGame(postId, userId, updated);
-  await dropIntoHedge(postId, result);
-
-  let streak = await getStreak(userId, date);
-  if (updated.finished) {
-    const reachedGoal = await recordFinish(postId, seed, updated.befriended, tries);
-    if (reachedGoal) await announceGoal(postId, await reddit.getCurrentUsername().catch(() => undefined));
-    // Misses still go in the journal as "spotted", so every day adds a page.
-    await addToJournal(userId, { seed, date, tries, befriended: updated.befriended });
-    if (updated.befriended && !(await isDemoPost(postId))) streak = await bumpStreak(userId, date);
-    if (updated.befriended) await refreshFlair(userId);
+  // A guest's round is theirs alone until they sign in and keep it.
+  if (guest) {
+    await redis.expire(keys.game(postId, userId), GUEST_GAME_TTL_SECONDS);
+  } else {
+    await dropIntoHedge(postId, result);
   }
+
+  let streak = guest ? 0 : await getStreak(userId, date);
+  if (updated.finished && !guest) streak = await settleFinish(postId, seed, date, userId, updated);
 
   const [stats, hedge, goal] = await Promise.all([getStats(postId, triesFor(seed)), getHedge(postId), getGoal(postId, seed)]);
   // Once it's over without a friend, say what it wanted: no sour ending.
@@ -204,8 +259,8 @@ api.post('/offer', async (c) => {
 });
 
 api.get('/notes', async (c) => {
-  const ids = await requireIds();
-  if (!ids) return c.json({ error: 'Sign in to read notes.' }, 401);
+  const ids = await requirePlayer(c, false);
+  if (!ids) return c.json({ error: 'Open Nooklings from its post to read tips.' }, 401);
   const game = await getGame(ids.postId, ids.userId);
   // Tips help the stuck, not the fresh: they unlock with 2 offers to go.
   const seed = await getPostSeed(ids.postId);

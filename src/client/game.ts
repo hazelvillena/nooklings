@@ -65,7 +65,7 @@ import {
   type Wearable,
   type Yard,
 } from '../shared/nooklings';
-import { exitExpandedMode, navigateTo } from '@devvit/web/client';
+import { exitExpandedMode, navigateTo, showLoginPrompt } from '@devvit/web/client';
 import { creatureGrid, gridCanvas, lureGrid, silhouette, type Grid } from './pixels';
 import { Scene } from './scene';
 import { atlasSummary, placePicture, renderAtlas } from './atlas';
@@ -209,10 +209,57 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/**
+ * Logged-out visitors play as a guest: an id made on this device rides along
+ * as ?g=, and signing in keeps the round (ADR 0037). A signed-in visit drops it.
+ */
+const GUEST_KEY = 'nooklings:guest';
+let guestMemory = '';
+
+function guestId(): string {
+  try {
+    const stored = window.localStorage.getItem(GUEST_KEY);
+    if (stored && /^[a-z0-9]{12,40}$/.test(stored)) return stored;
+  } catch {
+    // Private mode: keep it for this visit.
+  }
+  if (!guestMemory) {
+    const bytes = new Uint8Array(12);
+    crypto.getRandomValues(bytes);
+    guestMemory = Array.from(bytes, (byte) => byte.toString(36).padStart(2, '0')).join('').slice(0, 24);
+    try {
+      window.localStorage.setItem(GUEST_KEY, guestMemory);
+    } catch {
+      // Private mode: this visit only.
+    }
+  }
+  return guestMemory;
+}
+
+function forgetGuest(): void {
+  try {
+    window.localStorage.removeItem(GUEST_KEY);
+  } catch {
+    // Nothing kept.
+  }
+}
+
+/** Playing logged out: the round plays, and the rest of the day asks to sign in. */
+function isGuest(): boolean {
+  return puzzle.guest === true;
+}
+
+/** Reddit's sign-in; the page comes back signed in and the round is kept. */
+function signIn(): void {
+  journeys.signInAsked();
+  showLoginPrompt();
+}
+
 async function api(path: string, init?: RequestInit): Promise<unknown> {
   let response: Response;
+  const withGuest = `${path}${path.includes('?') ? '&' : '?'}g=${guestId()}`;
   try {
-    response = await fetch(`/api${path}`, {
+    response = await fetch(`/api${withGuest}`, {
       ...init,
       headers: { 'content-type': 'application/json', ...(init?.headers ?? {}) },
     });
@@ -648,6 +695,7 @@ function renderResult(celebrate = false): void {
   els.answerLine.hidden = game.befriended || !answer;
   if (!game.befriended && answer) answerCards(els.answerLine, answer, 3);
   renderShare();
+  renderGuestKeep();
   const stats = puzzle.stats;
   const streak = puzzle.streak > 1 ? ` ${puzzle.streak}-day streak!` : '';
   if (game.befriended) {
@@ -655,7 +703,7 @@ function renderResult(celebrate = false): void {
     els.resultCopy.textContent = `In ${game.rows.length} of ${maxTries()} offers.${streak}`;
   } else {
     els.resultTitle.textContent = `${todayName()} slipped away`;
-    els.resultCopy.textContent = 'Saved in Home as spotted. Tomorrow brings a new one.';
+    els.resultCopy.textContent = isGuest() ? 'Tomorrow brings a new one.' : 'Saved in Home as spotted. Tomorrow brings a new one.';
   }
 
   // One row per offer count, then X for visitors it never trusted.
@@ -696,6 +744,18 @@ function renderResult(celebrate = false): void {
   renderGuide();
   const friends = shareOf(stats.befriended, stats.players);
   $('#everyone-state').textContent = stats.players ? `${friends}% made friends` : '';
+}
+
+/** Logged out: one clear way to keep today's friend, in place of sharing. */
+function renderGuestKeep(): void {
+  const guest = isGuest();
+  $('#guest-keep').hidden = !guest;
+  $('.share-box').hidden = guest;
+  if (!guest) return;
+  $('#guest-copy').textContent = game.befriended
+    ? `Sign in to keep ${todayName()}, open its gift, name it and leave a tip. Your round comes with you.`
+    : 'Sign in to save today in your Home and start a streak tomorrow. Your round comes with you.';
+  $('#guest-sign-in').textContent = game.befriended ? `Sign in to keep ${todayName()}` : 'Sign in to save today';
 }
 
 /** Real players who shared a win today, from their replies under the pinned comment. */
@@ -839,6 +899,11 @@ function stepView(id: GuideId): BuddyView {
  * the next one is shown a moment later. `fresh` brings the step into view.
  */
 function renderGuide(fresh = false): void {
+  // Guests keep their round by signing in; the day's steps wait until then.
+  if (isGuest()) {
+    if (game.finished) hideBuddy();
+    return;
+  }
   const plan = todayPlan();
   for (const step of plan) {
     const selector = foldFor[step.id];
@@ -978,15 +1043,17 @@ function placeTodayGift(dropIn = false): void {
 /* The first round -------------------------------------------------------- */
 
 /**
- * A first visit learns by playing, not from a rules window: the hidden
- * nookling peeks from a bubble and coaches one round (pick, offer, read the
- * marks). Returning players never see it; How to play stays behind "?".
+ * A first visit reads the two-card welcome, then learns by playing: the
+ * hidden nookling coaches one round (pick, offer, read the marks).
+ * Returning players never see it; How to play stays behind "?".
  */
 let coachFirst = false;
 let coachSkipped = false;
 /** The first offer's marks are up, until the next lure tap. */
 let coachReading = false;
 let coachShown = false;
+/** A first visit's welcome card is open; the coach starts when it closes. */
+let coachAfterIntro = false;
 const TIPS_NUDGED_KEY = 'nooklings:tips-nudged';
 let tipsNudge = false;
 
@@ -1435,7 +1502,7 @@ function untilNext(now = new Date()): string {
 let countdownTimer: number | undefined;
 
 function renderNextStep(): void {
-  const canJoin = puzzle.subreddit !== '' && !puzzle.joined;
+  const canJoin = puzzle.subreddit !== '' && !puzzle.joined && !isGuest();
   els.joinButton.hidden = !canJoin;
   els.joinButton.textContent = `Join r/${puzzle.subreddit}`;
   const paint = () => {
@@ -1539,7 +1606,17 @@ function advanceIntro(): void {
 }
 
 function closeIntro(): void {
-  els.intro.close();
+  if (els.intro.open) els.intro.close();
+  // The welcome on a first visit hands over to the coached round. The coach
+  // marks How to play as seen once that round is over (or on Later).
+  if (coachAfterIntro) {
+    coachAfterIntro = false;
+    if (coachFirst && !game.finished && game.rows.length === 0) {
+      renderCoach(true);
+      return;
+    }
+  }
+  if (coachFirst) return;
   try {
     window.localStorage.setItem(INTRO_SEEN_KEY, '1');
   } catch {
@@ -1727,6 +1804,8 @@ async function offer(): Promise<void> {
 /** Ribbons for what today added to the collections. */
 async function renderRibbons(): Promise<void> {
   els.revealRibbons.replaceChildren();
+  // A guest's collection starts when they sign in.
+  if (isGuest()) return;
   const entries = await fetchJournal().catch(() => []);
   const found = discoveriesFor(
     puzzle.seed,
@@ -1850,14 +1929,15 @@ function showFinish(befriended: boolean): void {
   const gift = $<HTMLButtonElement>('#finish-gift');
   const share = $<HTMLButtonElement>('#finish-share');
   const giftWaiting = befriended && !yard[puzzle.seed];
-  gift.hidden = !giftWaiting;
-  gift.textContent = `Open ${todayName()}'s gift`;
-  share.hidden = puzzle.shared;
+  gift.hidden = !giftWaiting && !isGuest();
+  gift.textContent = isGuest() ? (befriended ? `Sign in to keep ${todayName()}` : 'Sign in to save today') : `Open ${todayName()}'s gift`;
+  share.hidden = puzzle.shared || isGuest();
+  if (isGuest()) goalLine.hidden = !goal.met;
   share.classList.toggle('button-primary', !giftWaiting);
   // The guide waits until this window closes.
   hideBuddy();
   if (!els.finish.open) els.finish.showModal();
-  (giftWaiting ? gift : puzzle.shared ? $<HTMLButtonElement>('#finish-close') : share).focus();
+  (giftWaiting || isGuest() ? gift : puzzle.shared ? $<HTMLButtonElement>('#finish-close') : share).focus();
 }
 
 /** Go to Home with today's gift choice open and in view. */
@@ -1882,6 +1962,7 @@ function openGift(): void {
 let yardLoaded = false;
 let journalLoading: Promise<unknown> | undefined;
 async function syncTodayGift(): Promise<void> {
+  if (isGuest()) return;
   if (game.befriended && !yardLoaded) {
     journalLoading ??= fetchJournal().catch(() => []);
     await journalLoading;
@@ -1904,9 +1985,13 @@ function closeFinish(): void {
 function finishDay(befriended: boolean): void {
   newFriendSeed = puzzle.seed;
   setStatus(
-    befriended
-      ? `${todayName()} moved in, with a gift for you.`
-      : `${todayName()} slipped away. It's saved as spotted.`
+    isGuest()
+      ? befriended
+        ? `${todayName()} trusts you! Sign in to keep it.`
+        : `${todayName()} slipped away. Tomorrow brings a new one.`
+      : befriended
+        ? `${todayName()} moved in, with a gift for you.`
+        : `${todayName()} slipped away. It's saved as spotted.`
   );
   if (befriended) {
     setHomeDot(true);
@@ -1988,6 +2073,10 @@ function noteItem(note: PublicNote, index: number): HTMLLIElement {
   });
   // A second tap takes the heart back.
   like.addEventListener('click', async () => {
+    if (isGuest()) {
+      signIn();
+      return;
+    }
     const liked = like.getAttribute('aria-pressed') === 'true';
     try {
       const reply = await api(`/notes/${encodeURIComponent(note.id)}/like`, { method: liked ? 'DELETE' : 'POST' });
@@ -2881,6 +2970,11 @@ function placeHomeStage(): void {
 let placeLabel = '';
 
 function showTab(name: TabName): void {
+  // Home is yours once you sign in.
+  if (name === 'journal' && isGuest()) {
+    signIn();
+    return;
+  }
   for (const tab of TABS) {
     $(`#tab-${tab}`).setAttribute('aria-selected', String(tab === name));
     $(`#panel-${tab}`).hidden = tab !== name;
@@ -2939,7 +3033,8 @@ function bindControls(): void {
   $('#intro-close').addEventListener('click', closeIntro);
   $('#finish-x').addEventListener('click', closeFinish);
   $('#finish-close').addEventListener('click', closeFinish);
-  $('#finish-gift').addEventListener('click', openGift);
+  $('#finish-gift').addEventListener('click', () => (isGuest() ? signIn() : openGift()));
+  $('#guest-sign-in').addEventListener('click', signIn);
   // One bubble, two guides: the first round's coach while you play, the day's guide after.
   onBuddy({
     go: () => {
@@ -3043,6 +3138,8 @@ async function start(): Promise<void> {
     if (!isPuzzle(reply)) throw new Error('The woods answered in riddles. Reload to try again.');
     puzzle = reply;
     game = reply.game;
+    document.body.classList.toggle('is-guest', isGuest());
+    if (!isGuest()) forgetGuest();
     today = generateDay(puzzle.seed);
     const { creature, place, hideout } = today;
     applyTheme(place, creature);
@@ -3083,11 +3180,14 @@ async function start(): Promise<void> {
     } catch {
       // Private mode: the badge and status still say it.
     }
-    // A first visit is coached by playing; returning players get How to play
-    // once on twist days, so the changed rule is never a surprise.
+    // A first visit opens with the two-card welcome, then the nookling coaches
+    // one round by playing. Returning players get How to play once on twist
+    // days, so the changed rule is never a surprise.
     coachFirst = !hasSeenIntro() && !game.finished && game.rows.length === 0;
-    if (coachFirst) renderCoach(true);
-    else if (!twistSeen && !game.finished) showIntro();
+    if (coachFirst) {
+      coachAfterIntro = true;
+      showIntro();
+    } else if (!twistSeen && !game.finished) showIntro();
     journeys.appReady();
     if (!game.finished) journeys.start();
   } catch (error) {
