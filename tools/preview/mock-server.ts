@@ -36,7 +36,7 @@ async function readBody(request: IncomingMessage): Promise<unknown> {
 createServer(async (request, response) => {
   const url = new URL(request.url ?? '/', `http://localhost:${port}`);
   if (url.pathname.startsWith('/api/')) {
-    const reply = api.handle(request.method ?? 'GET', url.pathname, await readBody(request));
+    const reply = api.handle(request.method ?? 'GET', url.pathname, await readBody(request), Number(url.searchParams.get('visitor') ?? 0));
     response.writeHead(reply.status, { 'content-type': 'application/json' });
     response.end(JSON.stringify(reply.body));
     return;

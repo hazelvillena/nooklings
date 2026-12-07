@@ -15,6 +15,7 @@ import {
   triesFor,
   twistFor,
   TWISTS,
+  VISITORS_PER_DAY,
   arrivalLabel,
   seedDate,
   specialDay,
@@ -72,7 +73,7 @@ import { atlasSummary, placePicture, renderAtlas } from './atlas';
 import { HomeScene, type Friend, type Keepsake } from './home';
 import { dressedGrid, giftGrid } from './decor';
 import { iconGrid, type FactIcon } from './icons';
-import { cheer, gatherPips, hideBuddy, nameTag, onBuddy, pointAt, renderPips, setBuddy, showStep, stopPointing, type BuddyView } from './buddy';
+import { cheer, hideBuddy, nameTag, onBuddy, pointAt, renderPips, setBuddy, showStep, stopPointing, type BuddyView } from './buddy';
 import {
   currentStep,
   emptyGuideMemory,
@@ -267,6 +268,91 @@ function forgetAfterReset(reset: { at: number; all: boolean } | undefined, seed:
   }
 }
 
+/* Visitors ----------------------------------------------------------- */
+
+/**
+ * Visitors: two passing nooklings a day, met after today's round, just for
+ * fun (ADR 0038). Which one you're with survives the reload that opens it.
+ */
+const VISITOR_KEY = 'nooklings:visitor';
+
+function readVisitor(): number {
+  let raw = new URLSearchParams(window.location.hash.slice(1)).get('visitor') ?? '';
+  try {
+    // Read once: a later reload or reopening the post lands on today again.
+    raw ||= window.sessionStorage.getItem(VISITOR_KEY) ?? '';
+    window.sessionStorage.removeItem(VISITOR_KEY);
+  } catch {
+    // The hash still has it.
+  }
+  const visitor = Number(raw);
+  return visitor === 1 || visitor === 2 ? visitor : 0;
+}
+
+let visitorRound = readVisitor();
+
+/** Open a visitor (1 or 2), or today's nookling again (0): a soft fade, then a fresh load. */
+function goVisitor(visitor: number): void {
+  try {
+    if (visitor) window.sessionStorage.setItem(VISITOR_KEY, String(visitor));
+    else window.sessionStorage.removeItem(VISITOR_KEY);
+  } catch {
+    // The hash carries it.
+  }
+  const hash = visitor ? `#visitor=${visitor}` : '';
+  document.body.classList.add('is-leaving');
+  window.setTimeout(() => {
+    if (window.location.hash !== hash) window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${hash}`);
+    window.location.reload();
+  }, reducedMotion() ? 0 : 220);
+}
+
+function isVisitor(): boolean {
+  return Boolean(puzzle.visitor);
+}
+
+/** Visitor words over the result and the end window: they wave goodbye and count toward nothing. */
+function renderVisitorResult(): void {
+  const invite = $('#visitor-invite');
+  const go = $<HTMLButtonElement>('#visitor-go');
+  const back = $<HTMLButtonElement>('#visitor-back');
+  if (!isVisitor()) {
+    // Today's round is done: invite the first visitor not yet met.
+    invite.hidden = !game.finished;
+    go.textContent = 'Meet a visitor';
+    back.hidden = true;
+    return;
+  }
+  const next = (puzzle.visitor ?? 0) < 2;
+  invite.hidden = false;
+  $('#visitor-copy').textContent = next ? 'One more visitor is around today.' : "That's everyone for today. A new nookling arrives at " + arrivalLabel() + '.';
+  go.hidden = !next;
+  go.textContent = 'Meet the next visitor';
+  back.hidden = false;
+  $('.share-box').hidden = true;
+  $('#naming').hidden = true;
+  $('#guest-keep').hidden = true;
+  els.resultTitle.textContent = game.befriended ? `${todayName()} waves hello!` : `${todayName()} wandered off`;
+  els.resultCopy.textContent = game.befriended ? "Visitors don't stay, but you made its evening." : "Visitors don't stay. Tomorrow's nookling arrives at " + arrivalLabel() + '.';
+  els.revealKicker.textContent = 'VISITOR';
+  els.revealStamp.textContent = game.befriended ? 'HELLO' : 'BYE';
+  els.revealRibbons.hidden = true;
+}
+
+function renderVisitorFinish(): void {
+  if (!isVisitor()) return;
+  const next = (puzzle.visitor ?? 0) < 2;
+  $('#finish-kicker').textContent = 'VISITOR';
+  $('#finish-title').textContent = game.befriended ? `${todayName()} waves hello!` : `${todayName()} wandered off`;
+  $('#finish-stats').hidden = true;
+  $('#finish-goal').hidden = true;
+  $('#finish-share').hidden = true;
+  const gift = $<HTMLButtonElement>('#finish-gift');
+  gift.hidden = false;
+  gift.textContent = next ? 'Meet the next visitor' : "Back to today's nookling";
+  gift.dataset.visitor = next ? '2' : '0';
+}
+
 /** Playing logged out: the round plays, and the rest of the day asks to sign in. */
 function isGuest(): boolean {
   return puzzle.guest === true;
@@ -280,7 +366,7 @@ function signIn(): void {
 
 async function api(path: string, init?: RequestInit): Promise<unknown> {
   let response: Response;
-  const withGuest = `${path}${path.includes('?') ? '&' : '?'}g=${guestId()}`;
+  const withGuest = `${path}${path.includes('?') ? '&' : '?'}g=${guestId()}${visitorRound ? `&visitor=${visitorRound}` : ''}`;
   try {
     response = await fetch(`/api${withGuest}`, {
       ...init,
@@ -450,7 +536,8 @@ function renderTwist(): void {
   const { name, rule, short, tag, tip: twistTip } = TWISTS[twist];
   badge.hidden = false;
   // Narrow phones show the short tag; the full name and rule are a tap on ? away.
-  badge.replaceChildren(h('span', { className: 'twist-full', text: name }), h('span', { className: 'twist-tag', text: tag }));
+  // A visitor's twist isn't the weekday's, so it goes by its plain tag.
+  badge.replaceChildren(h('span', { className: 'twist-full', text: puzzle.visitor ? tag : name }), h('span', { className: 'twist-tag', text: tag }));
   badge.title = rule;
   note.hidden = false;
   $('#intro-twist-name').textContent = name;
@@ -464,7 +551,7 @@ function renderTwist(): void {
   if (twist === 'whisper') {
     els.legend.replaceChildren(
       h('span', { className: 'legend-item' }, [h('span', { className: 'mark mark-loves', text: '♥' }), ' right spot']),
-      h('span', { className: 'legend-item' }, [h('span', { className: 'mark mark-hush', text: '·' }), ' not a heart (whisper day)']),
+      h('span', { className: 'legend-item' }, [h('span', { className: 'mark mark-hush', text: '·' }), puzzle.visitor ? ' not a heart' : ' not a heart (whisper day)']),
     );
   }
 }
@@ -728,8 +815,9 @@ function renderResult(celebrate = false): void {
     els.resultTitle.textContent = `${todayName()} slipped away`;
     els.resultCopy.textContent = isGuest() ? 'Tomorrow brings a new one.' : 'Saved in Home as spotted. Tomorrow brings a new one.';
   }
+  renderVisitorResult();
 
-  // One row per offer count, then X for visitors it never trusted.
+  // One row per offer count, then X for players it never trusted.
   const missed = Math.max(0, stats.players - stats.befriended);
   const rows = [...stats.distribution, missed];
   const mine = game.befriended ? game.rows.length - 1 : rows.length - 1;
@@ -763,7 +851,7 @@ function renderResult(celebrate = false): void {
   renderQuotes();
   renderNextStep();
   void syncTodayGift();
-  $('#tip-state').textContent = puzzle.noteLeft ? 'Posted, thank you' : 'For the next visitor';
+  $('#tip-state').textContent = puzzle.noteLeft ? 'Posted, thank you' : 'For the next player';
   renderGuide();
   const friends = shareOf(stats.befriended, stats.players);
   $('#everyone-state').textContent = stats.players ? `${friends}% made friends` : '';
@@ -843,7 +931,7 @@ const GUIDE_TEXT: Record<GuideId, { line: string; label: string; action: string;
   home: { line: 'Your friends are waiting!', label: 'see your home', action: 'Go home', icon: 'home' },
   name: { line: 'What should we call me?', label: 'name it', action: 'Name it', icon: 'name' },
   vote: { line: 'Where should the next one hide?', label: "pick tomorrow's place", action: 'Pick a place', icon: 'found' },
-  tip: { line: 'Leave a tip for the next visitor.', label: 'leave a tip', action: 'Leave a tip', icon: 'tip' },
+  tip: { line: 'Leave a tip for the next player.', label: 'leave a tip', action: 'Leave a tip', icon: 'tip' },
 };
 const CHEERS = ['Yay!', 'Perfect!', 'I love it!', 'Thank you!'];
 
@@ -901,8 +989,7 @@ function stepView(id: GuideId): BuddyView {
     if (!onTab('journal')) return { ...base, action: text.action, target: tab('journal'), prefer: 'below' };
     const box = els.giftChoices.querySelector<HTMLElement>('.gift-box, .gift-choice') ?? undefined;
     if (els.giftOffer.hidden) return { ...base, target: els.yard };
-    // Wide screens: in a gap under the gift banner, over neither the garden nor a control.
-    return { ...base, target: els.giftOffer, prefer: 'below', room: true, ...(box ? { focus: box } : {}) };
+    return { ...base, target: els.giftOffer, ...(box ? { focus: box } : {}) };
   }
   if (id === 'place') {
     if (!onTab('journal')) return { ...base, action: text.action, target: tab('journal'), prefer: 'below' };
@@ -925,7 +1012,8 @@ function stepView(id: GuideId): BuddyView {
  */
 function renderGuide(fresh = false): void {
   // Guests keep their round by signing in; the day's steps wait until then.
-  if (isGuest()) {
+  // Visitors have no steps: they wave goodbye.
+  if (isGuest() || isVisitor()) {
     if (game.finished) hideBuddy();
     return;
   }
@@ -980,11 +1068,8 @@ function presentGuide(fresh: boolean): void {
   if (!next) {
     if (!guideMemory.finale) {
       saveGuide({ ...guideMemory, finale: true });
-      if (guideMoved) void gatherPips().then(() => {
-        hideBuddy();
-        showFinale();
-      });
-      else hideBuddy();
+      hideBuddy();
+      if (guideMoved) showFinale();
     } else hideBuddy();
     renderNextStep();
     return;
@@ -1010,6 +1095,12 @@ function presentGuide(fresh: boolean): void {
   }
   const view = stepView(next.id);
   const index = plan.indexOf(next);
+  // The gift banner, with its ring, is the call to action: no bubble beside it.
+  if (next.id === 'gift' && onTab('journal') && !els.giftOffer.hidden) {
+    hideBuddy();
+    pointAt(view, fresh);
+    return;
+  }
   showStep(view, fresh, `Step ${index + 1} of ${plan.length}: ${GUIDE_TEXT[next.id].label}. ${view.line}`);
 }
 
@@ -1019,10 +1110,7 @@ const reducedMotion = (): boolean => matchMedia('(prefers-reduced-motion: reduce
 function celebrateStep(id: GuideId): void {
   sound.tap();
   haptic(12);
-  if (id === 'name') {
-    const name = puzzle.myName ?? puzzle.nickname?.name;
-    if (name) nameTag(name);
-  }
+  if (id === 'name') nameTag();
 }
 
 /** The button in the bubble: go where the step happens. */
@@ -1219,6 +1307,7 @@ function endCoach(): void {
 
 /** Tips open after a few offers: say so once, beside them. */
 function nudgeTips(): void {
+  if (isVisitor()) return;
   try {
     if (window.localStorage.getItem(TIPS_NUDGED_KEY) === '1') return;
     window.localStorage.setItem(TIPS_NUDGED_KEY, '1');
@@ -1233,7 +1322,7 @@ function showTipsNudge(): void {
   const tips = $<HTMLDetailsElement>('#tips');
   const summary = tips.querySelector<HTMLElement>('summary') ?? tips;
   replay(tips, 'is-pulse');
-  coachInline({ line: 'Stuck? Tips from earlier visitors just opened.', label: 'tips', target: summary }, [], '', true);
+  coachInline({ line: 'Stuck? Tips from earlier players just opened.', label: 'tips', target: summary }, [], '', true);
 }
 
 function markIntroSeen(): void {
@@ -1434,7 +1523,7 @@ function renderPlaceVote(): void {
   els.placeCopy.replaceChildren(
     ...(mine
       ? ['You picked ', h('strong', { text: mine }), `. Changed your mind? Tap another until ${arrivalLabel()}, when the most votes win.`]
-      : [`Where should the next nookling hide? Picks here count with the Place: replies in the comments; most votes at ${arrivalLabel()} wins.`])
+      : [`Pick where tomorrow's nookling hides. Most votes by ${arrivalLabel()} wins.`])
   );
   els.placeChips.classList.toggle('has-pick', Boolean(mine));
   els.placeChips.replaceChildren(
@@ -1473,7 +1562,7 @@ async function pickPlace(place: string): Promise<void> {
     renderGuide();
     haptic([10, 30, 10]);
     sound.tap();
-    setStatus(`You picked ${chosen} for tomorrow. Your pick counts with the Place: replies; most votes at ${arrivalLabel()} wins.`);
+    setStatus(`You picked ${chosen} for tomorrow. Most votes by ${arrivalLabel()} wins.`);
   } catch (error) {
     els.placeError.hidden = false;
     els.placeError.textContent = error instanceof Error ? error.message : 'Could not pick a place right now.';
@@ -1723,6 +1812,9 @@ async function offer(): Promise<void> {
   busy = true;
   renderBasket();
   setStatus('You hold out your offering...');
+  // While the nookling reacts, the coach steps back and nothing is ringed;
+  // it returns to read the marks with you once they land.
+  if (coachShown) hideCoach();
   try {
     const reply = await api('/offer', { method: 'POST', body: JSON.stringify({ offer: offered }) });
     if (!isRecord(reply) || !isOfferResult(reply.result) || !isPlayerGame(reply.game) || !isStats(reply.stats) || !isHedge(reply.hedge)) {
@@ -1842,8 +1934,8 @@ async function offer(): Promise<void> {
 /** Ribbons for what today added to the collections. */
 async function renderRibbons(): Promise<void> {
   els.revealRibbons.replaceChildren();
-  // A guest's collection starts when they sign in.
-  if (isGuest()) return;
+  // A guest's collection starts when they sign in; visitors don't join it.
+  if (isGuest() || isVisitor()) return;
   const entries = await fetchJournal().catch(() => []);
   const found = discoveriesFor(
     puzzle.seed,
@@ -1909,7 +2001,7 @@ function renderReward(celebrate: boolean): void {
   els.revealNote.replaceChildren(h('span', { className: 'field-note-label', text: 'Field note' }), h('span', { text: puzzle.clue ?? '' }));
 }
 
-/** A share of today's visitors, as a whole percent. */
+/** A share of today's players, as a whole percent. */
 function shareOf(count: number, players: number): number {
   return players ? Math.round((Math.max(0, count) / players) * 100) : 0;
 }
@@ -1931,7 +2023,12 @@ function showFinish(befriended: boolean): void {
   $('#finish-kicker').textContent = befriended ? 'NEW FRIEND' : 'SPOTTED';
   els.finish.classList.toggle('is-spotted', !befriended);
   els.finish.dataset.rarity = creature.rarity;
-  $('#finish-art').replaceChildren(gridCanvas(creatureGrid(creature, befriended ? 'loves' : 'idle'), 3, creature.name));
+  // A friend shines: a few pixel sparkles twinkle around it, more for the rarer ones.
+  const sparkles = befriended ? { common: 3, uncommon: 4, rare: 5, legendary: 7 }[creature.rarity] : 0;
+  $('#finish-art').replaceChildren(
+    gridCanvas(creatureGrid(creature, befriended ? 'loves' : 'idle'), 3, creature.name),
+    ...Array.from({ length: sparkles }, () => h('span', { className: 'finish-sparkle', attrs: { 'aria-hidden': 'true' } }))
+  );
   $('#finish-title').textContent = befriended ? `${todayName()} is your friend!` : `${todayName()} slipped away`;
   const sub = $('#finish-sub');
   sub.classList.remove('answer-line');
@@ -1948,7 +2045,7 @@ function showFinish(befriended: boolean): void {
   const stat = (value: number, label: string, mine: boolean): HTMLElement =>
     h('div', { className: `finish-stat${mine ? ' is-mine' : ''}` }, [h('dt', { text: `${value}%` }), h('dd', { text: label })]);
   $('#finish-stats').replaceChildren(
-    stat(shareOf(friends, players), `of ${players} ${players === 1 ? 'visitor' : 'visitors'} made friends`, false),
+    stat(shareOf(friends, players), `of ${players} ${players === 1 ? 'player' : 'players'} made friends`, false),
     befriended
       ? stat(shareOf(same, players), same <= 1 ? `did it in ${tries}: you're first!` : `did it in ${tries}, like you`, true)
       : stat(shareOf(same, players), same <= 1 ? 'missed it: only you so far' : 'missed it too, like you', true)
@@ -1974,6 +2071,7 @@ function showFinish(befriended: boolean): void {
   share.classList.toggle('button-primary', !giftWaiting);
   // The guide waits until this window closes.
   hideBuddy();
+  renderVisitorFinish();
   if (!els.finish.open) els.finish.showModal();
   (giftWaiting || isGuest() ? gift : puzzle.shared ? $<HTMLButtonElement>('#finish-close') : share).focus();
 }
@@ -2000,7 +2098,7 @@ function openGift(): void {
 let yardLoaded = false;
 let journalLoading: Promise<unknown> | undefined;
 async function syncTodayGift(): Promise<void> {
-  if (isGuest()) return;
+  if (isGuest() || isVisitor()) return;
   if (game.befriended && !yardLoaded) {
     journalLoading ??= fetchJournal().catch(() => []);
     await journalLoading;
@@ -2095,7 +2193,7 @@ async function loadNotes(badgeOnly = false): Promise<void> {
       return;
     }
     els.notesIntro.textContent = notes.length
-      ? 'Left by earlier visitors, also as spoiler-tagged replies in the comments. Tap ♥ or upvote there so the helpful ones rise.'
+      ? 'Left by earlier players, also as spoiler-tagged replies in the comments. Tap ♥ or upvote there so the helpful ones rise.'
       : 'No tips yet. Finish today and leave the first one.';
     notes.forEach((note, index) => els.notes.append(noteItem(note, index)));
   } catch (error) {
@@ -2721,11 +2819,27 @@ function shortDate(date: string): string {
   return name && day ? `${name} ${day}` : date;
 }
 
+/** What Home last drew, so a visit that changed nothing redraws nothing. */
+let journalDrawn = '';
+
+/**
+ * Home stays on screen while it refreshes: the last drawing stays put and
+ * the cards change only if the journal did. The very first visit shows a
+ * soft skeleton (three dashed cards) until the journal arrives.
+ */
 async function loadJournal(): Promise<void> {
-  els.journal.replaceChildren();
   els.journalBadge.hidden = true;
+  if (!journalDrawn && !els.journal.querySelector('.card-skeleton')) {
+    els.journal.replaceChildren(...[0, 1, 2].map(() => h('div', { className: 'card card-empty card-skeleton', attrs: { 'aria-hidden': 'true' } })));
+  }
+  if (journalDrawn) homeScene?.start();
   try {
     const entries = await fetchJournal();
+    const drawn = JSON.stringify([entries, welcomeEntries, yard, subGuide.length, arrivalLabel()]);
+    const fresh = drawn !== journalDrawn;
+    const first = !journalDrawn;
+    journalDrawn = drawn;
+    const cards = document.createDocumentFragment();
     const friends = entries.filter((entry) => entry.befriended).length;
     // Welcome friends bring their places along, so a new atlas isn't empty.
     const placed = [...entries, ...welcomeEntries.filter((entry) => !entries.some((own) => own.seed === entry.seed))];
@@ -2747,7 +2861,7 @@ async function loadJournal(): Promise<void> {
     );
     entries.forEach((entry, index) => {
       const { creature, place } = generateDay(entry.seed);
-      els.journal.append(
+      cards.append(
         h(
           'button',
           {
@@ -2774,7 +2888,7 @@ async function loadJournal(): Promise<void> {
     // Welcome friends follow your own cards, stamped so they never pass for yours.
     for (const entry of welcomeEntries) {
       const { creature, place } = generateDay(entry.seed);
-      els.journal.append(
+      cards.append(
         h('div', { className: `card card-welcome card-${creature.rarity}`, style: { '--card-ground': place.ground }, attrs: { 'data-rarity': creature.rarity } }, [
           gridCanvas(dressedGrid(creature, 'idle', wornBy(entry.seed)), 2, creature.name),
           h('span', { className: 'card-name', text: creature.name }),
@@ -2785,13 +2899,20 @@ async function loadJournal(): Promise<void> {
     }
     renderFieldGuide(entries);
     // One open slot says when the next card can arrive.
-    els.journal.append(
+    cards.append(
       h('div', { className: 'card card-empty' }, [
         h('span', { className: 'card-name', text: '?' }),
         h('span', { className: 'card-meta', text: `Next nookling at ${arrivalLabel()}` }),
       ])
     );
+    if (fresh) {
+      // Only the first drawing sticks its cards on one by one; a refresh swaps them quietly.
+      els.journal.classList.toggle('is-refresh', !first);
+      els.journal.replaceChildren(cards);
+    }
   } catch (error) {
+    journalDrawn = '';
+    els.journal.replaceChildren();
     renderHome([]);
     els.homeCaption.textContent = 'Your friends are safe. Tap Home again to call them back.';
     els.journalIntro.textContent = `${error instanceof Error ? error.message : 'Could not open your home.'} Tap Home again to retry.`;
@@ -2842,10 +2963,10 @@ async function postNote(draft: NoteDraft, chip?: HTMLButtonElement): Promise<voi
     replay($('#more-help'), 'is-stamped');
     setStatus(
       isRecord(reply) && reply.merged === true
-        ? 'Someone already left that tip, so you gave it a ♥. It rises for the next visitor.'
+        ? 'Someone already left that tip, so you gave it a ♥. It rises for the next player.'
         : isRecord(reply) && reply.inReply === true
-          ? 'Your tip is up for the next visitor. It also rides along, behind a spoiler, when you share your result.'
-          : 'Your tip is up for the next visitor.'
+          ? 'Your tip is up for the next player. It also rides along, behind a spoiler, when you share your result.'
+          : 'Your tip is up for the next player.'
     );
     renderResult();
   } catch (error) {
@@ -3073,7 +3194,14 @@ function bindControls(): void {
   $('#intro-close').addEventListener('click', closeIntro);
   $('#finish-x').addEventListener('click', closeFinish);
   $('#finish-close').addEventListener('click', closeFinish);
-  $('#finish-gift').addEventListener('click', () => (isGuest() ? signIn() : openGift()));
+  $('#finish-gift').addEventListener('click', (event) => {
+    const button = event.currentTarget as HTMLButtonElement;
+    if (isVisitor()) goVisitor(Number(button.dataset.visitor ?? 0));
+    else if (isGuest()) signIn();
+    else openGift();
+  });
+  $('#visitor-go').addEventListener('click', () => goVisitor(isVisitor() ? 2 : 1));
+  for (const id of ['#visitor-back', '#visitor-leave']) $(id).addEventListener('click', () => goVisitor(0));
   $('#guest-sign-in').addEventListener('click', signIn);
   // One bubble, two guides: the first round's coach while you play, the day's guide after.
   onBuddy({
@@ -3179,13 +3307,19 @@ async function start(): Promise<void> {
     puzzle = reply;
     game = reply.game;
     document.body.classList.toggle('is-guest', isGuest());
+    document.body.classList.toggle('is-visitor', isVisitor());
     if (!isGuest()) forgetGuest();
     forgetAfterReset(reply.reset, reply.seed);
     today = generateDay(puzzle.seed);
     const { creature, place, hideout } = today;
     applyTheme(place, creature);
-    placeLabel = seedDate(puzzle.seed) ? place.name : `Practice · ${place.name}`;
+    placeLabel = seedDate(puzzle.seed) || puzzle.visitor ? place.name : `Practice · ${place.name}`;
     els.placeName.textContent = placeLabel;
+    if (puzzle.visitor) {
+      $('#visitor-bar').hidden = false;
+      $('#visitor-label').textContent = `Visitor ${puzzle.visitor} of ${VISITORS_PER_DAY} · just for fun`;
+      $('#tips').hidden = true;
+    }
     els.scene.setAttribute('aria-label', `A nookling hiding in ${HIDEOUT_LABELS[hideout]}, ${place.name}`);
     scene = new Scene(els.scene, puzzle.seed, today);
     scene.setReveal(game.finished ? 3 : trustLevel(), true);
@@ -3197,7 +3331,11 @@ async function start(): Promise<void> {
     renderAll();
 
     const twist = twistFor(puzzle.seed);
-    if (game.befriended) setStatus(`${todayName()} is your friend. A new one arrives at ${arrivalLabel()}.`);
+    if (puzzle.visitor && !game.finished) {
+      // A visitor skips the welcome and the coach: one plain line says what it is.
+      const rule = twist !== 'none' ? ` ${TWISTS[twist].short}` : '';
+      setStatus(game.rows.length ? `${todayName()} is still peeking at you.` : `A visitor is peeking out!${rule} Pick ${slots()} lures.`);
+    } else if (game.befriended) setStatus(`${todayName()} is your friend. A new one arrives at ${arrivalLabel()}.`);
     else if (game.finished) setStatus(`${todayName()} is hiding again. A new one arrives at ${arrivalLabel()}.`);
     else if (game.rows.length) setStatus(`${todayName()} is still watching you.`);
     else {
@@ -3224,7 +3362,8 @@ async function start(): Promise<void> {
     // A first visit opens with the two-card welcome, then the nookling coaches
     // one round by playing. Returning players get How to play once on twist
     // days, so the changed rule is never a surprise.
-    coachFirst = !hasSeenIntro() && !game.finished && game.rows.length === 0;
+    coachFirst = !puzzle.visitor && !hasSeenIntro() && !game.finished && game.rows.length === 0;
+    if (puzzle.visitor) twistSeen = true;
     if (coachFirst) {
       coachAfterIntro = true;
       showIntro();
@@ -3232,6 +3371,13 @@ async function start(): Promise<void> {
     journeys.appReady();
     if (!game.finished) journeys.start();
   } catch (error) {
+    // A visitor that can't come (today's round isn't done, or the day turned):
+    // quietly go back to today's nookling instead.
+    if (visitorRound) {
+      visitorRound = 0;
+      goVisitor(0);
+      return;
+    }
     // Still show today's place behind one clear retry, not an empty game.
     document.body.classList.add('is-offline');
     try {

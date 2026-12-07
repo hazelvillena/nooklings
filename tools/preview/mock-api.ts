@@ -39,6 +39,7 @@ import {
   type PublicNote,
 } from '../../src/shared/nooklings';
 import { welcomeFor } from '../../src/shared/welcome';
+import { visitorSeed } from '../../src/shared/rules';
 
 export type MockReply = { status: number; body: unknown };
 
@@ -171,6 +172,33 @@ export function createMockApi(initialSeed = getUtcDate(), options: { newSub?: bo
   const ok = (body: unknown): MockReply => ({ status: 200, body });
   const fail = (status: number, error: string): MockReply => ({ status, body: { error } });
 
+  /** Two passing visitors after today's round (ADR 0038): just for fun, nothing counts. */
+  const visitorGames = new Map<number, PlayerGame>();
+  const visitorAnswer = (vseed: string) => shuffled(createRandom(hashString(`preview-answer:${vseed}`)), luresFor(vseed)).slice(0, slotsFor(vseed));
+  const visitorReply = (method: string, path: string, input: unknown, visitor: number): MockReply | undefined => {
+    const vseed = visitorSeed(seedDate(seed) ?? getUtcDate(), visitor);
+    const vgame = visitorGames.get(visitor) ?? { rows: [], finished: false, befriended: false };
+    const empty = { stats: { players: 0, befriended: 0, distribution: Array(triesFor(vseed)).fill(0) }, hedge: emptyHedge(), streak: 0, goal: { target: 0, met: false } };
+    if (path === '/api/puzzle') {
+      if (!game.finished) return fail(409, "Visitors come by once you've met today's nookling.");
+      const answerPart = vgame.finished && !vgame.befriended ? { answer: visitorAnswer(vseed) } : {};
+      return ok({ ...(options.guest ? { guest: true } : {}), date: seedDate(seed) ?? seed, seed: vseed, game: vgame, ...empty, noteLeft: true, subreddit: 'nooklings', joined: true, nickname: null, namingUrl: '', topNames: [], myName: null, friendsToday: [], clue: twistFor(vseed) === 'wild' ? '' : clueText(cluesFor(visitorAnswer(vseed))[0] ?? { type: 'fond', kind: 'sweet' }), placeVote: null, shared: true, visitor, ...answerPart });
+    }
+    if (path === '/api/offer' && method === 'POST') {
+      const offer = typeof input === 'object' && input !== null ? Reflect.get(input, 'offer') : undefined;
+      if (!isValidOffer(offer, slotsFor(vseed))) return fail(400, `Offer ${slotsFor(vseed)} different lures.`);
+      if (!inBasket(offer, vseed)) return fail(400, 'That lure isn’t in the basket.');
+      if (vgame.finished) return fail(409, 'This visitor already said goodbye.');
+      const result = evaluateOffer(offer, visitorAnswer(vseed), twistFor(vseed));
+      const next: PlayerGame = { rows: [...vgame.rows, result], befriended: result.befriended, finished: result.befriended || vgame.rows.length + 1 >= triesFor(vseed) };
+      visitorGames.set(visitor, next);
+      return ok({ result, game: next, ...empty, ...(next.finished && !next.befriended ? { answer: visitorAnswer(vseed) } : {}) });
+    }
+    if (path === '/api/notes' && method === 'GET') return ok({ locked: false, notes: [] });
+    if (path === '/api/answer') return ok({ answer: visitorAnswer(vseed) });
+    return undefined;
+  };
+
   return {
     get seed() {
       return seed;
@@ -179,6 +207,7 @@ export function createMockApi(initialSeed = getUtcDate(), options: { newSub?: bo
     setSeed(next: string) {
       seed = next;
       game = { rows: [], finished: false, befriended: false };
+      visitorGames.clear();
       noteLeft = false;
       shared = false;
       streak = options.newSub || options.guest ? 0 : 4;
@@ -190,8 +219,12 @@ export function createMockApi(initialSeed = getUtcDate(), options: { newSub?: bo
       yard = sampleYard(journal);
     },
     answer,
-    handle(method: string, path: string, input: unknown): MockReply {
+    handle(method: string, path: string, input: unknown, visitor = 0): MockReply {
       if (path.startsWith('/api/telemetry')) return ok({});
+      if (visitor === 1 || visitor === 2) {
+        const reply = visitorReply(method, path, input, visitor);
+        if (reply) return reply;
+      }
       const GUEST_OK = ['/api/puzzle', '/api/offer', '/api/notes', '/api/answer'];
       if (options.guest && !path.startsWith('/api/telemetry') && !(GUEST_OK.includes(path) && (method === 'GET' || path === '/api/offer'))) {
         return { status: 401, body: { error: 'Sign in to do that.' } };

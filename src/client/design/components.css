@@ -449,6 +449,27 @@ button.sticky-text > * {
   justify-content: center;
 }
 
+/* Home's first visit: three dashed cards breathe softly until the journal arrives. */
+.card-skeleton {
+  min-height: 136px;
+  animation: skeleton-breathe 1200ms var(--ease-out) infinite alternate;
+}
+
+/* A refresh swaps the cards quietly: no sticking on one by one again. */
+.is-refresh > .card,
+.is-refresh .stamp {
+  animation: none;
+}
+
+@keyframes skeleton-breathe {
+  from {
+    opacity: 0.25;
+  }
+  to {
+    opacity: 0.55;
+  }
+}
+
 .stamp {
   position: absolute;
   top: var(--space-3);
@@ -1739,11 +1760,16 @@ h3,
   animation: buddy-wiggle var(--duration-slow) var(--ease-pixel);
 }
 
+/* The step count is for screen readers only (its aria-label): on screen the
+   bubble is one line and its buttons, nothing else asking for attention. */
 .buddy-pips {
-  display: flex;
-  gap: var(--space-2);
-  margin: 0 0 var(--space-1);
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
   padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
   list-style: none;
 }
 
@@ -1770,27 +1796,8 @@ h3,
   opacity: 1;
 }
 
-.buddy-pip.is-pop canvas {
-  animation: pop var(--duration-base) var(--ease-pixel);
-}
-
 .buddy-pips[hidden] {
   display: none;
-}
-
-.buddy-pips.is-gathering .buddy-pip {
-  animation: pip-gather var(--duration-slow) var(--ease-pixel) forwards;
-}
-
-.buddy-spark {
-  position: absolute;
-  left: 50%;
-  bottom: 50%;
-  width: 3px;
-  height: 3px;
-  background: var(--guide-ring);
-  pointer-events: none;
-  animation: spark-rise 600ms var(--ease-pixel) forwards;
 }
 
 .buddy-row {
@@ -1823,25 +1830,6 @@ h3,
   animation: buddy-spin 480ms var(--ease-pixel);
 }
 
-/* The name the player gave it, on a little tag. */
-.buddy-tag {
-  position: absolute;
-  left: 50%;
-  bottom: -6px;
-  max-width: 96px;
-  padding: 0 var(--space-2);
-  overflow: hidden;
-  font-family: var(--font-display);
-  font-size: var(--text-xs);
-  line-height: 1.5;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  background: var(--color-curious);
-  border: var(--border);
-  transform: translateX(-50%);
-  animation: tag-flip var(--duration-slow) var(--ease-pixel);
-}
-
 .buddy-bubble {
   flex: 1;
   min-width: 0;
@@ -1849,7 +1837,7 @@ h3,
 
 /* Sentences read in the body face; the pixel face is for labels and titles. */
 .buddy-say {
-  margin: 0 0 var(--space-2);
+  margin: 0;
   font-family: var(--font-body);
   font-size: var(--text-md);
   font-weight: 600;
@@ -1860,38 +1848,40 @@ h3,
   display: flex;
   align-items: center;
   gap: var(--space-5);
+  margin-top: var(--space-2);
+}
+
+/* Nothing to press: the bubble is the line alone. */
+.buddy-actions:has(.buddy-go[hidden]) {
+  display: none;
 }
 
 .buddy-go[hidden] {
   display: none;
 }
 
-/* Nothing to press but Later: the line and Later share one row, so the
-   bubble stays a slim strip beside what to tap. */
-.buddy-bubble:has(.buddy-go[hidden]) {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: var(--space-3);
-}
-
-.buddy-bubble:has(.buddy-go[hidden]) .buddy-pips {
-  flex-basis: 100%;
-}
-
-.buddy-bubble:has(.buddy-go[hidden]) .buddy-say {
-  flex: 1;
-  margin: 0;
-}
-
-.buddy-bubble:has(.buddy-go[hidden]) .buddy-actions {
-  margin-left: auto;
-}
-
+/* Skip for now: a quiet ×, the same as the coach's, with a full tap target. */
 .buddy-later {
-  margin-left: auto;
-  font-size: var(--text-sm);
+  flex: none;
+  align-self: flex-start;
+  display: inline-grid;
+  place-items: center;
+  width: var(--tap-target);
+  height: var(--tap-target);
+  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0;
+  padding: 0;
+  font: inherit;
+  font-size: 20px;
+  line-height: 1;
   color: var(--color-ink-soft);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.buddy-later:hover,
+.buddy-later:focus-visible {
+  color: var(--color-ink);
 }
 
 /* Where to tap: a warm ring that breathes in pixel steps; at the start of
@@ -2178,33 +2168,6 @@ h3,
   }
 }
 
-@keyframes tag-flip {
-  0% {
-    transform: translateX(-50%) rotateX(90deg);
-  }
-  100% {
-    transform: translateX(-50%) rotateX(0);
-  }
-}
-
-@keyframes pip-gather {
-  to {
-    transform: translateX(var(--to, 0)) scale(1.4);
-    opacity: 0.2;
-  }
-}
-
-@keyframes spark-rise {
-  0% {
-    transform: translate(0, 0);
-    opacity: 1;
-  }
-  100% {
-    transform: translate(var(--dx, 0), -18px);
-    opacity: 0;
-  }
-}
-
 /* It breathes in place, hugging its target: the ring fades and returns
    instead of growing away from the edge. */
 @keyframes spot-ring {
@@ -2332,26 +2295,15 @@ h3,
   .buddy-card.is-wiggle,
   .buddy-art.is-cheer canvas,
   .buddy-art.is-spin canvas,
-  .buddy-tag,
-  .buddy-pip.is-pop canvas,
   .is-spotlit,
   .buddy-paw,
   .gift-box-art,
   .gift-choices.is-fanning .gift-choice,
   .is-stamped::after,
   .finale-art canvas,
-  .finale.is-miss .finale-art canvas {
+  .finale.is-miss .finale-art canvas,
+  .card-skeleton {
     animation: none;
-  }
-
-  .buddy-pips.is-gathering .buddy-pip {
-    animation: pip-fade var(--duration-slow) linear forwards;
-  }
-}
-
-@keyframes pip-fade {
-  to {
-    opacity: 0;
   }
 }
 

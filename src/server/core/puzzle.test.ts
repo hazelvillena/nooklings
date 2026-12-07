@@ -5,6 +5,11 @@ import { getAnswer, getClue, useAnswerSalt } from './puzzle';
 // Tests use their own key; the real one is a secret setting on Reddit.
 useAnswerSalt('test-salt-not-the-real-one');
 import {
+  visitorSeed,
+  visitorNumber,
+  visitorDate,
+  VISITORS_PER_DAY,
+  castMember,
   starterNames,
   CAST,
   isFieldName,
@@ -434,6 +439,10 @@ void describe('honest tips', () => {
     ]);
     assert.ok(tips.every((tip) => noteIsBacked(tip, rows)));
     assert.deepEqual(tipSuggestions([]), [{ template: 4 }]);
+    // Two hearts read differently: "really loves", then "likes".
+    const twoHearts = [evaluateOffer(['berry', 'acorn', 'bell'], ['berry', 'acorn', 'honey'])];
+    const worded = tipSuggestions(twoHearts).map((tip) => tip.template);
+    assert.deepEqual(worded.slice(0, 2), [2, 1]);
     // Whisper days only back hearts.
     const hushed = [evaluateOffer(['berry', 'acorn', 'bell'], ['berry', 'bell', 'honey'], 'whisper')];
     assert.deepEqual(tipSuggestions(hushed), [{ template: 2, lure: 'berry' }]);
@@ -730,5 +739,28 @@ void describe('starter names for a new sub', () => {
     assert.equal(new Set(pages.map((page) => page.name)).size, 5);
     assert.ok(!starterNames('2027-03-10', ['2027-03-09']).some((page) => page.seed === '2027-03-09'));
     assert.deepEqual(starterNames('2027-03-10', ['a', 'b', 'c', 'd']), []);
+  });
+});
+
+void describe('visitors (ADR 0038)', () => {
+  void it('gives two passing visitors a day, each its own seed', () => {
+    assert.equal(VISITORS_PER_DAY, 2);
+    const one = visitorSeed('2026-12-08', 1);
+    const two = visitorSeed('2026-12-08', 2);
+    assert.notEqual(one, two);
+    assert.equal(visitorNumber(one), 1);
+    assert.equal(visitorDate(two), '2026-12-08');
+    assert.equal(twistFor(one), 'four');
+    assert.equal(twistFor(two), 'whisper');
+    // Neither visitor is today's nookling, nor each other.
+    for (let day = 1; day <= 28; day += 1) {
+      const date = `2026-02-${String(day).padStart(2, '0')}`;
+      const names = [castMember(date), castMember(visitorSeed(date, 1)), castMember(visitorSeed(date, 2))].map((member) => member.name);
+      assert.equal(new Set(names).size, 3, `${date}: ${names.join(', ')}`);
+    }
+  });
+
+  void it('gives a visitor its own answer', () => {
+    assert.notDeepEqual(getAnswer('visitor-2026-12-08-1'), getAnswer('2026-12-08'));
   });
 });

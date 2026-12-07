@@ -1,4 +1,4 @@
-# 0038. Finer pixels for places and objects
+# 0039. Finer pixels for places and objects
 
 - Status: Accepted
 - Date: 2026-12-07

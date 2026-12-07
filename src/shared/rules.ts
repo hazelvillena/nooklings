@@ -65,10 +65,34 @@ export const TWISTS: Record<Exclude<Twist, 'none'>, { name: string; tag: string;
 
 /** Daily posts (YYYY-MM-DD seeds) get the weekday's twist; practice posts never do. */
 export function twistFor(seed: string): Twist {
+  // Visitors bring a twist of their own: the first Four-spot, the second Whisper.
+  const visitor = visitorNumber(seed);
+  if (visitor) return visitor === 1 ? 'four' : 'whisper';
   const date = /^(\d{4}-\d{2}-\d{2})(@[a-z-]+)?$/.exec(seed)?.[1];
   if (!date) return 'none';
   const weekday = new Date(`${date}T12:00:00Z`).getUTCDay();
   return weekday === 0 ? 'stumper' : weekday === 3 ? 'whisper' : weekday === 5 ? 'four' : weekday === 6 ? 'wild' : 'none';
+}
+
+/**
+ * Visitors: two passing nooklings a day, met after today's round, just for
+ * fun (ADR 0038). Their seeds are `visitor-<date>-<n>`.
+ */
+export const VISITORS_PER_DAY = 2;
+
+export function visitorSeed(date: string, visitor: number): string {
+  return `visitor-${date}-${visitor}`;
+}
+
+/** 1 or 2 for a visitor's seed, else undefined. */
+export function visitorNumber(seed: string): number | undefined {
+  const match = /^visitor-\d{4}-\d{2}-\d{2}-([12])$/.exec(seed);
+  return match ? Number(match[1]) : undefined;
+}
+
+/** The date a visitor's seed belongs to. */
+export function visitorDate(seed: string): string | undefined {
+  return /^visitor-(\d{4}-\d{2}-\d{2})-[12]$/.exec(seed)?.[1];
 }
 
 /**
@@ -196,18 +220,18 @@ export function noteIsBacked(draft: NoteDraft, rows: readonly OfferResult[]): bo
 /**
  * Ready-made tips for one tap: the most useful honest things this player can
  * say, from their own offers. Sure bets first, then wanted-but-moved lures,
- * then lures it ignored; one tip per lure, newest evidence first, at most
- * three. A player with nothing specific to share gets the gentle fallback.
+ * then lures it ignored, one of each before any repeats so the wording
+ * varies; one tip per lure, newest evidence first, at most three. A player with nothing specific to share gets the gentle fallback.
  */
 export function tipSuggestions(rows: readonly OfferResult[], slots = SLOTS, limit = 3): NoteDraft[] {
-  const picks: NoteDraft[] = [];
+  const found: NoteDraft[] = [];
   const used = new Set<Lure>();
   const newest = [...rows].reverse();
   const add = (draft: NoteDraft) => {
-    if (picks.length >= limit || (draft.lure && used.has(draft.lure))) return;
+    if (draft.lure && used.has(draft.lure)) return;
     if (!noteIsBacked(draft, rows) || !isValidNote(draft, slots)) return;
     if (draft.lure) used.add(draft.lure);
-    picks.push(draft);
+    found.push(draft);
   };
   const each = (reaction: Reaction, make: (lure: Lure, slot: number) => NoteDraft) => {
     for (const row of newest) row.offer.forEach((lure, slot) => row.reactions[slot] === reaction && add(make(lure, slot)));
@@ -215,15 +239,23 @@ export function tipSuggestions(rows: readonly OfferResult[], slots = SLOTS, limi
   each('loves', (lure) => ({ template: 2, lure }));
   each('curious', (lure) => ({ template: 3, lure }));
   each('ignores', (lure) => ({ template: 1, lure }));
-  if (!picks.length) add({ template: 4 });
+  if (!found.length) add({ template: 4 });
+  // Vary the wording: one of each kind first (loves, caught its eye, didn't
+  // care), then the rest; a second heart says "It likes" instead of "It really loves".
+  const firsts = found.filter((draft, index) => found.findIndex((other) => other.template === draft.template) === index);
+  const ordered = [...firsts, ...found.filter((draft) => !firsts.includes(draft))];
+  let hearts = 0;
+  const worded = ordered.map((draft) => (draft.template === 2 && hearts++ % 2 === 1 ? { ...draft, template: 0 } : draft));
   // Two lures of one kind would read the same: keep the first.
   const said = new Set<string>();
-  return picks.filter((draft) => {
-    const text = renderNote(draft, slots);
-    if (said.has(text)) return false;
-    said.add(text);
-    return true;
-  });
+  return worded
+    .filter((draft) => {
+      const text = renderNote(draft, slots);
+      if (said.has(text)) return false;
+      said.add(text);
+      return true;
+    })
+    .slice(0, limit);
 }
 
 export function isValidNote(value: unknown, slots = SLOTS): value is NoteDraft {

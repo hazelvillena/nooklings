@@ -17,7 +17,7 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Res
   const path = url.pathname.replace(/^.*?(\/api\/)/, '/api/');
   if (!path.startsWith('/api/')) return realFetch(input, init);
   const body = typeof init?.body === 'string' && init.body ? JSON.parse(init.body) : {};
-  const reply = api.handle(init?.method ?? 'GET', path, body);
+  const reply = api.handle(init?.method ?? 'GET', path, body, Number(url.searchParams.get('visitor') ?? 0));
   await new Promise((resolve) => setTimeout(resolve, 120));
   return new Response(JSON.stringify(reply.body), { status: reply.status, headers: { 'content-type': 'application/json' } });
 };
