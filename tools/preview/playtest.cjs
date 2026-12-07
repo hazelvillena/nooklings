@@ -224,7 +224,10 @@ async function winPath(browser, device) {
   note(`  share -> button reads "${shareText.trim()}"`);
   // The tip sits in its own folded row under "With the sub".
   await p.evaluate(() => { document.querySelector('#more-help').open = true; });
-  await p.click('#note-button');
+  // One-tap tips first; the builder sits behind "Write your own".
+  await shot(p, `${device}-13a-tip-chips`);
+  note(`  tip chips offered: ${await p.locator('#tip-chips button').count()}`);
+  await p.click((await p.locator('#note-own').isVisible()) ? '#note-own' : '#note-button');
   await sleep(p, 500);
   await shot(p, `${device}-13-tip-form`);
   await p.evaluate(() => {

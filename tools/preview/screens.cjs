@@ -89,7 +89,9 @@ async function inView(p, selector) {
     await p.waitForTimeout(500);
     await shot('1-intro');
     const ctaIn = await inView(p, '#intro-start');
-    if (!ctaIn) problems.push(`${name} intro: "Let's go" not on screen`);
+    // First visits are coached in play now; the rules window only opens from "?".
+    const introOpen = await p.evaluate(() => Boolean(document.querySelector('#intro')?.open));
+    if (introOpen && !ctaIn) problems.push(`${name} intro: "Let's go" not on screen`);
     await p.evaluate(() => { for (let i = 0; i < 3 && document.querySelector('#intro')?.open; i++) document.querySelector('#intro-start')?.click(); });
     await p.waitForTimeout(400);
     const r = await check(p, `${name} play`, layout, problems);
