@@ -325,7 +325,7 @@ function renderVisitorResult(): void {
   }
   const next = (puzzle.visitor ?? 0) < 2;
   invite.hidden = false;
-  $('#visitor-copy').textContent = next ? 'One more visitor is around tonight.' : "That's everyone tonight. A new nookling arrives at " + arrivalLabel() + '.';
+  $('#visitor-copy').textContent = next ? 'One more visitor is around today.' : "That's everyone for today. A new nookling arrives at " + arrivalLabel() + '.';
   go.hidden = !next;
   go.textContent = 'Meet the next visitor';
   back.hidden = false;
@@ -817,7 +817,7 @@ function renderResult(celebrate = false): void {
   }
   renderVisitorResult();
 
-  // One row per offer count, then X for visitors it never trusted.
+  // One row per offer count, then X for players it never trusted.
   const missed = Math.max(0, stats.players - stats.befriended);
   const rows = [...stats.distribution, missed];
   const mine = game.befriended ? game.rows.length - 1 : rows.length - 1;
@@ -851,7 +851,7 @@ function renderResult(celebrate = false): void {
   renderQuotes();
   renderNextStep();
   void syncTodayGift();
-  $('#tip-state').textContent = puzzle.noteLeft ? 'Posted, thank you' : 'For the next visitor';
+  $('#tip-state').textContent = puzzle.noteLeft ? 'Posted, thank you' : 'For the next player';
   renderGuide();
   const friends = shareOf(stats.befriended, stats.players);
   $('#everyone-state').textContent = stats.players ? `${friends}% made friends` : '';
@@ -931,7 +931,7 @@ const GUIDE_TEXT: Record<GuideId, { line: string; label: string; action: string;
   home: { line: 'Your friends are waiting!', label: 'see your home', action: 'Go home', icon: 'home' },
   name: { line: 'What should we call me?', label: 'name it', action: 'Name it', icon: 'name' },
   vote: { line: 'Where should the next one hide?', label: "pick tomorrow's place", action: 'Pick a place', icon: 'found' },
-  tip: { line: 'Leave a tip for the next visitor.', label: 'leave a tip', action: 'Leave a tip', icon: 'tip' },
+  tip: { line: 'Leave a tip for the next player.', label: 'leave a tip', action: 'Leave a tip', icon: 'tip' },
 };
 const CHEERS = ['Yay!', 'Perfect!', 'I love it!', 'Thank you!'];
 
@@ -1322,7 +1322,7 @@ function showTipsNudge(): void {
   const tips = $<HTMLDetailsElement>('#tips');
   const summary = tips.querySelector<HTMLElement>('summary') ?? tips;
   replay(tips, 'is-pulse');
-  coachInline({ line: 'Stuck? Tips from earlier visitors just opened.', label: 'tips', target: summary }, [], '', true);
+  coachInline({ line: 'Stuck? Tips from earlier players just opened.', label: 'tips', target: summary }, [], '', true);
 }
 
 function markIntroSeen(): void {
@@ -2001,7 +2001,7 @@ function renderReward(celebrate: boolean): void {
   els.revealNote.replaceChildren(h('span', { className: 'field-note-label', text: 'Field note' }), h('span', { text: puzzle.clue ?? '' }));
 }
 
-/** A share of today's visitors, as a whole percent. */
+/** A share of today's players, as a whole percent. */
 function shareOf(count: number, players: number): number {
   return players ? Math.round((Math.max(0, count) / players) * 100) : 0;
 }
@@ -2045,7 +2045,7 @@ function showFinish(befriended: boolean): void {
   const stat = (value: number, label: string, mine: boolean): HTMLElement =>
     h('div', { className: `finish-stat${mine ? ' is-mine' : ''}` }, [h('dt', { text: `${value}%` }), h('dd', { text: label })]);
   $('#finish-stats').replaceChildren(
-    stat(shareOf(friends, players), `of ${players} ${players === 1 ? 'visitor' : 'visitors'} made friends`, false),
+    stat(shareOf(friends, players), `of ${players} ${players === 1 ? 'player' : 'players'} made friends`, false),
     befriended
       ? stat(shareOf(same, players), same <= 1 ? `did it in ${tries}: you're first!` : `did it in ${tries}, like you`, true)
       : stat(shareOf(same, players), same <= 1 ? 'missed it: only you so far' : 'missed it too, like you', true)
@@ -2193,7 +2193,7 @@ async function loadNotes(badgeOnly = false): Promise<void> {
       return;
     }
     els.notesIntro.textContent = notes.length
-      ? 'Left by earlier visitors, also as spoiler-tagged replies in the comments. Tap ♥ or upvote there so the helpful ones rise.'
+      ? 'Left by earlier players, also as spoiler-tagged replies in the comments. Tap ♥ or upvote there so the helpful ones rise.'
       : 'No tips yet. Finish today and leave the first one.';
     notes.forEach((note, index) => els.notes.append(noteItem(note, index)));
   } catch (error) {
@@ -2963,10 +2963,10 @@ async function postNote(draft: NoteDraft, chip?: HTMLButtonElement): Promise<voi
     replay($('#more-help'), 'is-stamped');
     setStatus(
       isRecord(reply) && reply.merged === true
-        ? 'Someone already left that tip, so you gave it a ♥. It rises for the next visitor.'
+        ? 'Someone already left that tip, so you gave it a ♥. It rises for the next player.'
         : isRecord(reply) && reply.inReply === true
-          ? 'Your tip is up for the next visitor. It also rides along, behind a spoiler, when you share your result.'
-          : 'Your tip is up for the next visitor.'
+          ? 'Your tip is up for the next player. It also rides along, behind a spoiler, when you share your result.'
+          : 'Your tip is up for the next player.'
     );
     renderResult();
   } catch (error) {

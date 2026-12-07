@@ -55,7 +55,7 @@
             </p>
             <ol class="history" id="history" aria-label="Your offers so far"></ol>
             <details class="tips" id="tips">
-              <summary class="tips-summary">Tips from earlier visitors <span class="badge" id="notes-badge" hidden></span></summary>
+              <summary class="tips-summary">Tips from earlier players <span class="badge" id="notes-badge" hidden></span></summary>
               <p class="hint" id="notes-intro"></p>
               <ul class="notes" id="notes"></ul>
             </details>
@@ -86,15 +86,15 @@
                 <button class="button button-primary button-big share-main" id="share-button" type="button">Share to comments</button>
                 <button class="link-button share-link" id="share-link" type="button" hidden>See your reply in the comments</button>
               </div>
-              <!-- After today's round: two passing visitors, just for fun (ADR 0038). -->
-              <div class="visitor-invite" id="visitor-invite" hidden>
-                <p class="help-copy" id="visitor-copy">Two passing nooklings are around tonight. Just for fun, they don't stay.</p>
-                <button class="button button-big" id="visitor-go" type="button">Meet a visitor</button>
-                <button class="link-button" id="visitor-back" type="button" hidden>Back to today's nookling</button>
-              </div>
               <div class="guest-keep" id="guest-keep" hidden>
                 <p class="help-copy" id="guest-copy"></p>
                 <button class="button button-primary button-big" id="guest-sign-in" type="button">Sign in to keep it</button>
+              </div>
+              <!-- After today's round: two passing visitors, just for fun (ADR 0038). -->
+              <div class="visitor-invite" id="visitor-invite" hidden>
+                <p class="help-copy" id="visitor-copy">Two passing nooklings are around today. Just for fun, they don't stay.</p>
+                <button class="button button-big" id="visitor-go" type="button">Meet a visitor</button>
+                <button class="link-button" id="visitor-back" type="button" hidden>Back to today's nookling</button>
               </div>
             </section>
 
@@ -130,9 +130,9 @@
                   </div>
                 </details>
                 <details class="fold more-help" id="more-help">
-                  <summary><span class="fold-check" aria-hidden="true"></span><span class="fold-title">Leave a tip</span><span class="fold-state" id="tip-state">For the next visitor</span></summary>
+                  <summary><span class="fold-check" aria-hidden="true"></span><span class="fold-title">Leave a tip</span><span class="fold-state" id="tip-state">For the next player</span></summary>
                   <div class="fold-body tip-step">
-                    <p class="help-copy" id="tip-copy" hidden>Tap one to leave it for the next visitor. Each is something you saw today.</p>
+                    <p class="help-copy" id="tip-copy" hidden>Tap one to leave it for the next player. Each is something you saw today.</p>
                     <div class="name-chips tip-chips" id="tip-chips" hidden></div>
                     <button class="link-button" id="note-own" type="button" hidden>Write your own</button>
                     <button class="button" id="note-button" type="button">Write a tip</button>
