@@ -438,14 +438,16 @@ export class HomeScene {
   private roomyTarget(walker: Walker): [number, number] {
     let best: [number, number] = [walker.x, walker.y];
     let bestRoom = -1;
-    for (let attempt = 0; attempt < 5; attempt += 1) {
+    for (let attempt = 0; attempt < 12; attempt += 1) {
       const { left, right, top, bottom } = this.bounds;
       const x = Math.round(left + this.random() * (right - left));
       const y = Math.round(top + this.random() * (bottom - top));
       if (onStump(x, y)) continue;
       const room = Math.min(
         Infinity,
-        ...this.walkers.filter((other) => other !== walker).map((other) => Math.hypot(other.targetX - x, (other.targetY - y) * 1.6))
+        ...this.walkers
+          .filter((other) => other !== walker)
+          .flatMap((other) => [Math.hypot(other.targetX - x, (other.targetY - y) * 1.6), Math.hypot(other.x - x, (other.y - y) * 1.6)])
       );
       if (room > bestRoom) {
         bestRoom = room;

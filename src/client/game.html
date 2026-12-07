@@ -93,7 +93,7 @@
               <!-- After today's round: two passing visitors, just for fun (ADR 0038). -->
               <div class="visitor-invite" id="visitor-invite" hidden>
                 <p class="help-copy" id="visitor-copy">Two passing nooklings are around today. Just for fun, they don't stay.</p>
-                <button class="button button-big" id="visitor-go" type="button">Meet a visitor</button>
+                <button class="button" id="visitor-go" type="button">Meet a visitor</button>
                 <button class="link-button" id="visitor-back" type="button" hidden>Back to today's nookling</button>
               </div>
             </section>
@@ -273,7 +273,7 @@
       <footer class="intro-footer">
         <span class="intro-dots" aria-hidden="true"><span class="is-on"></span><span></span></span>
         <button class="button intro-back" id="intro-back" type="button" hidden>Back</button>
-        <button class="button button-primary button-big modal-cta" id="intro-start" type="button">Next</button>
+        <button class="button button-primary button-big modal-cta" id="intro-start" type="button" autofocus>Next</button>
       </footer>
     </dialog>
 
@@ -311,6 +311,7 @@
       <p class="finale-next" id="finale-next"></p>
       <div class="finish-actions">
         <button class="button button-primary button-big" id="finale-home" type="button">Explore your home</button>
+        <button class="button" id="finale-visitor" type="button">Meet a visitor, just for fun</button>
         <button class="link-button" id="finale-close" type="button">Close</button>
       </div>
     </dialog>

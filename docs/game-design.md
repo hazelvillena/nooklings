@@ -108,7 +108,7 @@ A cast of **50 hand-designed nooklings** (`src/shared/roster.ts`), each with its
 - Daily posts walk the cast in order, one a day from Dimple on 2026-12-07, so all fifty visit before anyone returns, and no two neighbours share a body or a crown. A nookling keeps its own colors unless they'd blend into the place's hedge (about 7% of pairings), when it borrows the body color that stands out most.
 - An offer you already made is blocked ("Already tried"); the server refuses it too, so a slip never costs a try.
 - Backing a name from the game counts as a vote on it instead of posting another comment.
-- Special dates (New Year, Valentine's, April 1, Halloween, Dec 24, 25 and 31) bring a special visitor: always legendary, named on the feed card and in the game.
+- Special dates (New Year, Valentine's, April 1, Halloween, Dec 24, 25 and 31) bring a holiday nookling: always legendary, named on the feed card and in the game.
 - The reward card can share to the comments right away, next to "Help name it".
 
 ## Winter holidays

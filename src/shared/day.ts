@@ -83,17 +83,17 @@ export function castMember(seed: string): CastMember {
 }
 
 /**
- * Special dates bring a special visitor: always legendary, and named on the
+ * Special dates bring a holiday nookling: always legendary, and named on the
  * feed card and in the game, so holidays feel like an occasion.
  */
 export const SPECIAL_DAYS: Readonly<Record<string, string>> = {
-  '01-01': 'New Year visitor',
-  '02-14': 'Valentine visitor',
-  '04-01': 'Trickster visitor',
-  '10-31': 'Halloween visitor',
-  '12-24': 'Winter Eve visitor',
-  '12-25': 'Winter visitor',
-  '12-31': 'Last visitor of the year',
+  '01-01': 'New Year nookling',
+  '02-14': 'Valentine nookling',
+  '04-01': 'Trickster nookling',
+  '10-31': 'Halloween nookling',
+  '12-24': 'Winter Eve nookling',
+  '12-25': 'Winter nookling',
+  '12-31': 'Last nookling of the year',
 };
 
 /** Each holiday visitor's scarf: stripe color, then trim color. */
@@ -118,10 +118,10 @@ function snowedIn(place: Place): Place {
   return { ...place, ground: '#e6eef0', groundDots: '#cbd9df', path: '#f7fafb', flower: '#d23b3b', flowerCenter: '#2e6b3c', waterColor: '#bcdcea' };
 }
 
-/** "a Halloween visitor", "a winter eve visitor": the special visitor mid-sentence. */
+/** "a Halloween nookling", "a winter eve nookling": the holiday nookling mid-sentence. */
 export function specialPhrase(seed: string): string | undefined {
   const name = specialDay(seed);
-  // "Winter Eve visitor" reads "a winter eve visitor" mid-sentence.
+  // "Winter Eve nookling" reads "a winter eve nookling" mid-sentence.
   return name?.replace(/^(Winter Eve|Winter|Last)\b/, (words) => words.toLowerCase());
 }
 

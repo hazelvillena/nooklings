@@ -283,6 +283,18 @@ function schedulePlace(): void {
   });
 }
 
+/** Wide and docked: sit just above the status line, so the line you read stays clear. */
+function dockAboveStatus(vh: number): void {
+  const line = document.querySelector('#status')?.getBoundingClientRect();
+  if (line && line.height > 0) {
+    root.style.setProperty('--dock-bottom', `${Math.round(vh - line.top + 12)}px`);
+    root.style.setProperty('--dock-left', `${Math.round(line.left + 12)}px`);
+  } else {
+    root.style.removeProperty('--dock-bottom');
+    root.style.removeProperty('--dock-left');
+  }
+}
+
 /** Beside the target on wide screens, docked at the bottom on phones or when the target is out of view. */
 function place(): void {
   if (root.hidden) return;
@@ -324,6 +336,7 @@ function place(): void {
   }
   if (!window.matchMedia(WIDE).matches || !rect || !inView) {
     root.dataset.side = 'dock';
+    dockAboveStatus(vh);
     card.style.removeProperty('--x');
     card.style.removeProperty('--y');
     return;
@@ -362,9 +375,11 @@ function place(): void {
     ],
   ];
   // Never over what it points at: the target (and the spot pointed at)
-  // plus a margin stays clear, or the next side is tried.
+  // plus a margin stays clear, as do cards to read; else the next side is tried.
   // A pointed spot (a keepsake in the yard) only needs itself kept clear.
-  const keepClear = [view?.point ? undefined : view?.target?.getBoundingClientRect(), rect].filter(
+  // Cards you read stay clear too: the reward card after a round.
+  const cards = [...document.querySelectorAll<HTMLElement>('.reward')].map((card) => card.getBoundingClientRect());
+  const keepClear = [view?.point ? undefined : view?.target?.getBoundingClientRect(), rect, ...cards].filter(
     (box): box is DOMRect => Boolean(box && box.width)
   );
   const covers = (x: number, y: number) =>
@@ -388,7 +403,10 @@ function place(): void {
     );
   const [side, x, y] = options.find(fits) ?? ['dock', 0, 0];
   root.dataset.side = side;
-  if (side === 'dock') return;
+  if (side === 'dock') {
+    dockAboveStatus(vh);
+    return;
+  }
   card.style.setProperty('--x', `${Math.round(x)}px`);
   card.style.setProperty('--y', `${Math.round(y)}px`);
   // The tail points at the middle of the target.

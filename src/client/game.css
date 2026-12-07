@@ -89,7 +89,7 @@
 }
 
 /* A first visit: the coach speaks from the status bar, in its footprint,
-   so the scene stays in full view. Pips, the hidden nookling, one line, Later. */
+   so the scene stays in full view: the hidden nookling, one line and a quiet ×. */
 .status-coach {
   display: flex;
   align-items: center;
@@ -101,11 +101,14 @@
   display: none;
 }
 
+/* The step count is for screen readers only, like the guide's: on screen the
+   coach is the hidden nookling and one line. */
 .coach-pips {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  line-height: 0;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
 }
 
 .coach-pip canvas {
@@ -728,6 +731,14 @@
   content: '✓';
 }
 
+.fold-check.is-stamped {
+  animation: stamp var(--duration-base) var(--ease-pixel);
+}
+
+.fold-check.is-stamped::after {
+  content: none;
+}
+
 
 
 .folds {
@@ -835,6 +846,16 @@
 }
 
 .finish.is-spotted .finish-art::before {
+  display: none;
+}
+
+/* A visitor doesn't stay: a lighter glow, no sunburst, two sparkles. */
+.is-visitor .finish-art::before {
+  background: radial-gradient(circle at 50% 50%, rgb(255 250 240 / 0.6) 0 12%, rgb(255 250 240 / 0) 32%);
+  animation: none;
+}
+
+.is-visitor .finish-sparkle:nth-of-type(n + 3) {
   display: none;
 }
 
@@ -1120,22 +1141,64 @@
 /* Visitors (ADR 0038): two passing nooklings after today's round, just for fun. */
 .visitor-invite {
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--space-3);
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
   margin-top: var(--space-6);
-  text-align: center;
+  padding: var(--space-3) var(--space-4);
+  text-align: left;
+  background: var(--color-highlight);
+  border: 1px dashed var(--color-paper-line);
 }
 
+/* A calm extra under the main action: one line and a quiet button. */
+.visitor-invite .help-copy {
+  flex: 1 1 180px;
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-ink-soft);
+}
+
+.visitor-invite #visitor-go {
+  flex: none;
+  min-height: var(--tap-target);
+  padding: 0 var(--space-4);
+  font-size: var(--text-sm);
+  box-shadow: none;
+}
+
+.visitor-invite #visitor-back {
+  flex-basis: 100%;
+  margin: 0;
+  text-align: left;
+}
+
+/* Visitor rounds: a small tag above the clue, and the way back. */
 .visitor-bar {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: var(--space-2);
-  margin: 0 0 var(--space-2);
-  font-size: var(--text-sm);
+  gap: var(--space-1) var(--space-3);
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-xs);
   color: var(--color-ink-soft);
+}
+
+.visitor-bar #visitor-label {
+  padding: 0 var(--space-2);
+  font-family: var(--font-display);
+  letter-spacing: 1px;
+  line-height: 20px;
+  text-transform: uppercase;
+  color: var(--color-ink);
+  background: var(--color-sticky);
+  border: 1px solid var(--color-paper-line);
+}
+
+.visitor-bar #visitor-leave {
+  font-size: var(--text-xs);
 }
 
 .is-visitor #tips,
@@ -1144,9 +1207,14 @@
   display: none;
 }
 
-/* Switching between today and a visitor: a short fade, then a fresh load. */
+/* Switching between today and a visitor: a short fade to calm paper, then a
+   fresh load. The page behind turns paper too, so nothing white flashes. */
 body {
   transition: opacity var(--duration-base) var(--ease-out);
+}
+
+html:has(body.is-leaving) {
+  background: var(--color-paper);
 }
 
 body.is-leaving {
@@ -1416,6 +1484,15 @@ body.is-leaving {
 
 .link-button:hover {
   color: var(--color-ink);
+}
+
+/* An inline link in the scene's status line ("Meet a visitor"): same line, same size. */
+#status .link-button {
+  margin: 0;
+  padding: 0;
+  font-size: inherit;
+  line-height: inherit;
+  vertical-align: baseline;
 }
 
 .meters {
@@ -2526,11 +2603,11 @@ body.has-buddy {
     transform: translate(var(--x, 0), var(--y, 0));
   }
 
+  /* No side fits: the scene's corner, so the panel you read stays clear. */
   .buddy[data-side='dock'] .buddy-card {
     top: auto;
-    left: auto;
-    right: var(--space-6);
-    bottom: var(--space-6);
+    left: var(--dock-left, calc(var(--space-6) + var(--space-4)));
+    bottom: var(--dock-bottom, calc(var(--space-6) + var(--space-4)));
     transform: none;
   }
 
@@ -2546,6 +2623,11 @@ body.has-buddy {
 
   .buddy[data-side='dock'] .buddy-card::before {
     display: none;
+  }
+
+  /* Wide: the panel you read never greys out; the ring and the bubble point. */
+  .is-dimming {
+    box-shadow: none;
   }
 
   .buddy[data-side='right'] .buddy-card::before {
@@ -2587,7 +2669,8 @@ body.has-buddy {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .name-chip.is-stamped .name-votes {
+  .name-chip.is-stamped .name-votes,
+  .fold-check.is-stamped {
     animation: none;
   }
 }

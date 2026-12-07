@@ -207,8 +207,8 @@ export function weeklyRecap(days: RecapDay[], allTime: { by: string }[]): { titl
     entries.map((entry, index) => `${index + 1}. u/${entry.by}, ${entry.count} ${entry.count === 1 ? 'name' : 'names'}`).join('\n');
 
   const text = [
-    `This week the sub made **${friends}** ${friends === 1 ? 'friend' : 'friends'} across ${days.length} ${days.length === 1 ? 'visitor' : 'visitors'}, and turned **${gold}** ${gold === 1 ? 'day' : 'days'} gold.`,
-    `| Day | Visitor | Name | Friends/visitors |\n|:--|:--|:--|:--|\n${rows.join('\n')}`,
+    `This week the sub made **${friends}** ${friends === 1 ? 'friend' : 'friends'} across ${days.length} ${days.length === 1 ? 'day' : 'days'}, and turned **${gold}** ${gold === 1 ? 'day' : 'days'} gold.`,
+    `| Day | Nookling | Name | Friends/players |\n|:--|:--|:--|:--|\n${rows.join('\n')}`,
     weekNamers.length ? `**This week's namers**\n\n${list(weekNamers)}` : '',
     fame.length ? `**Hall of fame** (names that stuck, all time)\n\n${list(fame)}` : '',
     `A new nookling arrives every day at 12:00 UTC (7 AM in New York). Reply \`Name: Something\` under its pinned comment to get on this list.`,
