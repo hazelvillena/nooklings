@@ -2434,7 +2434,7 @@ function finishDay(befriended: boolean): void {
         ? `${TodayName()} trusts you! Sign in to keep it.`
         : `${TodayName()} slipped away. Tomorrow brings a new one.`
       : befriended
-        ? `${TodayName()} moved in, with a gift for you.`
+        ? `${finalName() ?? `Your ${kindName(today.creature)}`} moved in, with a gift for you.`
         : `${TodayName()} slipped away. It's saved as spotted.`
   );
   if (befriended && !isVisitor()) {
