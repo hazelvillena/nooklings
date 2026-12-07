@@ -93,7 +93,7 @@
   --ease-pixel: steps(5, end);
   --duration-hop: 320ms;
   --guide-dim: rgb(29 26 36 / 0.18);
-  --guide-ring: var(--color-curious);
+  --guide-ring: var(--accent);
   --tap-comfy: 44px; /* phone taps in the guide */
 }
 

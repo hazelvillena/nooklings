@@ -756,7 +756,7 @@ let guideTimer: number | undefined;
 
 const GUIDE_TEXT: Record<GuideId, { line: string; label: string; action: string; icon: FactIcon }> = {
   gift: { line: 'I brought you something!', label: 'open your gift', action: 'Open gift', icon: 'gift' },
-  place: { line: 'Put it somewhere nice!', label: 'place your keepsake', action: 'Place it', icon: 'gift' },
+  place: { line: 'Find a nice spot for my gift!', label: 'place your keepsake', action: 'Place it', icon: 'gift' },
   home: { line: 'Your friends are waiting!', label: 'see your home', action: 'Go home', icon: 'home' },
   name: { line: 'What should we call me?', label: 'name it', action: 'Name it', icon: 'name' },
   vote: { line: 'Where should the next one hide?', label: "pick tomorrow's place", action: 'Pick a place', icon: 'found' },
@@ -803,6 +803,12 @@ function todayPlan(): GuideStep[] {
 const onTab = (name: TabName): boolean => !$(`#panel-${name}`).hidden;
 const foldFor: Partial<Record<GuideId, string>> = { name: '#fold-name', vote: '#place-vote', tip: '#more-help' };
 
+/** Today's keepsake in plain words ("crystal cluster"), for the guide's lines. */
+function todayGiftWord(): string {
+  const gift = yard[puzzle.seed]?.gift;
+  return gift ? GIFT_LABELS[gift].toLowerCase() : 'new keepsake';
+}
+
 /** Where a step happens, from wherever you are now. */
 function stepView(id: GuideId): BuddyView {
   const text = GUIDE_TEXT[id];
@@ -819,8 +825,8 @@ function stepView(id: GuideId): BuddyView {
     // Keep focus on the yard so arrow keys keep nudging; Done is in the bubble.
     // The paw points at today's keepsake, not the whole yard.
     const point = (): DOMRect | undefined => homeScene?.keepsakeRect(puzzle.seed);
-    if (keepsakeDropped) return { ...base, line: 'Looks great! Tap Done.', action: 'Done', target: els.yard, focus: els.home, point };
-    return { ...base, line: 'Drag me anywhere, then tap Done.', action: 'Done', target: els.yard, focus: els.home, point };
+    if (keepsakeDropped) return { ...base, line: 'Looks great! Tap Done.', action: 'Done', target: els.yard, focus: els.home, point, pointNow: true };
+    return { ...base, line: `Drag the ${todayGiftWord()} anywhere, then tap Done.`, action: 'Done', target: els.yard, focus: els.home, point, pointNow: true };
   }
   const fold = $<HTMLDetailsElement>(foldFor[id] ?? '#fold-name');
   if (!onTab('play')) return { ...base, action: text.action, target: tab('play'), prefer: 'below' };

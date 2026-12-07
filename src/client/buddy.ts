@@ -32,6 +32,8 @@ export type BuddyView = {
   beside?: HTMLElement;
   /** A spot inside the target to point the paw at, e.g. one keepsake in the yard. */
   point?: () => DOMRect | undefined;
+  /** Show the paw at once instead of after a pause (a small target in a big one). */
+  pointNow?: boolean;
   /** Phones: dock at the top (over the scene) instead of the bottom. */
   dock?: 'top' | 'bottom';
 };
@@ -157,6 +159,10 @@ export function showStep(
   }
   bringIn(next, fresh, card.offsetHeight);
   armIdle();
+  if (next.pointNow) {
+    paw.hidden = false;
+    placePaw();
+  }
   schedulePlace();
 }
 
@@ -320,6 +326,16 @@ function place(): void {
     rect.top < vh &&
     rect.right > 0 &&
     rect.left < vw;
+  if (!window.matchMedia(WIDE).matches) {
+    // Phones: dock at whichever edge keeps the bubble near, but never over, what to tap.
+    const spotRect = view?.point?.() ?? rect;
+    const covered = spotRect && inView && spotRect.bottom > vh - height - 16 && spotRect.top > height + 64;
+    const dock = covered ? 'top' : (view?.dock ?? 'bottom');
+    if (root.dataset.dock !== dock) {
+      root.dataset.dock = dock;
+      document.body.classList.toggle('has-buddy', dock !== 'top');
+    }
+  }
   if (!window.matchMedia(WIDE).matches || !rect || !inView) {
     root.dataset.side = 'dock';
     card.style.removeProperty('--x');

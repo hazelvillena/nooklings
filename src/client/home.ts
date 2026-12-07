@@ -590,14 +590,25 @@ export class HomeScene {
       // The guide's keepsake: a warm ring that breathes in pixel steps.
       const pulse = still ? 2 : [1, 2, 3, 2][Math.floor(now / 220) % 4] ?? 2;
       ctx.save();
-      ctx.strokeStyle = '#ffd23f';
-      ctx.lineWidth = Math.max(2, Math.round(scale));
+      ctx.strokeStyle = '#e8443a';
+      ctx.lineWidth = Math.max(3, Math.round(scale * 1.5));
       ctx.strokeRect(
         Math.round((keepsake.x - 1 - pulse) * scale),
         Math.round((keepsake.y - 1 - pulse + lifted + fall) * scale),
         Math.round((width + 2 + pulse * 2) * scale),
         Math.round((height + 2 + pulse * 2) * scale)
       );
+      // And a red arrow bobbing just above it, so it is found at a glance.
+      const bob = still ? 0 : [0, 1, 2, 1][Math.floor(now / 180) % 4] ?? 0;
+      const ax = Math.round(keepsake.x + width / 2);
+      // Small yards (phones) draw it twice as big so it still reads.
+      const k = scale < 3 ? 2 : 1;
+      const ay = keepsake.y + lifted + fall - 4 - pulse - bob;
+      const px = (x: number, y: number) => ctx.fillRect(Math.round((ax + x * k) * scale), Math.round((ay + y * k) * scale), Math.ceil(scale * k), Math.ceil(scale * k));
+      ctx.fillStyle = '#1d1a24';
+      for (const [x, y] of ARROW_OUTLINE) px(x, y);
+      ctx.fillStyle = '#e8443a';
+      for (const [x, y] of ARROW_FILL) px(x, y);
       ctx.restore();
     }
     if (!picked && this.hovered !== keepsake && !held) return;
@@ -617,6 +628,22 @@ export class HomeScene {
     ctx.restore();
   }
 }
+
+/** A small down arrow, 7 wide and 6 tall, its tip at (0, 0); ink outline, red fill. */
+const ARROW_FILL: readonly (readonly [number, number])[] = [
+  [-2, -5], [-1, -5], [0, -5], [1, -5], [2, -5],
+  [-1, -4], [0, -4], [1, -4],
+  [-1, -3], [0, -3], [1, -3],
+  [0, -2],
+];
+const ARROW_OUTLINE: readonly (readonly [number, number])[] = [
+  [-3, -6], [-2, -6], [-1, -6], [0, -6], [1, -6], [2, -6], [3, -6],
+  [-3, -5], [3, -5],
+  [-2, -4], [2, -4],
+  [-2, -3], [2, -3],
+  [-1, -2], [1, -2],
+  [0, -1],
+];
 
 function cols(grid: Grid): number {
   return grid[0]?.length ?? 0;
