@@ -335,8 +335,24 @@
   flex: 1;
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-columns: minmax(44px, 1fr);
   gap: var(--space-3);
+}
+
+/* Four spots (Fridays): every spot stays a full 44 px tap, so the spots
+   sit closer and Offer gives up some padding. */
+.dish:has(.slot:nth-child(4)) {
+  gap: var(--space-2);
+}
+
+.dish-row:has(.slot:nth-child(4)) {
+  gap: var(--space-3);
+}
+
+.dish-row:has(.slot:nth-child(4)) #offer-button {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding-inline: var(--space-2);
 }
 
 .slot {
@@ -443,50 +459,90 @@
   gap: 0;
 }
 
+/* Each offer is a row of small cells, read left to right like the dish.
+   A cell wears its mark's color with the mark in its corner, so color is
+   never the only clue. On a Whisper day "not a heart" is a plain cell with
+   a dashed edge, the lure at full strength. */
+.offers-box .history {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 1), var(--row-w));
+  gap: 6px 10px;
+}
+
 .offers-box .history li {
-  gap: var(--space-3);
-  padding: var(--space-1) 0;
+  width: var(--row-w);
+  gap: 2px;
+  padding: 0;
   border-top: 0;
 }
 
-.offers-box .history li + li {
-  border-top: 1px dashed var(--color-paper-line);
-}
-
-.offers-box .history li[hidden] {
-  display: none;
-}
-
-/* Opened in the corner: the list scrolls before it would reach the nook. */
-.offers-box .history.is-capped {
-  overflow-y: auto;
-  scrollbar-width: thin;
-}
-
 .offers-box .history .try {
+  flex: none;
   width: 10px;
+  margin-right: 1px;
   font-size: var(--text-xs);
+  text-align: right;
 }
 
-/* Earlier rows, folded into one quiet line you can open. The tap area is
-   padded out to 32 px while it looks the same size. */
-.offers-earlier {
-  min-width: 32px;
-  min-height: 32px;
-  margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-3));
-  padding: var(--space-3);
+.offers-box .history .cell {
+  position: relative;
+  flex: none;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-ink);
+  background: var(--color-paper);
+}
+
+.offers-box .history .cell canvas {
+  width: 18px;
+  height: 18px;
+}
+
+.offers-box .history .cell:has(.mark-loves:not(.is-pending)) {
+  background: var(--color-loves);
+}
+
+.offers-box .history .cell:has(.mark-curious:not(.is-pending)) {
+  background: var(--color-curious);
+}
+
+.offers-box .history .cell:has(.mark-ignores:not(.is-pending)) {
+  background: var(--color-ignores);
+}
+
+.offers-box .history .cell:has(.mark-hush:not(.is-pending)) {
+  border-style: dashed;
+}
+
+.offers-box .history .cell .mark {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 8px;
+  height: 8px;
   border: 0;
-  background: none;
-  font: inherit;
-  font-size: var(--text-xs);
-  color: var(--color-ink-soft);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
+  background: var(--color-ink);
+  color: var(--color-paper);
+  font-size: 7px;
+  line-height: 1;
 }
 
-.offers-earlier[hidden] {
+.offers-box .history .cell .mark-hush {
   display: none;
+}
+
+/* The newest offer keeps an outline. */
+.offers-box .history li:last-child {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* Wide scenes: the box can take the top right corner instead. */
+.offers-box.is-right {
+  left: auto;
+  right: var(--space-5);
 }
 
 /* A new offer: its row hops in and the box rings once, then sits still. */
@@ -575,21 +631,58 @@
   display: none;
 }
 
+/* "3 left" says it already: the label stays for screen readers only. */
+.hud.is-count .hud-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 .hud.is-count .hud-count {
   display: inline;
   font-size: var(--text-xs);
   white-space: nowrap;
 }
 
-.scene-bar .history li {
-  padding-block: 0;
+/* Every offer in the bar: the rows wrap, as many to a line as fit, and
+   the badge takes the first line's last free slot (game.ts places it). One
+   line is kept from the start, so nothing jumps after the first offer. */
+.scene-bar.has-offers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, var(--row-w));
+  grid-auto-flow: row dense;
+  justify-content: start;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: calc(22px + 2 * var(--space-4));
+  padding: var(--space-4);
 }
 
-.scene-bar .offers-box {
-  flex-direction: row-reverse;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-4);
+.scene-bar.has-offers .offers-box,
+.scene-bar.has-offers .history {
+  display: contents;
+}
+
+.scene-bar.has-offers .hud {
+  grid-row: 1;
+  justify-self: end;
+  margin: 0;
+}
+
+/* No free slot in the bar: the badge sits at the end of the status line. */
+.stage {
+  position: relative;
+}
+
+.stage > .hud.is-by-status {
+  position: absolute;
+  right: var(--space-5);
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
 }
 
 /* Tips: folded under the offers until you ask. */
@@ -2546,7 +2639,7 @@ button.guide-row:focus-visible {
      gives up some height so the whole board, tips included, fits on
      screen without scrolling. */
   .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .scene-frame {
-    min-height: 30dvh;
+    min-height: 26dvh;
   }
 
   /* Making an offer fits one screen: the legend steps out while you play
@@ -2816,6 +2909,30 @@ button.guide-row:focus-visible {
 
   .board .panel {
     padding: var(--space-6);
+  }
+}
+
+/* The smallest desktop post (about 720 x 560): while you play, the status
+   keeps to one line, the legend steps out (the welcome and the marks in
+   each cell teach it), and the scene keeps at least 26% of the window, so
+   the whole dock, tips included, fits without cutting anything. */
+@media (min-width: 640px) and (min-aspect-ratio: 1/1) and (max-height: 620px) {
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .stage .status {
+    flex: none;
+    min-height: 0;
+    padding-block: var(--space-3);
+  }
+
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .scene-frame {
+    min-height: 26dvh;
+  }
+
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) #legend {
+    display: none;
+  }
+
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .board .panel {
+    padding-block: var(--space-5);
   }
 }
 
