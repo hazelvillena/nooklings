@@ -317,8 +317,10 @@ function renderVisitorResult(): void {
   const go = $<HTMLButtonElement>('#visitor-go');
   const back = $<HTMLButtonElement>('#visitor-back');
   if (!isVisitor()) {
-    // Today's round is done: invite the first visitor not yet met.
-    invite.hidden = !game.finished;
+    // Today's round is done: invite the first visitor not yet met. While
+    // today's guide still has steps (the gift, a name), it waits, so only
+    // one thing asks at a time; the finale offers visitors too.
+    invite.hidden = !game.finished || (!isGuest() && guideRunning());
     go.textContent = 'Meet a visitor';
     back.hidden = true;
     return;
@@ -523,13 +525,13 @@ function renderTwist(): void {
   if (twist === 'none') {
     badge.hidden = !special;
     badge.textContent = special ?? '';
-    badge.title = special ? 'A special visitor: always legendary.' : '';
+    badge.title = special ? 'A holiday nookling: always legendary.' : '';
     // A holiday visitor gets the same spot at the top of How to play.
     note.hidden = !special;
     tip.hidden = true;
     if (special) {
       $('#intro-twist-name').textContent = special;
-      $('#intro-twist-rule').textContent = 'A special visitor, always legendary.';
+      $('#intro-twist-rule').textContent = 'A holiday nookling, always legendary.';
     }
     return;
   }
@@ -541,7 +543,8 @@ function renderTwist(): void {
   badge.title = rule;
   note.hidden = false;
   $('#intro-twist-name').textContent = name;
-  $('#intro-twist-rule').textContent = short;
+  // A holiday on a twist day: both rules, so the legendary one isn't a surprise.
+  $('#intro-twist-rule').textContent = special ? `${short} And a ${specialPhrase(puzzle.seed) ?? 'holiday nookling'}, always legendary.` : short;
   tip.hidden = !twistTip;
   tip.textContent = twistTip ? `Tip: ${twistTip}` : '';
   if (twist === 'four') {
@@ -954,6 +957,8 @@ function saveGuide(memory: GuideMemory): void {
   } catch {
     // Still remembered for this visit.
   }
+  // The guide's last step done or left for later: visitors may come by now.
+  if (memory.finale && (game as PlayerGame | undefined)?.finished) renderVisitorResult();
 }
 
 function todayPlan(): GuideStep[] {
@@ -1895,7 +1900,7 @@ async function offer(): Promise<void> {
       // Compare with the best offer so far, so the line never says "closer" after a worse one.
       const before = Math.max(0, ...game.rows.slice(0, -1).map(hearts));
       const mood =
-        loved === 2 && before < 2
+        loved === slots() - 1 && before < loved
           ? 'So close! One lure to go.'
           : loved > before
             ? 'It edges closer.'
@@ -1903,11 +1908,13 @@ async function offer(): Promise<void> {
               ? 'It stays put.'
               : loved < before
                 ? 'It shrinks back. An earlier offer was warmer.'
-                : result.reactions.includes('curious')
+                : result.reactions.every((r) => r === 'curious')
                   ? 'Right lures, wrong spots. Move them.'
-                  : result.reactions.includes('hush')
-                    ? 'No hearts. Try other lures or spots.'
-                    : 'None of those. Try other lures.';
+                  : result.reactions.includes('curious')
+                    ? 'Some are wanted, just in other spots.'
+                    : result.reactions.includes('hush')
+                      ? 'No hearts. Try other lures or spots.'
+                      : 'None of those. Try other lures.';
       // The meter shows offers left; the line only speaks up for the last one.
       setStatus(`${mood}${kept.size ? ` ${kept.size === 1 ? 'Your heart stays' : 'Hearts stay'} in place.` : ''}${left === 1 ? ' Last offer!' : ''}`);
       // First visit: the coach reads this offer's marks with you.
@@ -2445,7 +2452,7 @@ let newFriendSeed: string | undefined;
 function friendLine(friend: Friend): string {
   if (welcomeEntries.some((entry) => entry.seed === friend.seed)) return `${friend.name}, a welcome friend. It makes room when yours move in.`;
   const met = new Date(`${friend.met}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-  return `${friend.name}, ${friend.creature.temperament}. Met ${met} in ${friend.place}.`;
+  return `${friend.name} says hi! Met ${met} in ${friend.place}. Nature: ${friend.creature.temperament}.`;
 }
 
 /** Your home: every befriended nookling lives here, keepsakes from places you've visited. */
@@ -3356,8 +3363,12 @@ async function start(): Promise<void> {
       setStatus(game.befriended ? `${todayName()} waves hello! Visitors don't stay.` : `${todayName()} wandered off.`);
     } else if (game.finished) {
       // A finished day says what's next in the one line always on screen, visitors included.
-      setStatus(`${game.befriended ? `${todayName()} is your friend.` : `${todayName()} is hiding again.`} Two visitors are around, just for fun.`);
-      els.status.append(' ', ...visitorLink().slice(1));
+      const done = game.befriended ? `${todayName()} is your friend.` : `${todayName()} is hiding again.`;
+      if (!isGuest() && guideRunning()) setStatus(`${done} A new one arrives at ${arrivalLabel()}.`);
+      else {
+        setStatus(`${done} Two visitors are around, just for fun.`);
+        els.status.append(' ', ...visitorLink().slice(1));
+      }
     }
     else if (game.rows.length) setStatus(`${todayName()} is still watching you.`);
     else {

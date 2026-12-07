@@ -566,7 +566,7 @@ void describe('weekly recap', () => {
   void it('lists every day with its name, friends and gold, then the namers', () => {
     const { title, text } = weeklyRecap(days, [{ by: 'birch' }, { by: 'birch' }, { by: 'alder' }]);
     assert.equal(title, 'Nooklings week in the field: 2 named, 1 gold day (2026-12-06 to 2026-12-08)');
-    assert.match(text, /\*\*18\*\* friends across 3 visitors/);
+    assert.match(text, /\*\*18\*\* friends across 3 days/);
     assert.match(text, /\| Sun 12-06 \| \[Visitor 0\]\(https:\/\/www\.reddit\.com\/r\/nooklings\/comments\/abc\/\) \| \*\*Pip\*\*, named by u\/alder \| 6\/10 \|/);
     assert.match(text, /\| Mon 12-07 \| Visitor 1 \| \*\*Moss\*\*, named by u\/birch \| 6\/10 ★ gold \|/);
     assert.match(text, /\| Tue 12-08 \| Visitor 2 \| \*no name yet\* \|/);
@@ -653,9 +653,9 @@ void describe('name refusals and holiday wording', () => {
   });
 
   void it('reads naturally mid-sentence', () => {
-    assert.equal(specialPhrase('2026-12-24'), 'winter eve visitor');
-    assert.equal(specialPhrase('2026-12-31'), 'last visitor of the year');
-    assert.equal(specialPhrase('2026-10-31'), 'Halloween visitor');
+    assert.equal(specialPhrase('2026-12-24'), 'winter eve nookling');
+    assert.equal(specialPhrase('2026-12-31'), 'last nookling of the year');
+    assert.equal(specialPhrase('2026-10-31'), 'Halloween nookling');
   });
 });
 

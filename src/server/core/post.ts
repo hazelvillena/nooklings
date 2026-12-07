@@ -144,7 +144,7 @@ export async function createDailyPost(date = getUtcDate(), options: CreateOption
     text:
       twistNote +
       `**Share your result as a reply to this comment.**\n\n` +
-      `**Name today's visitor.** Field researchers call it *${creature.name}* for now. ` +
+      `**Name today's nookling.** Field researchers call it *${creature.name}* for now. ` +
       `Reply with \`Name: Something\` (one word) and upvote the names you like. ` +
       `When the next nookling arrives, the top name becomes its name in everyone's Home.\n\n` +
       `**Sub goal:** make ${goal} friends with it today, together, and its card turns gold for everyone who visited.` +
