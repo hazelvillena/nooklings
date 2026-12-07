@@ -39,6 +39,13 @@
         "endpoint": "/internal/menu/post-create"
       },
       {
+        "label": "Nooklings: open the evergreen post",
+        "description": "One permanent post that always plays today's nookling (made once)",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/evergreen-post"
+      },
+      {
         "label": "Nooklings: new practice post",
         "description": "Create an extra post with a random nookling, for demos",
         "location": "subreddit",
@@ -71,7 +78,8 @@
     ]
   },
   "triggers": {
-    "onAppInstall": "/internal/triggers/on-app-install"
+    "onAppInstall": "/internal/triggers/on-app-install",
+    "onAppUpgrade": "/internal/triggers/on-app-upgrade"
   },
   "scheduler": {
     "tasks": {

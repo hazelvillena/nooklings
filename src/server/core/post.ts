@@ -15,6 +15,10 @@ const ROOT_COMMENT_KEY = (postId: string) => `nk:root-comment:${postId}`;
 const DAILY_POST_KEY = (date: string) => `nk:daily-post:${date}`;
 const CURRENT_DAILY_POST = 'nk:current-daily-post';
 const RECAP_KEY = (date: string) => `nk:recap:${date}`;
+const EVERGREEN_POST = 'nk:evergreen-post';
+const EVERGREEN_FLAG = (postId: string) => `nk:evergreen:${postId}`;
+/** The evergreen post's title: it never names a day, since it always opens today's. */
+export const EVERGREEN_TITLE = 'Nooklings · A new shy friend hides here every day';
 
 type CreateOptions = { demo?: boolean };
 
@@ -245,6 +249,40 @@ export async function getPostDate(postId: string): Promise<string> {
 
 export async function isDemoPost(postId: string): Promise<boolean> {
   return (await getPostSeed(postId)).startsWith('demo-');
+}
+
+/**
+ * The evergreen post (ADR 0036): one permanent post that always plays today's
+ * nookling. It owns no day of its own; every request on it is served as the
+ * current daily post, so plays, stats, names and tips all land on today.
+ */
+export async function isEvergreenPost(postId: string): Promise<boolean> {
+  return (await redis.get(EVERGREEN_FLAG(postId))) === '1';
+}
+
+/** The post whose day a request plays: the current daily post for the evergreen post, else the post itself. */
+export async function playablePostId(postId: string): Promise<string> {
+  if (!(await isEvergreenPost(postId))) return postId;
+  return (await redis.get(CURRENT_DAILY_POST)) ?? postId;
+}
+
+/** Create the evergreen post once (pinned in the second slot), or return the one that exists. */
+export async function ensureEvergreenPost(): Promise<{ id: string; created: boolean }> {
+  const existing = await redis.get(EVERGREEN_POST);
+  if (existing && isPostId(existing)) return { id: existing, created: false };
+  const post = await reddit.submitCustomPost({
+    title: EVERGREEN_TITLE,
+    textFallback: { text: 'A new shy nookling hides here every day. Open the post to make a friend.' },
+    postData: { evergreen: true },
+  });
+  await Promise.all([redis.set(EVERGREEN_POST, post.id), redis.set(EVERGREEN_FLAG(post.id), '1')]);
+  try {
+    // The daily post takes the first pin slot each day; this one keeps the second.
+    await post.sticky(2);
+  } catch (error) {
+    console.warn('Could not pin the evergreen Nooklings post:', error);
+  }
+  return { id: post.id, created: true };
 }
 
 export async function getRootCommentId(postId: string): Promise<string | undefined> {

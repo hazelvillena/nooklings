@@ -91,7 +91,7 @@ A tip can only claim what its writer saw: "The berry goes first" needs a heart f
 
 ## Arrival time
 
-The daily post goes up at 12:00 UTC. Every in-game time is shown on the player's own clock (7 AM in New York in winter, 8 AM in summer), never a fixed "7 AM ET".
+The daily post goes up at 12:00 UTC. One evergreen post, pinned second, always plays the current daily post's nookling, so a link shared outside Reddit never goes stale (ADR 0036). Every in-game time is shown on the player's own clock (7 AM in New York in winter, 8 AM in summer), never a fixed "7 AM ET".
 
 ## The basket remembers
 

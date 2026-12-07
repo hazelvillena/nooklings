@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import type { UiResponse } from '@devvit/web/shared';
 import { context } from '@devvit/web/server';
-import { createDailyPost, getRootCommentId, postWeeklyRecap, resetPlayerProgress, startOverAsNewPlayer } from '../core/post';
+import { createDailyPost, ensureEvergreenPost, getRootCommentId, playablePostId, postWeeklyRecap, resetPlayerProgress, startOverAsNewPlayer } from '../core/post';
 import { getUtcDate } from '../../shared/nooklings';
 
 export const menu = new Hono();
@@ -14,6 +14,17 @@ menu.post('/post-create', async (c) => {
   } catch (error) {
     console.error('Open daily post failed:', error);
     return c.json<UiResponse>({ showToast: 'Could not open today’s Nooklings post.' }, 400);
+  }
+});
+
+/** Open (or create, once) the evergreen post that always plays today's nookling. */
+menu.post('/evergreen-post', async (c) => {
+  try {
+    const post = await ensureEvergreenPost();
+    return c.json<UiResponse>({ navigateTo: `https://reddit.com/r/${context.subredditName}/comments/${post.id}` });
+  } catch (error) {
+    console.error('Open evergreen post failed:', error);
+    return c.json<UiResponse>({ showToast: 'Could not open the evergreen Nooklings post.' }, 400);
   }
 });
 
@@ -37,7 +48,8 @@ menu.post('/weekly-recap', async (c) => {
 
 /** Moderator debug: clear your own run on this post. */
 menu.post('/reset-progress', async (c) => {
-  const { postId, userId } = context;
+  const { userId } = context;
+  const postId = context.postId ? await playablePostId(context.postId) : undefined;
   if (!postId || !userId) return c.json<UiResponse>({ showToast: 'Open a Nooklings post while signed in.' }, 400);
   if (!(await getRootCommentId(postId))) {
     return c.json<UiResponse>({ showToast: 'This only works on a Nooklings post.' }, 400);
@@ -48,7 +60,8 @@ menu.post('/reset-progress', async (c) => {
 
 /** Moderator debug: start over as a new player (your own Home and journal only). */
 menu.post('/start-over', async (c) => {
-  const { postId, userId } = context;
+  const { userId } = context;
+  const postId = context.postId ? await playablePostId(context.postId) : undefined;
   if (!postId || !userId) return c.json<UiResponse>({ showToast: 'Open a Nooklings post while signed in.' }, 400);
   if (!(await getRootCommentId(postId))) {
     return c.json<UiResponse>({ showToast: 'This only works on a Nooklings post.' }, 400);

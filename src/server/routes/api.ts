@@ -31,7 +31,7 @@ import { welcomeFor } from '../../shared/welcome';
 import { loadAnswerSalt } from '../core/secret';
 import { readPostData } from '../../shared/postData';
 import { gameByline } from '../../shared/nooklings';
-import { getPostDate, getPostSeed, getRootCommentId, isDemoPost, previousDailySeed } from '../core/post';
+import { getPostDate, getPostSeed, getRootCommentId, isDemoPost, playablePostId, previousDailySeed } from '../core/post';
 import { finalNames, namesFor, namingUrl, refreshNames, TALLY_MARK, updateTally } from '../core/naming';
 import {
   addNote,
@@ -67,10 +67,11 @@ import {
 export const api = new Hono();
 
 
-function requireIds(): { postId: string; userId: string } | undefined {
+/** Who is asking, and which post's day they play (the evergreen post plays today's daily post). */
+async function requireIds(): Promise<{ postId: string; userId: string } | undefined> {
   const { postId, userId } = context;
   if (!postId || !userId) return undefined;
-  return { postId, userId };
+  return { postId: await playablePostId(postId), userId };
 }
 
 function isDailySeed(seed: string): boolean {
@@ -98,7 +99,7 @@ async function backfillPostData(postId: string, date: string, seed: string): Pro
 }
 
 api.get('/puzzle', async (c) => {
-  const ids = requireIds();
+  const ids = await requireIds();
   if (!ids) return c.json({ error: 'Sign in and open Nooklings from its post to play.' }, 401);
   if (!(await loadAnswerSalt())) return c.json({ error: 'Nooklings is still being set up here. Try again in a few minutes.' }, 503);
   const { postId, userId } = ids;
@@ -113,7 +114,7 @@ api.get('/puzzle', async (c) => {
   ]);
   const goal = await getGoal(postId, seed);
   // Posts made before post data existed get theirs on the first visit.
-  if (!readPostData(context.postData)) void backfillPostData(postId, date, seed);
+  if (postId === context.postId && !readPostData(context.postData)) void backfillPostData(postId, date, seed);
   const subreddit = context.subredditName ?? '';
   const [streak, joined, names, url, shared, myName, myPlace, myNameBacked] = await Promise.all([
     getStreak(userId, date),
@@ -159,7 +160,7 @@ api.get('/puzzle', async (c) => {
 });
 
 api.post('/offer', async (c) => {
-  const ids = requireIds();
+  const ids = await requireIds();
   if (!ids) return c.json({ error: 'Sign in to play.' }, 401);
   if (!(await loadAnswerSalt())) return c.json({ error: 'Nooklings is still being set up here. Try again in a few minutes.' }, 503);
   const { postId, userId } = ids;
@@ -203,7 +204,7 @@ api.post('/offer', async (c) => {
 });
 
 api.get('/notes', async (c) => {
-  const ids = requireIds();
+  const ids = await requireIds();
   if (!ids) return c.json({ error: 'Sign in to read notes.' }, 401);
   const game = await getGame(ids.postId, ids.userId);
   // Tips help the stuck, not the fresh: they unlock with 2 offers to go.
@@ -221,7 +222,7 @@ api.get('/notes', async (c) => {
 });
 
 api.post('/notes', async (c) => {
-  const ids = requireIds();
+  const ids = await requireIds();
   if (!ids) return c.json({ error: 'Sign in to leave a note.' }, 401);
   const game = await getGame(ids.postId, ids.userId);
   if (!game.finished) return c.json({ error: 'Finish today first, then leave a note.' }, 400);
@@ -240,7 +241,7 @@ api.post('/notes', async (c) => {
 });
 
 api.post('/notes/:id/like', async (c) => {
-  const ids = requireIds();
+  const ids = await requireIds();
   if (!ids) return c.json({ error: 'Sign in to like notes.' }, 401);
   const likes = await likeNote(ids.postId, ids.userId, c.req.param('id'));
   if (likes === undefined) return c.json({ error: 'That note is gone.' }, 404);
@@ -248,7 +249,7 @@ api.post('/notes/:id/like', async (c) => {
 });
 
 api.delete('/notes/:id/like', async (c) => {
-  const ids = requireIds();
+  const ids = await requireIds();
   if (!ids) return c.json({ error: 'Sign in to like notes.' }, 401);
   const likes = await unlikeNote(ids.postId, ids.userId, c.req.param('id'));
   if (likes === undefined) return c.json({ error: 'That note is gone.' }, 404);
@@ -417,7 +418,7 @@ async function announceGoal(postId: string, username: string | undefined): Promi
  * upvotes decide. One per player per day, only after an explicit tap.
  */
 api.post('/name', async (c) => {
-  const ids = requireIds();
+  const ids = await requireIds();
   if (!ids) return c.json({ error: 'Sign in to suggest a name.' }, 401);
   const { postId, userId } = ids;
   const body: unknown = await c.req.json().catch(() => null);
@@ -461,7 +462,7 @@ api.post('/name', async (c) => {
 
 /** Vote for tomorrow's place: posts "Place: X" as the player's reply, once a day. */
 api.post('/place', async (c) => {
-  const ids = requireIds();
+  const ids = await requireIds();
   if (!ids) return c.json({ error: 'Sign in to pick a place.' }, 401);
   const { postId, userId } = ids;
   const body: unknown = await c.req.json().catch(() => null);
@@ -510,7 +511,7 @@ async function replyAsPlayer(id: Parameters<typeof reddit.submitComment>[0]['id'
  * comment. Only ever called after an explicit button press.
  */
 api.post('/share-score', async (c) => {
-  const ids = requireIds();
+  const ids = await requireIds();
   if (!ids) return c.json({ error: 'Sign in to share.' }, 401);
   const { postId, userId } = ids;
 

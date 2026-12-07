@@ -39,3 +39,4 @@ One file per decision, numbered, never rewritten; supersede with a new ADR inste
 | [0033](0033-a-cast-of-fifty.md) | A cast of fifty hand-designed nooklings | Accepted |
 | [0034](0034-puzzle-date-matches-the-local-day.md) | The puzzle date matches the local day | Accepted |
 | [0035](0035-the-nookling-guides-the-day.md) | Today's nookling guides the first round and the rest of the day | Accepted |
+| [0036](0036-an-evergreen-post.md) | An evergreen post that always plays today | Accepted |
