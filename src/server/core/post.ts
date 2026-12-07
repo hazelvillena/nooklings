@@ -266,7 +266,11 @@ export async function playablePostId(postId: string): Promise<string> {
   return (await redis.get(CURRENT_DAILY_POST)) ?? postId;
 }
 
-/** Create the evergreen post once (pinned in the second slot), or return the one that exists. */
+/**
+ * Create the evergreen post once, or return the one that exists. It is not
+ * pinned: Reddit shows pinned posts as bare link cards in Community highlights,
+ * and a feed post shows the full, playable card.
+ */
 export async function ensureEvergreenPost(): Promise<{ id: string; created: boolean }> {
   const existing = await redis.get(EVERGREEN_POST);
   if (existing && isPostId(existing)) return { id: existing, created: false };
@@ -276,12 +280,6 @@ export async function ensureEvergreenPost(): Promise<{ id: string; created: bool
     postData: { evergreen: true },
   });
   await Promise.all([redis.set(EVERGREEN_POST, post.id), redis.set(EVERGREEN_FLAG(post.id), '1')]);
-  try {
-    // The daily post takes the first pin slot each day; this one keeps the second.
-    await post.sticky(2);
-  } catch (error) {
-    console.warn('Could not pin the evergreen Nooklings post:', error);
-  }
   return { id: post.id, created: true };
 }
 
