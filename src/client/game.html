@@ -24,7 +24,15 @@
             <span class="hud-label">Offers left</span>
             <span class="pips" id="offers-left" aria-label="Offers left"></span>
           </div>
+          <!-- Your offers, in the scene's corner, so the nookling's answers stay beside it.
+               Older rows fold into one line when the box would reach the nook. -->
+          <div class="offers-box" id="offers-box">
+            <button class="offers-earlier" id="offers-earlier" type="button" aria-expanded="false" hidden></button>
+            <ol class="history" id="history" aria-label="Your offers so far"></ol>
+          </div>
         </div>
+        <!-- Short screens: when the badge or your offers would cover the nook, they sit here instead, under the scene. -->
+        <div class="scene-bar" id="scene-bar" hidden></div>
         <p class="status" id="status" role="status" aria-live="polite">Something is rustling...</p>
         <!-- A first visit: the hidden nookling coaches the first round from here. -->
         <div class="status status-coach" id="status-coach" aria-live="polite" hidden></div>
@@ -53,7 +61,6 @@
               <span class="legend-item"><span class="mark mark-curious">?</span> wrong spot</span>
               <span class="legend-item"><span class="mark mark-ignores">z</span> not wanted</span>
             </p>
-            <ol class="history" id="history" aria-label="Your offers so far"></ol>
             <details class="tips" id="tips">
               <summary class="tips-summary">Tips from earlier players <span class="badge" id="notes-badge" hidden></span></summary>
               <p class="hint" id="notes-intro"></p>

@@ -75,6 +75,9 @@ function layer(width: number, height: number): [HTMLCanvasElement, CanvasRenderi
   return [canvas, ctx];
 }
 
+/** The nook in world pixels: the hole and its rim of stones, the nookling fully revealed (32 px tall above HOLE_BOTTOM) and its bubble beside the head. */
+const NOOK_AREA = { left: HOLE.x - HOLE.rx - 5, top: HOLE_BOTTOM - 32 - 9, right: HOLE.x + 26, bottom: HOLE_BOTTOM + 2 };
+
 export class Scene {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly world: World;
@@ -169,6 +172,19 @@ export class Scene {
     this.canvas.width = width;
     this.canvas.height = height;
     this.paintStatic();
+  }
+
+  /**
+   * Where the nook and the hiding nookling are, in CSS pixels from the
+   * canvas's top left: the hole, the nookling at its most revealed, and its
+   * reaction bubble. Boxes laid over the scene keep out of it.
+   */
+  nookRect(): { left: number; top: number; right: number; bottom: number } {
+    const ratio = this.canvas.clientWidth ? this.canvas.width / this.canvas.clientWidth : 1;
+    const at = (x: number, y: number): [number, number] => [(this.offsetX + x * this.scale) / ratio, (this.offsetY + y * this.scale) / ratio];
+    const [left, top] = at(NOOK_AREA.left, NOOK_AREA.top);
+    const [right, bottom] = at(NOOK_AREA.right, NOOK_AREA.bottom);
+    return { left, top, right, bottom };
   }
 
   /** 0 = a shadow with shining eyes, 3 = almost fully out. */

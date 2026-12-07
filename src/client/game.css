@@ -2,9 +2,11 @@
  * Game screen layout. Looks come from design/components.css.
  *
  * Two windows on every screen: the stage (today's place and the nookling)
- * and the board (what you do: Play and Home). Phones stack them, with the
- * stage on top; wide windows put them side by side and fit the window, with
- * only the board scrolling. The stage is the biggest thing on screen.
+ * and the board (what you do: Play and Home). While you play, the screen
+ * fits the window: the stage fills it and the board is a tray along the
+ * bottom (lures, clue, dish), so the nookling never scrolls away; your
+ * offers sit in the scene's corner (ADR 0040). Before and after a round,
+ * phones stack the two and wide windows put them side by side.
  */
 @import './design/components.css';
 
@@ -411,6 +413,156 @@
   display: flex;
   align-items: center;
   gap: var(--space-1);
+}
+
+/* Your offers, in the scene's top-left corner. game.ts measures it: below
+   the badge if they'd touch, older rows folded until it clears the nook. */
+.offers-box {
+  position: absolute;
+  top: var(--space-5);
+  left: var(--space-5);
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  max-width: calc(100% - 2 * var(--space-5));
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-paper);
+  border: var(--border);
+  box-shadow: var(--shadow-sm);
+}
+
+.offers-box[hidden],
+.offers-box:has(.history:empty) {
+  display: none;
+}
+
+.offers-box .history {
+  margin: 0;
+  gap: 0;
+}
+
+.offers-box .history li {
+  gap: var(--space-3);
+  padding: var(--space-1) 0;
+  border-top: 0;
+}
+
+.offers-box .history li + li {
+  border-top: 1px dashed var(--color-paper-line);
+}
+
+.offers-box .history li[hidden] {
+  display: none;
+}
+
+.offers-box .history .try {
+  width: 10px;
+  font-size: var(--text-xs);
+}
+
+/* Earlier rows, folded into one quiet line you can open. */
+.offers-earlier {
+  padding: var(--space-1) 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--text-xs);
+  color: var(--color-ink-soft);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.offers-earlier[hidden] {
+  display: none;
+}
+
+/* A new offer: its row hops in and the box rings once, then sits still. */
+.offers-box .history li.is-new {
+  animation: offer-hop var(--duration-slow) var(--ease-pop);
+}
+
+.offers-box.is-ringing {
+  animation: offers-ring 700ms var(--ease-out);
+}
+
+@keyframes offer-hop {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+
+  55% {
+    opacity: 1;
+    transform: translateY(2px);
+  }
+}
+
+@keyframes offers-ring {
+  0% {
+    box-shadow: var(--shadow-sm), 0 0 0 0 var(--guide-ring);
+  }
+
+  35% {
+    box-shadow: var(--shadow-sm), 0 0 0 4px var(--guide-ring);
+  }
+
+  100% {
+    box-shadow: var(--shadow-sm), 0 0 0 8px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .offers-box .history li.is-new,
+  .offers-box.is-ringing {
+    animation: none;
+  }
+}
+
+/* Once today is done, the reward card tells the story. */
+.shell:has(#result:not([hidden])) .offers-box,
+.shell:has(#result:not([hidden])) .scene-bar {
+  display: none;
+}
+
+/* Short screens: the badge and your newest offer in one bar under the
+   scene, when the scene has no corner clear of the nook. */
+.scene-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-5);
+  padding: var(--space-2) var(--space-5);
+  border-top: var(--border);
+  background: var(--color-paper);
+}
+
+.scene-bar[hidden] {
+  display: none;
+}
+
+.stage .scene-bar .hud,
+.scene-bar .offers-box {
+  position: static;
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+
+.scene-bar .hud {
+  order: 2;
+  margin-left: auto;
+}
+
+.scene-bar .offers-box {
+  flex-direction: row-reverse;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
 }
 
 /* Tips: folded under the offers until you ask. */
@@ -2166,28 +2318,72 @@ button.guide-row:focus-visible {
     --stage-height: clamp(220px, 40dvh, 460px);
   }
 
-  /* While playing, the screen is at least full: the scene grows into any
-     room the board leaves, but never shrinks below its minimum, so it can
-     never slide under the tabs. On a very short screen the page scrolls a
-     little instead of overlapping. */
+  /* While playing, the screen fits the window: the scene takes the room the
+     tray leaves, never less than its minimum, and the tray scrolls inside
+     itself if it ever has more than fits (tips opened on a short screen). */
   .shell:has(#panel-play:not([hidden])):has(#result[hidden]) {
-    min-height: 100dvh;
-    height: auto;
+    height: 100dvh;
+    min-height: 0;
   }
 
   .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .stage {
-    flex: 1 0 auto;
-    min-height: auto;
+    flex: 1 1 0;
+    min-height: min-content;
   }
 
   .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .board {
-    flex: none;
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) #panel-play {
+    min-height: 0;
+    overflow-y: auto;
+    background: var(--scroll-shade);
+    scrollbar-width: thin;
   }
 
   .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .scene-frame {
-    flex: 1 0 auto;
+    flex: 1 1 auto;
     height: auto;
-    min-height: clamp(220px, 36dvh, 420px);
+    min-height: clamp(180px, 34dvh, 420px);
+  }
+
+  /* On a short screen the tray may scroll: the dish and Offer stay pinned
+     at its bottom edge, so Offer is always one tap away. */
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .dish-row {
+    position: sticky;
+    bottom: calc(-1 * var(--space-5));
+    z-index: 1;
+    margin-inline: calc(-1 * var(--space-5));
+    padding: var(--space-3) var(--space-5) var(--space-5);
+    background: var(--color-paper);
+  }
+
+  /* The badge and your offers share the scene's top: the badge keeps to its
+     short tag and the pips (they read "Offers left" aloud). */
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .stage .hud .twist-full {
+    display: none;
+  }
+
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .stage .hud .twist-tag {
+    display: inline;
+  }
+
+  /* The badge keeps to the left, with your offers under it, so the box never
+     has to share a row with it. */
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .scene-frame .hud {
+    right: auto;
+    left: var(--space-5);
+  }
+
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .stage .hud-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 
   /* The tabs stay in view while the result or Home scrolls, so a new
@@ -2208,7 +2404,6 @@ button.guide-row:focus-visible {
   }
 
   .dish-row,
-  .history,
   .tips {
     margin-top: var(--space-4);
   }
@@ -2235,7 +2430,7 @@ button.guide-row:focus-visible {
   }
 
   /* Once the first marks are in the history, the legend has done its job. */
-  .board:has(#history:not(:empty)) #legend {
+  .shell:has(#history:not(:empty)) #legend {
     display: none;
   }
 
@@ -2314,7 +2509,7 @@ button.guide-row:focus-visible {
      gives up some height so the whole board, tips included, fits on
      screen without scrolling. */
   .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .scene-frame {
-    min-height: clamp(150px, 26dvh, 420px);
+    min-height: clamp(140px, 26dvh, 420px);
   }
 
   .field-note .field-note-label {
@@ -2521,6 +2716,72 @@ button.guide-row:focus-visible {
 @media (min-width: 1200px) {
   .shell {
     grid-template-columns: minmax(0, 1.6fr) minmax(420px, 1fr);
+  }
+}
+
+/* Wide windows while you play: the scene across the window and the tray
+   docked under it, lures on the left and the clue and dish on the right,
+   like a game's hotbar. Home and the result keep the two side by side. */
+@media (min-width: 640px) and (min-aspect-ratio: 1/1) {
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) {
+    max-width: 1240px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  /* The dock never takes more than about half the window: with tips open
+     it scrolls inside itself and the scene keeps its room. */
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .board {
+    max-height: 52dvh;
+  }
+
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .board .panel {
+    flex: 0 1 auto;
+    padding: var(--space-6) var(--space-7);
+  }
+
+  #panel-play #play-area {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-areas:
+      'visitor visitor'
+      'basket note'
+      'basket dish'
+      'basket legend'
+      'basket tips';
+    grid-template-rows: auto auto auto auto 1fr;
+    column-gap: var(--space-7);
+    align-items: start;
+  }
+
+  #play-area .visitor-bar {
+    grid-area: visitor;
+  }
+
+  #play-area .field-note {
+    grid-area: note;
+  }
+
+  #play-area .basket {
+    grid-area: basket;
+  }
+
+  #play-area .dish-row {
+    grid-area: dish;
+    margin-top: 0;
+  }
+
+  #play-area .legend-line {
+    grid-area: legend;
+  }
+
+  #play-area .tips {
+    grid-area: tips;
+  }
+
+  /* The tray is short: the lures keep their names, a little tighter. */
+  #play-area .basket {
+    gap: var(--space-3);
   }
 }
 

@@ -776,7 +776,119 @@ function historyRow(row: OfferResult, rowIndex: number, pending = false): HTMLLI
 
 function renderHistory(): void {
   els.history.replaceChildren(...game.rows.map((row, index) => historyRow(row, index)));
+  offersOpen = false;
+  fitOffers();
 }
+
+/* The offers box --------------------------------------------------------- */
+
+const offersBox = $<HTMLDivElement>('#offers-box');
+const offersEarlier = $<HTMLButtonElement>('#offers-earlier');
+const sceneFrame = $<HTMLDivElement>('.scene-frame');
+const sceneBar = $<HTMLDivElement>('#scene-bar');
+const hud = $<HTMLDivElement>('.stage .hud');
+/** The player unfolded the earlier rows; they fold again with the next offer. */
+let offersOpen = false;
+/** Breathing room between the box and the nook, the badge or the scene's edge. */
+const OFFERS_ROOM = 8;
+
+type Box = { left: number; top: number; right: number; bottom: number };
+const apart = (a: Box, b: Box, room: number): boolean =>
+  a.right + room <= b.left || a.bottom + room <= b.top || a.left >= b.right + room || a.top >= b.bottom + room;
+
+/** Where the nook is on screen, or nothing while the scene isn't laid out. */
+function nookOnScreen(): Box | undefined {
+  if (!scene) return undefined;
+  scene.resize();
+  const canvas = els.scene.getBoundingClientRect();
+  if (!canvas.height) return undefined;
+  const area = scene.nookRect();
+  return { left: canvas.left + area.left, top: canvas.top + area.top, right: canvas.left + area.right, bottom: canvas.top + area.bottom };
+}
+
+/**
+ * The badge and your offers sit in the scene's corner. Measured, never
+ * guessed: the box drops below the badge if they'd touch and folds its
+ * oldest rows into one "earlier offers" line until it clears the nook (the
+ * newest row always shows). If even that would cover the nook (a short
+ * screen), both move to a bar under the scene. Runs on every new row and
+ * whenever the scene changes size.
+ */
+function fitOffers(inBar = false): void {
+  const rows = [...els.history.children].filter((row): row is HTMLElement => row instanceof HTMLElement);
+  // Always try the corner first (the scene is bigger without the bar).
+  if (!inBar) sceneBar.hidden = true;
+  const frame = sceneFrame.getBoundingClientRect();
+  if (!frame.height) return;
+  if (inBar && hud.parentElement !== sceneBar) sceneBar.append(hud, offersBox);
+  if (!inBar && hud.parentElement !== sceneFrame) sceneFrame.append(hud, offersBox);
+  sceneBar.hidden = !inBar;
+  offersBox.hidden = rows.length === 0;
+  offersBox.style.removeProperty('top');
+  for (const row of rows) row.hidden = false;
+  offersEarlier.hidden = true;
+  offersEarlier.setAttribute('aria-expanded', String(offersOpen));
+  if (!rows.length && inBar) return;
+  const room = OFFERS_ROOM;
+  const fold = (count: number): void => {
+    rows.forEach((row, index) => (row.hidden = index < count));
+    offersEarlier.hidden = count === 0 && !offersOpen;
+    const label = offersOpen ? 'Fold earlier offers' : `${count} earlier ${count === 1 ? 'offer' : 'offers'}`;
+    // In the bar there's room for "+2" only; it still reads in full.
+    offersEarlier.textContent = inBar && !offersOpen ? `+${count}` : label;
+    offersEarlier.setAttribute('aria-label', label);
+  };
+  if (inBar) {
+    fold(offersOpen ? 0 : Math.max(0, rows.length - 1));
+    return;
+  }
+  const nook = nookOnScreen();
+  if (!nook) return;
+  const badge = hud.getBoundingClientRect();
+  const hudClear = !badge.width || apart(badge, nook, room);
+  if (rows.length) {
+    const first = offersBox.getBoundingClientRect();
+    if (badge.width && !apart(badge, first, room / 2)) {
+      offersBox.style.top = `${Math.round(badge.bottom - frame.top + room / 2)}px`;
+    }
+  }
+  // Before the first offer, a hidden stand-in row asks whether one row will
+  // fit, so the badge doesn't move house after the first offer.
+  const probe = rows.length ? undefined : historyRow({ offer: Array<Lure>(slots()).fill('berry'), reactions: [], befriended: false }, 0);
+  if (probe) {
+    probe.style.visibility = 'hidden';
+    els.history.append(probe);
+    offersBox.hidden = false;
+    const first = offersBox.getBoundingClientRect();
+    if (badge.width && !apart(badge, first, room / 2)) offersBox.style.top = `${Math.round(badge.bottom - frame.top + room / 2)}px`;
+  }
+  if (probe) {
+    const box = offersBox.getBoundingClientRect();
+    const fitsOne = apart(box, nook, room) && box.bottom + room <= frame.bottom;
+    probe.remove();
+    offersBox.hidden = true;
+    offersBox.style.removeProperty('top');
+    if (!fitsOne || !hudClear) fitOffers(true);
+    return;
+  }
+  const clear = (): boolean => {
+    const now = offersBox.getBoundingClientRect();
+    return apart(now, nook, room) && now.bottom + room <= frame.bottom;
+  };
+  if (offersOpen) {
+    fold(0);
+    return;
+  }
+  let folded = 0;
+  while (!clear() && folded < rows.length - 1) fold((folded += 1));
+  if (!clear() || !hudClear) fitOffers(true);
+}
+
+offersEarlier.addEventListener('click', () => {
+  offersOpen = !offersOpen;
+  fitOffers();
+});
+new ResizeObserver(() => fitOffers()).observe(sceneFrame);
 
 /**
  * On a phone the page itself scrolls: while more is below, a soft shade sits
@@ -1874,6 +1986,11 @@ async function offer(): Promise<void> {
     // The new row appears with hidden marks; each flips as the nookling reacts.
     const row = historyRow(result, game.rows.length, true);
     els.history.append(row);
+    // The new row hops in and the box rings once, so the eye goes there.
+    offersOpen = false;
+    fitOffers();
+    replay(row, 'is-new');
+    replay(offersBox, 'is-ringing');
     picks = [];
     kept = new Set();
     renderBasket();
@@ -1893,11 +2010,6 @@ async function offer(): Promise<void> {
         scene.setReveal(liveWarmth);
       }
     });
-    // Tall phones: once the reactions have played, bring the new row into view.
-    const behavior: ScrollBehavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
-    if (window.innerHeight >= 700 && row.getBoundingClientRect().bottom > window.innerHeight) {
-      row.scrollIntoView({ block: 'nearest', behavior });
-    }
 
     game = reply.game;
     puzzle.game = game;
@@ -1967,6 +2079,7 @@ async function offer(): Promise<void> {
       if (window.innerHeight < 700) {
         requestAnimationFrame(() => {
           const below = els.offerButton.getBoundingClientRect().bottom - window.innerHeight;
+          const behavior: ScrollBehavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
           if (below > 0) window.scrollBy({ top: below + 12, behavior });
         });
       }
