@@ -3398,7 +3398,7 @@ async function start(): Promise<void> {
     if (puzzle.visitor && !game.finished) {
       // A visitor skips the welcome and the coach: one plain line says what it is.
       const rule = twist !== 'none' ? ` ${TWISTS[twist].short}` : '';
-      setStatus(game.rows.length ? `${todayName()} is still peeking at you.` : `A visitor is peeking out! A practice round:${rule} Pick ${slots()} lures.`);
+      setStatus(game.rows.length ? `${todayName()} is still peeking at you.` : `Practice round!${rule} Pick ${slots()} lures.`);
     } else if (puzzle.visitor) {
       setStatus(game.befriended ? `${todayName()} waves hello! Visitors don't stay.` : `${todayName()} wandered off.`);
     } else if (game.finished) {
