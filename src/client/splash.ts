@@ -1,6 +1,6 @@
 import { context, requestExpandedMode, showToast } from '@devvit/web/client';
 import { readPostData } from '../shared/postData';
-import { emptyHedge, generateDay, getUtcDate, HIDEOUT_LABELS, LURES, arrivalLabel, pickedPlace, specialDay, specialPhrase, slotsFor, triesFor, TWISTS, twistFor, type Hedge } from '../shared/nooklings';
+import { aKind, capitalize, kindName, emptyHedge, generateDay, getUtcDate, HIDEOUT_LABELS, LURES, arrivalLabel, pickedPlace, specialDay, specialPhrase, slotsFor, triesFor, TWISTS, twistFor, type Hedge } from '../shared/nooklings';
 import { Scene } from './scene';
 import { applyTheme } from './design/theme';
 
@@ -79,7 +79,7 @@ async function fetchState(): Promise<FeedState | undefined> {
       // The newest player who shared a win, for a social nudge before you play.
       const first: unknown = Array.isArray(body.friendsToday) ? body.friendsToday[0] : undefined;
       const y = body.yesterday;
-      const yesterday = isRecord(y) && typeof y.name === 'string' && typeof y.by === 'string' && typeof y.species === 'string' ? `Yesterday's ${y.species} is now ${y.name} (named by u/${y.by}).` : '';
+      const yesterday = isRecord(y) && typeof y.name === 'string' && typeof y.by === 'string' && typeof y.species === 'string' ? `Yesterday's ${y.species.toLowerCase()} is now called ${y.name} (named by u/${y.by}).` : '';
       const latest = isRecord(first) && typeof first.user === 'string' && typeof first.tries === 'number' ? `u/${first.user} made friends in ${first.tries} ${first.tries === 1 ? "offer" : "offers"}.` : '';
       const date = typeof body.date === 'string' ? body.date : body.seed;
       const nickname = isRecord(body.nickname) && typeof body.nickname.name === 'string' ? body.nickname.name : '';
@@ -125,9 +125,9 @@ async function start(): Promise<void> {
   const special = specialDay(seed);
   if (hookLine) {
     hookLine.textContent = befriended
-      ? `${creature.name} is your friend`
+      ? `You befriended ${aKind(creature)}`
       : finished
-        ? `${creature.name} slipped away today`
+        ? `${capitalize(aKind(creature))} slipped away today`
         : special
           ? `A legendary ${specialPhrase(seed) ?? 'nookling'} is hiding!`
           : `Who's hiding in ${HIDEOUT_LABELS[hideout]}?`;
@@ -136,7 +136,7 @@ async function start(): Promise<void> {
     // One warm line (two on a phone); very short cards swap it for a few words.
     const social = yesterday || latest;
     const run = streak > 1 ? ` Keep your ${streak}-day streak going!` : '';
-    const naming = nickname ? ` The sub calls it ${nickname}.` : '';
+    const naming = nickname ? ` The sub's favorite name for this ${kindName(creature)} so far: ${nickname}.` : '';
     const long = befriended
       ? `It's waiting in your Home.${naming} A new nookling arrives at ${arrivalLabel()}.`
       : finished

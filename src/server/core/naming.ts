@@ -54,10 +54,10 @@ async function countSuggestions(postId: string): Promise<Running> {
     .filter((entry) => !used.has(entry.name.toLowerCase()))
     .map((entry) => ({ ...entry, votes: entry.votes + Number(backs[entry.name] ?? 0) }))
     .sort((a, b) => b.votes - a.votes || a.order - b.order);
-  // Shared results read "Befriended X in 3/5": the newest few name real players.
+  // Shared results read "Befriended a tumble in 3/5" (older ones "Befriended Tumble in 3/5"): the newest few name real players.
   const friends: FriendReply[] = [];
   for (const comment of [...replies].reverse()) {
-    const match = /Befriended \S+ in (\d)\/\d/.exec(comment.body ?? '');
+    const match = /Befriended (?:an? )?\S+ in (\d)\/\d/.exec(comment.body ?? '');
     if (match && comment.authorName && friends.length < 3) friends.push({ user: authorOf(comment), tries: Number(match[1]) });
   }
   // Tips are spoiler-tagged replies; their upvotes rank them in the Tips tab.

@@ -5,6 +5,9 @@ import { getAnswer, getClue, useAnswerSalt } from './puzzle';
 // Tests use their own key; the real one is a secret setting on Reddit.
 useAnswerSalt('test-salt-not-the-real-one');
 import {
+  aKind,
+  kindName,
+  theNookling,
   seedDate,
   seedEdition,
   visitorSeed,
@@ -650,7 +653,7 @@ void describe('Wild Saturday', () => {
 void describe('name refusals and holiday wording', () => {
   void it('says why a name was refused', () => {
     assert.equal(nameRefusal('two words'), 'One word, letters only, 2 to 14 long.');
-    assert.match(nameRefusal('bramble'), /^Bramble is a field-guide name/);
+    assert.match(nameRefusal('bramble'), /^Bramble is a kind of nookling/);
     assert.equal(nameRefusal('Pip'), 'That name can’t be used here. Try another.');
   });
 
@@ -781,5 +784,15 @@ void describe('a second edition of a day', () => {
     assert.notDeepEqual(getAnswer('2026-12-07~2'), getAnswer('2026-12-07'));
     assert.equal(twistFor('2026-12-07~2'), twistFor('2026-12-07'));
     console.log('edition 2:', second.creature.name, 'in', second.place.name, '| first:', first.creature.name, 'in', first.place.name);
+  });
+});
+
+void describe('field names are kinds, not names', () => {
+  void it('reads as a kind of nookling until the sub names it', () => {
+    assert.equal(kindName({ name: 'Tumble' }), 'tumble');
+    assert.equal(aKind({ name: 'Tumble' }), 'a tumble');
+    assert.equal(aKind({ name: 'Oakling' }), 'an oakling');
+    assert.equal(theNookling({ name: 'Tumble' }), 'the tumble');
+    assert.equal(theNookling({ name: 'Tumble' }, 'Pip'), 'Pip');
   });
 });

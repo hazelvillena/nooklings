@@ -2,6 +2,8 @@ import { Hono, type Context } from 'hono';
 import { context, reddit } from '@devvit/web/server';
 import { redis } from '@devvit/web/server';
 import {
+  aKind,
+  capitalize,
   evaluateOffer,
   generateDay,
   isValidNote,
@@ -668,8 +670,8 @@ api.post('/share-score', async (c) => {
   const [seed, date] = await Promise.all([getPostSeed(postId), getPostDate(postId)]);
   const { creature, hideout } = generateDay(seed);
   const headline = game.befriended
-    ? `Befriended ${creature.name} in ${game.rows.length}/${triesFor(seed)}`
-    : `${creature.name} stayed hidden in ${HIDEOUT_LABELS[hideout]} (X/${triesFor(seed)})`;
+    ? `Befriended ${aKind(creature)} in ${game.rows.length}/${triesFor(seed)}`
+    : `${capitalize(aKind(creature))} stayed hidden in ${HIDEOUT_LABELS[hideout]} (X/${triesFor(seed)})`;
 
   const tip = await myNoteText(postId, userId);
   const comment = await replyAsPlayer(

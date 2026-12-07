@@ -45,3 +45,4 @@ One file per decision, numbered, never rewritten; supersede with a new ADR inste
 | [0039](0039-finer-pixels-for-places-and-objects.md) | Finer pixels for places and objects | Accepted |
 | [0040](0040-the-tray-keeps-the-nookling-in-view.md) | The tray keeps the nookling in view | Accepted |
 | [0041](0041-gifts-you-cant-miss-and-forgiving-grabs.md) | Gifts you can't miss, and keepsakes that are easy to grab | Accepted |
+| [0042](0042-field-names-are-kinds.md) | A field name is a kind of nookling, not its name | Accepted |

@@ -33,7 +33,7 @@ export function parseNameSuggestion(body: string): string | undefined {
   if (!word) return undefined;
   const lower = word.toLowerCase();
   if (BLOCKED.some((blocked) => lower.includes(blocked))) return undefined;
-  // A field-guide name ("Bramble") would read as a different nookling.
+  // A kind of nookling ("Bramble") isn't a name: "a bramble named Bramble".
   if (isFieldName(lower)) return undefined;
   return lower.charAt(0).toUpperCase() + lower.slice(1);
 }
@@ -42,7 +42,7 @@ export function parseNameSuggestion(body: string): string | undefined {
 export function nameRefusal(raw: string): string {
   const word = raw.trim();
   if (!/^[A-Za-z]{2,14}$/.test(word)) return 'One word, letters only, 2 to 14 long.';
-  if (isFieldName(word.toLowerCase())) return `${word.charAt(0).toUpperCase()}${word.slice(1).toLowerCase()} is a field-guide name for another nookling. Try another.`;
+  if (isFieldName(word.toLowerCase())) return `${word.charAt(0).toUpperCase()}${word.slice(1).toLowerCase()} is a kind of nookling, not a name. Try another.`;
   return 'That name can’t be used here. Try another.';
 }
 

@@ -158,7 +158,7 @@ export function createMockApi(initialSeed = getUtcDate(), options: { newSub?: bo
   const quotesFor = (day: string) => {
     const species = generateDay(day).creature.name;
     return [
-      { user: 'quiet_fern', text: `${species} looked me dead in the eye and took the bell. 10/10 would offer again.`, score: 24, url: 'https://www.reddit.com/r/nooklings/' },
+      { user: 'quiet_fern', text: `The ${species.toLowerCase()} looked me dead in the eye and took the bell. 10/10 would offer again.`, score: 24, url: 'https://www.reddit.com/r/nooklings/' },
       { user: 'mosslight', text: 'Name: Sir Crumbs', score: 17, url: 'https://www.reddit.com/r/nooklings/' },
       { user: 'kettle_kip', text: 'Befriended it in 3/5 ❤️🤍💛 ❤️💛❤️ ❤️❤️❤️ the field note saved me', score: 9, url: 'https://www.reddit.com/r/nooklings/' },
     ];

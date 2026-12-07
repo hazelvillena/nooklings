@@ -57,6 +57,30 @@ const CAST_EPOCH = Math.floor(Date.parse('2026-12-07T00:00:00Z') / 86_400_000);
 const RENAMED: Readonly<Record<string, string>> = { Pipkin: 'Dimple' };
 
 /**
+ * The field name is a kind of nookling, not a name: "a tumble", like "a
+ * robin". The sub gives each visitor its own name in the comments.
+ */
+export function kindName(creature: Pick<Creature, 'name'>): string {
+  return creature.name.toLowerCase();
+}
+
+/** "a tumble", "an oakling": the kind with its article, mid-sentence. */
+export function aKind(creature: Pick<Creature, 'name'>): string {
+  const kind = kindName(creature);
+  return `${/^[aeiou]/.test(kind) ? 'an' : 'a'} ${kind}`;
+}
+
+/** "Pip the tumble" once named, otherwise "the tumble". */
+export function theNookling(creature: Pick<Creature, 'name'>, nickname?: string): string {
+  return nickname ? nickname : `the ${kindName(creature)}`;
+}
+
+/** First letter up, for the start of a sentence. */
+export function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/**
  * Today's cast member. Daily posts walk the cast in order, one a day, so all
  * fifty visit before anyone comes back; practice seeds pick one by hash,
  * and a "cast:Name" seed picks that one.

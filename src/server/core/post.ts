@@ -1,5 +1,5 @@
 import { context, redis, reddit } from '@devvit/web/server';
-import { generateDay, getUtcDate, seedDate, seedEdition, PLACES, placeChoices, seedWithPlace, TWISTS, twistFor, winningPlace } from '../../shared/nooklings';
+import { aKind, generateDay, getUtcDate, kindName, seedDate, seedEdition, PLACES, placeChoices, seedWithPlace, TWISTS, twistFor, winningPlace } from '../../shared/nooklings';
 import { countPlaceVotes, finalizeName, finalNames } from './naming';
 import { getStats, goldDays, keys } from './store';
 import { nextGoal, triesFor, weeklyRecap, type RecapDay } from '../../shared/nooklings';
@@ -40,12 +40,12 @@ async function closeNaming(): Promise<string> {
   try {
     const nickname = await finalizeName(previous);
     if (!nickname) return '';
-    const species = generateDay(await getPostSeed(previous)).creature.name;
+    const species = kindName(generateDay(await getPostSeed(previous)).creature);
     const rootId = await getRootCommentId(previous);
     if (rootId && isCommentId(rootId)) {
       const root = await reddit.getCommentById(rootId);
       await root.edit({
-        text: `${root.body}\n\n---\n\n**Named!** ${species} is now **${nickname.name}**, suggested by u/${nickname.by} (${nickname.votes} votes).`,
+        text: `${root.body}\n\n---\n\n**Named!** This ${species} is now called **${nickname.name}**, suggested by u/${nickname.by} (${nickname.votes} votes).`,
       });
     }
     return `\n\n*Yesterday's ${species} is now called **${nickname.name}**, named by u/${nickname.by}.*`;
@@ -152,7 +152,7 @@ export async function createDailyPost(date = getUtcDate(), options: CreateOption
     text:
       twistNote +
       `**Share your result as a reply to this comment.**\n\n` +
-      `**Name today's nookling.** Field researchers call it *${creature.name}* for now. ` +
+      `**Name today's nookling.** It's ${aKind(creature)}, a kind of nookling, and it has no name yet. ` +
       `Reply with \`Name: Something\` (one word) and upvote the names you like. ` +
       `When the next nookling arrives, the top name becomes its name in everyone's Home.\n\n` +
       `**Sub goal:** make ${goal} friends with it today, together, and its card turns gold for everyone who visited.` +

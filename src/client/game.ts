@@ -1,4 +1,8 @@
 import {
+  aKind,
+  capitalize,
+  kindName,
+  theNookling,
   atlasProgress,
   discoveriesFor,
   FIELD_RANKS,
@@ -369,7 +373,7 @@ function renderVisitorResult(): void {
   $('.share-box').hidden = true;
   $('#naming').hidden = true;
   $('#guest-keep').hidden = true;
-  els.resultTitle.textContent = game.befriended ? `${todayName()} waves hello!` : `${todayName()} wandered off`;
+  els.resultTitle.textContent = game.befriended ? `${TodayName()} waves hello!` : `${TodayName()} wandered off`;
   els.resultCopy.textContent = game.befriended ? "Visitors don't stay, but you made its day." : "Visitors don't stay. Tomorrow's nookling arrives at " + arrivalLabel() + '.';
   els.revealKicker.textContent = 'VISITOR';
   els.revealStamp.textContent = game.befriended ? 'HELLO' : 'BYE';
@@ -380,7 +384,7 @@ function renderVisitorFinish(): void {
   if (!isVisitor()) return;
   const next = (puzzle.visitor ?? 0) < 2;
   $('#finish-kicker').textContent = 'VISITOR';
-  $('#finish-title').textContent = game.befriended ? `${todayName()} waves hello!` : `${todayName()} wandered off`;
+  $('#finish-title').textContent = game.befriended ? `${TodayName()} waves hello!` : `${TodayName()} wandered off`;
   $('#finish-stats').hidden = true;
   $('#finish-goal').hidden = true;
   $('#finish-share').hidden = true;
@@ -517,12 +521,26 @@ function isNickname(value: unknown): value is Nickname {
 }
 
 /**
- * Today's nookling's name as players see it: the community's name once the
- * vote is closed, its field name before. (The field name also seeds its art,
- * so the creature itself is never renamed.)
+ * Today's nookling mid-sentence: the community's name once the vote is
+ * closed, else "the thimble". The field name is its kind, not its name, so
+ * nothing is ever renamed. (The field name also seeds its art.)
  */
 function todayName(): string {
-  return puzzle.nickname?.final ? puzzle.nickname.name : today.creature.name;
+  return theNookling(today.creature, finalName());
+}
+
+/** Today's nookling at the start of a sentence. */
+function TodayName(): string {
+  return capitalize(todayName());
+}
+
+function finalName(): string | undefined {
+  return puzzle.nickname?.final ? puzzle.nickname.name : undefined;
+}
+
+/** "A thimble was befriended!" until the sub names it, then "Pip was befriended!" */
+function metLine(befriended: boolean): string {
+  return befriended ? `${finalName() ?? capitalize(aKind(today.creature))} was befriended!` : `${TodayName()} slipped away`;
 }
 
 function isNote(value: unknown): value is PublicNote {
@@ -604,7 +622,7 @@ function renderFieldNote(): void {
   note.classList.toggle('is-torn', wild && !clue);
   note.replaceChildren(
     h('span', { className: 'field-note-label', text: 'Field note' }),
-    clue ? ` ${todayName()}: ${clue}` : ' Torn out today. Only the marks can guide you.'
+    clue ? ` ${clue}` : ' Torn out today. Only the marks can guide you.'
   );
 }
 
@@ -1050,10 +1068,10 @@ function renderResult(celebrate = false): void {
   const stats = puzzle.stats;
   const streak = puzzle.streak > 1 ? ` ${puzzle.streak}-day streak!` : '';
   if (game.befriended) {
-    els.resultTitle.textContent = `${todayName()} is your friend!`;
+    els.resultTitle.textContent = metLine(true);
     els.resultCopy.textContent = `In ${game.rows.length} of ${maxTries()} offers.${streak}`;
   } else {
-    els.resultTitle.textContent = `${todayName()} slipped away`;
+    els.resultTitle.textContent = metLine(false);
     els.resultCopy.textContent = isGuest() ? 'Tomorrow brings a new one.' : 'Saved in Home as spotted. Tomorrow brings a new one.';
   }
   renderVisitorResult();
@@ -1105,7 +1123,7 @@ function renderGuestKeep(): void {
   $('.share-box').hidden = guest;
   if (!guest) return;
   $('#guest-copy').textContent = game.befriended
-    ? `Sign in to keep ${todayName()}, open its gift, name it and leave a tip. Your round comes with you.`
+    ? `Sign in to keep ${todayName()}, open its gift, give it a name and leave a tip. Your round comes with you.`
     : 'Sign in to save today in your Home and start a streak tomorrow. Your round comes with you.';
   $('#guest-sign-in').textContent = game.befriended ? `Sign in to keep ${todayName()}` : 'Sign in to save today';
 }
@@ -1590,7 +1608,7 @@ function showFinale(): void {
   closeFinish();
   const win = game.befriended;
   els.finale.classList.toggle('is-miss', !win);
-  $('#finale-art').replaceChildren(gridCanvas(creatureGrid(today.creature, win ? 'loves' : 'idle'), 3, win ? `${todayName()}, delighted` : `${todayName()}, peeking`));
+  $('#finale-art').replaceChildren(gridCanvas(creatureGrid(today.creature, win ? 'loves' : 'idle'), 3, win ? `${TodayName()}, delighted` : `${TodayName()}, peeking`));
   // A gift still wrapped means the day isn't quite done: say so, and lead there.
   const giftWaiting = win && !$('#result-gift').hidden;
   $('#finale-title').textContent = giftWaiting ? 'Almost done!' : win ? "You're all done!" : "That's it for today!";
@@ -1704,13 +1722,13 @@ const votes = (count: number) => `${count} ${count === 1 ? 'vote' : 'votes'}`;
  */
 function renderNaming(): void {
   const nickname = puzzle.nickname;
-  const species = today.creature.name;
+  const species = kindName(today.creature);
   const open = !nickname?.final;
   const mine = puzzle.myName;
   // A backing can move until the day ends; your own suggestion is your comment and stays.
   const locked = Boolean(mine) && !puzzle.myNameBacked;
   if (nickname?.final) {
-    els.namingCopy.replaceChildren(`The sub named it `, h('strong', { text: nickname.name }), `, suggested by u/${nickname.by}.`);
+    els.namingCopy.replaceChildren(`The sub named this ${species} `, h('strong', { text: nickname.name }), `, suggested by u/${nickname.by}.`);
   } else if (mine && !locked) {
     els.namingCopy.replaceChildren(
       `You're backing `,
@@ -1725,7 +1743,7 @@ function renderNaming(): void {
     );
   } else {
     els.namingCopy.replaceChildren(
-      puzzle.topNames.length ? `Back a name or suggest one.` : `Give ${species} a real name.`,
+      `It's ${aKind(today.creature)}, a kind of nookling, with no name yet. ${puzzle.topNames.length ? 'Back a name or suggest one.' : 'Suggest the first one.'}`,
       h('span', { className: 'help-soft help-line', text: `Most votes at ${arrivalLabel()} wins.` })
     );
   }
@@ -2129,14 +2147,14 @@ async function offer(): Promise<void> {
     if (game.befriended) {
       scene.setBefriended(true);
       sound.befriend();
-      setStatus(`${todayName()} hops out and sniffs your hand!`);
+      setStatus(`${TodayName()} hops out and sniffs your hand!`);
       journeys.finish(true, game.rows.length);
       await wait(motion.hop + 500);
       finishDay(true);
     } else if (game.finished) {
       scene.setReveal(3);
       sound.spotted();
-      setStatus(`${todayName()} takes one long look at you, then slips back inside.`);
+      setStatus(`${TodayName()} takes one long look at you, then slips back inside.`);
       journeys.finish(false, game.rows.length);
       await wait(900);
       finishDay(false);
@@ -2245,7 +2263,7 @@ function renderReward(celebrate: boolean): void {
   els.revealKicker.textContent = befriended ? 'NEW FRIEND!' : 'SPOTTED!';
   els.revealStamp.textContent = befriended ? 'FRIEND' : 'SPOTTED';
   els.revealArt.replaceChildren(gridCanvas(creatureGrid(creature, befriended ? 'loves' : 'idle'), 3, creature.name));
-  els.revealTitle.textContent = todayName();
+  els.revealTitle.textContent = finalName() ?? capitalize(aKind(today.creature));
   els.revealRarity.textContent = RARITY_LABELS[creature.rarity];
   // A field card: three facts with little icons, then the day's note taped on.
   const facts: [FactIcon, string, string][] = [
@@ -2294,7 +2312,7 @@ function showFinish(befriended: boolean): void {
     gridCanvas(creatureGrid(creature, befriended ? 'loves' : 'idle'), 3, creature.name),
     ...Array.from({ length: sparkles }, () => h('span', { className: 'finish-sparkle', attrs: { 'aria-hidden': 'true' } }))
   );
-  $('#finish-title').textContent = befriended ? `${todayName()} is your friend!` : `${todayName()} slipped away`;
+  $('#finish-title').textContent = metLine(befriended);
   const sub = $('#finish-sub');
   sub.classList.remove('answer-line');
   sub.style.removeProperty('--spots');
@@ -2393,7 +2411,7 @@ function showResultGift(on: boolean): void {
       h('span', { className: 'gift-body' }, [gridCanvas(iconGrid('box'), 3, '')])
     );
   }
-  $('#result-gift-title').textContent = `From ${todayName()}. Tap to open`;
+  $('#result-gift-title').textContent = `From ${finalName() ?? `your ${kindName(today.creature)}`}. Tap to open`;
   card.setAttribute('aria-label', `Open ${todayName()}'s gift`);
   card.hidden = !waiting;
 }
@@ -2409,15 +2427,15 @@ function finishDay(befriended: boolean): void {
   setStatus(
     isVisitor()
       ? befriended
-        ? `${todayName()} waves hello! Visitors don't stay.`
-        : `${todayName()} wandered off.`
+        ? `${TodayName()} waves hello! Visitors don't stay.`
+        : `${TodayName()} wandered off.`
       : isGuest()
       ? befriended
-        ? `${todayName()} trusts you! Sign in to keep it.`
-        : `${todayName()} slipped away. Tomorrow brings a new one.`
+        ? `${TodayName()} trusts you! Sign in to keep it.`
+        : `${TodayName()} slipped away. Tomorrow brings a new one.`
       : befriended
-        ? `${todayName()} moved in, with a gift for you.`
-        : `${todayName()} slipped away. It's saved as spotted.`
+        ? `${TodayName()} moved in, with a gift for you.`
+        : `${TodayName()} slipped away. It's saved as spotted.`
   );
   if (befriended && !isVisitor()) {
     setHomeDot(true);
@@ -2722,9 +2740,10 @@ let homeScene: HomeScene | undefined;
 let newFriendSeed: string | undefined;
 
 function friendLine(friend: Friend): string {
-  if (welcomeEntries.some((entry) => entry.seed === friend.seed)) return `${friend.name}, a welcome friend. It makes room when yours move in.`;
+  if (welcomeEntries.some((entry) => entry.seed === friend.seed)) return `${capitalize(aKind(friend.creature))}, a welcome friend. It makes room when yours move in.`;
   const met = new Date(`${friend.met}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-  return `${friend.name} says hi! Met ${met} in ${friend.place}. Nature: ${friend.creature.temperament}.`;
+  const who = friend.name === friend.creature.name ? `Your ${kindName(friend.creature)}` : `${friend.name} the ${kindName(friend.creature)}`;
+  return `${who} says hi! Met ${met} in ${friend.place}. Nature: ${friend.creature.temperament}.`;
 }
 
 /** Your home: every befriended nookling lives here, keepsakes from places you've visited. */
@@ -2778,7 +2797,7 @@ function renderHome(given: readonly JournalEntry[]): void {
   els.arrangeButton.hidden = !Object.values(yard).some((spot) => isPlaceable(spot.gift));
   const arrived = friends.find((friend) => friend.isNew);
   const sighted = !arrived && newFriendSeed ? entries.find((entry) => entry.seed === newFriendSeed && !entry.befriended) : undefined;
-  if (arrived) els.homeCaption.textContent = `${arrived.name} moved in! Tap a friend to say hi.`;
+  if (arrived) els.homeCaption.textContent = `${arrived.name === arrived.creature.name ? `Your ${kindName(arrived.creature)}` : arrived.name} moved in! Tap a friend to say hi.`;
   else if (sighted) els.homeCaption.textContent = 'Its card is in Friends. A new one comes tomorrow.';
   else if (friends.length === 0) els.homeCaption.textContent = 'Befriend today’s nookling and it moves in here.';
   else if (!real.some((entry) => entry.befriended)) els.homeCaption.textContent = 'Welcome friends keep it warm until yours move in.';
@@ -2790,10 +2809,10 @@ function renderHome(given: readonly JournalEntry[]): void {
     const keepsake = keepsakesFor(entries).find((item) => item.seed === newGiftSeed);
     const gift = yard[newGiftSeed]?.gift;
     const giver = entries.find((entry) => entry.seed === newGiftSeed);
-    const name = giver ? friendName(giver) : 'Your friend';
+    const name = giver ? friendName(giver) : 'your friend';
     if (keepsake) els.homeCaption.textContent = keepsakeLine(keepsake);
     else if (gift === 'upgrade') els.homeCaption.textContent = `${UPGRADE_LABELS[STUMP_UPGRADES[stumpLevel(yard) - 1] ?? 'sign']} for the stump, from ${name}!`;
-    else if (gift && isWearable(gift)) els.homeCaption.textContent = `${name} is wearing its ${GIFT_LABELS[gift].toLowerCase()}. Tap it to say hi.`;
+    else if (gift && isWearable(gift)) els.homeCaption.textContent = `${capitalize(name)} is wearing its ${GIFT_LABELS[gift].toLowerCase()}. Tap it to say hi.`;
   }
   newFriendSeed = undefined;
   newGiftSeed = undefined;
@@ -2807,13 +2826,14 @@ let newGiftSeed: string | undefined;
 const movedKeepsakes = new Set<string>();
 let arranging = false;
 
+/** A friend mid-sentence: the sub's name, or "your thimble" until it has one. */
 function friendName(entry: Pick<JournalEntry, 'seed' | 'nickname'>): string {
-  return entry.nickname ?? generateDay(entry.seed).creature.name;
+  return entry.nickname ?? `your ${kindName(generateDay(entry.seed).creature)}`;
 }
 
 function keepsakeLine(keepsake: Keepsake): string {
   const entry = journalCache.find((item) => item.seed === keepsake.seed);
-  const name = entry ? friendName(entry) : 'A friend';
+  const name = entry ? friendName(entry) : 'a friend';
   return `${GIFT_LABELS[keepsake.gift]}, a gift from ${name}.`;
 }
 
@@ -2863,7 +2883,7 @@ function renderGiftOffer(entries: readonly JournalEntry[]): void {
   const name = friendName(next);
   // Wrapped first: the box wiggles now and then until you tap it.
   if (!openedGifts.has(next.seed)) {
-    els.giftTitle.textContent = `${name} brought you a gift!`;
+    els.giftTitle.textContent = `${capitalize(name)} brought you a gift!`;
     els.giftChoices.classList.remove('is-fanning');
     els.giftChoices.replaceChildren(
       h(
@@ -2881,7 +2901,7 @@ function renderGiftOffer(entries: readonly JournalEntry[]): void {
     els.giftMore.hidden = true;
     return;
   }
-  els.giftTitle.textContent = `${name} brought you a gift. Pick one:`;
+  els.giftTitle.textContent = `${capitalize(name)} brought you a gift. Pick one:`;
   els.giftChoices.replaceChildren(
     ...giftChoices(next.seed).map((gift, index) =>
       h(
@@ -2941,7 +2961,7 @@ function giftOrigin(gift: Gift, index: number, name: string, place: string): str
   if (index === 0) return `From ${place}`;
   if (gift === 'upgrade') return 'For your stump';
   if (isWearable(gift)) return `For ${name} to wear`;
-  return TINTED_GIFTS.includes(gift) ? `In ${name}'s colors` : `${name}'s favorite`;
+  return TINTED_GIFTS.includes(gift) ? `In ${name}'s colors` : `${capitalize(name)}'s favorite`;
 }
 
 /** What a gift is called on the choice: an upgrade says which step it adds. */
@@ -2976,7 +2996,7 @@ async function pickGift(entry: JournalEntry, gift: Gift): Promise<void> {
     yard[entry.seed] = saved ?? { gift, ...spot };
     newGiftSeed = entry.seed;
     const todays = entry.seed === puzzle.seed;
-    if (todays) setStatus(`${giftLabelAfter(gift)} Thank you, ${friendName(entry)}!`);
+    if (todays) setStatus(`${giftLabelAfter(gift)} Thank you, ${entry.nickname ?? 'friend'}!`);
     sound.befriend();
     haptic([10, 30, 10]);
     renderHome(journalCache);
@@ -3034,14 +3054,15 @@ async function saveYard(): Promise<void> {
 
 /** A closer look at one journal card: big art, rarity and the day you met. */
 function aboutCard(entry: JournalEntry, creature: Creature, place: string): void {
-  const name = entry.nickname ?? creature.name;
+  const name = entry.nickname ?? capitalize(aKind(creature));
   const facts: [string, string][] = [
     [entry.befriended ? 'Befriended' : 'Spotted', `${shortDate(entry.date)}, ${place}`],
     ['Offers', entry.befriended ? `${entry.tries}/${triesFor(entry.seed)}` : `stayed hidden (${entry.tries}/${triesFor(entry.seed)})`],
     ['Nature', creature.temperament],
     ['Size', `${creature.size} cm`],
   ];
-  if (entry.nickname && entry.nickname !== creature.name) facts.push(['Field name', creature.name]);
+  facts.unshift(['Kind', kindName(creature)]);
+  if (!entry.nickname) facts.splice(1, 0, ['Name', entry.seed === puzzle.seed ? `none yet, picked at ${arrivalLabel()}` : 'none stuck that day']);
   if (entry.gold) facts.push(['Sub goal', 'reached together that day']);
   openDetail({
     kicker: entry.befriended ? 'FRIEND' : 'SPOTTED',
@@ -3164,7 +3185,7 @@ async function loadJournal(): Promise<void> {
           },
           [
             gridCanvas(dressedGrid(creature, 'idle', wornBy(entry.seed)), 2, entry.nickname ?? creature.name),
-            h('span', { className: 'card-name', text: entry.nickname ?? creature.name }),
+            h('span', { className: 'card-name', text: entry.nickname ?? capitalize(aKind(creature)) }),
             h('span', { className: 'card-meta' }, [
               h('span', { className: 'card-rarity', text: RARITY_LABELS[creature.rarity] }),
               h('span', { className: 'card-date', text: shortDate(entry.date) }),
@@ -3183,7 +3204,7 @@ async function loadJournal(): Promise<void> {
       cards.append(
         h('div', { className: `card card-welcome card-${creature.rarity}`, style: { '--card-ground': place.ground }, attrs: { 'data-rarity': creature.rarity } }, [
           gridCanvas(dressedGrid(creature, 'idle', wornBy(entry.seed)), 2, creature.name),
-          h('span', { className: 'card-name', text: creature.name }),
+          h('span', { className: 'card-name', text: capitalize(aKind(creature)) }),
           h('span', { className: 'card-meta' }, [h('span', { className: 'card-date', text: 'Welcome friend' })]),
           h('span', { className: 'stamp', text: 'WELCOME' }),
         ])
@@ -3637,19 +3658,19 @@ async function start(): Promise<void> {
     if (puzzle.visitor && !game.finished) {
       // A visitor skips the welcome and the coach: one plain line says what it is.
       const rule = twist !== 'none' ? ` ${TWISTS[twist].short}` : '';
-      setStatus(game.rows.length ? `${todayName()} is still peeking at you.` : `Practice round!${rule} Pick ${slots()} lures.`);
+      setStatus(game.rows.length ? `${TodayName()} is still peeking at you.` : `Practice round!${rule} Pick ${slots()} lures.`);
     } else if (puzzle.visitor) {
-      setStatus(game.befriended ? `${todayName()} waves hello! Visitors don't stay.` : `${todayName()} wandered off.`);
+      setStatus(game.befriended ? `${TodayName()} waves hello! Visitors don't stay.` : `${TodayName()} wandered off.`);
     } else if (game.finished) {
       // A finished day says what's next in the one line always on screen, visitors included.
-      const done = game.befriended ? `${todayName()} is your friend.` : `${todayName()} is hiding again.`;
+      const done = game.befriended ? `${TodayName()} is your friend.` : `${TodayName()} is hiding again.`;
       if ((!isGuest() && guideRunning()) || !nextVisitor()) setStatus(`${done} A new one arrives at ${arrivalLabel()}.`);
       else {
         setStatus(`${done} Want to play again? ${nextVisitor() === 2 ? 'One more practice round is' : 'Two practice rounds are'} waiting.`);
         els.status.append(' ', ...visitorLink().slice(1));
       }
     }
-    else if (game.rows.length) setStatus(`${todayName()} is still watching you.`);
+    else if (game.rows.length) setStatus(`${TodayName()} is still watching you.`);
     else {
       // One short line, so the scene keeps its room: what's there, then what
       // to do. The sub's pick, visitors and yesterday's name live on the feed
