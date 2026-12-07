@@ -882,12 +882,12 @@ function paintProps(grid: Grid, place: Place, random: () => number, hideout: Gri
     paintWires(place, 0, WORLD_WIDTH * D, (fx, fy, color) => set(grid, fx, fy, color));
     for (const x of [6, WORLD_WIDTH - 34]) spots.push({ x, y: wireY(x + 14) - 3, prop: 'pole', art: propGrid('pole', place, random) });
   }
-  spots
-    .sort((a, b) => a.y - b.y)
-    .forEach(({ x, y, art }) => {
-      propShadow(grid, art, x, y, place);
-      stamp(grid, art, x, y);
-    });
+  // Shadows go down first, the hideout's too, so no shadow ever paints over
+  // a prop; then the props, back to front.
+  const ordered = spots.sort((a, b) => a.y - b.y);
+  propShadow(grid, hideout, 0, 0, place);
+  for (const { x, y, art } of ordered) propShadow(grid, art, x, y, place);
+  for (const { x, y, art } of ordered) stamp(grid, art, x, y);
 }
 
 /** Two thin wires that sag gently between the poles; `put` takes fine world positions. */
@@ -1160,7 +1160,6 @@ export function buildWorld(seed: string, place: Place, hideout: Hideout): World 
   const { body, rimMaterial } = hideoutGrid(hideout, place, random);
   const shell = hideout === 'rocks' ? body : outline(body, place.outline);
   paintProps(ground, place, random, shell);
-  propShadow(ground, shell, 0, 0, place);
   paintHole(shell, place);
   stamp(ground, outline(shell, place.outline));
   if (isSnowDay(seed)) paintSnow(ground, seed, place, 0, 0, WORLD_WIDTH, WORLD_HEIGHT);
@@ -1230,13 +1229,10 @@ export function buildBackdrop(seed: string, place: Place, left: number, top: num
     if (spots.some((spot) => Math.abs(spot.x - wx) < 18 && Math.abs(spot.y - wy) < 14)) continue;
     spots.push({ x: wx, y: wy });
   }
-  spots
-    .sort((a, b) => a.y - b.y)
-    .forEach(({ x, y }) => {
-      const art = propGrid(pick(random, scattered), place, random);
-      propShadow(grid, art, x - left, y - top, place);
-      stamp(grid, art, x - left, y - top);
-    });
+  // Shadows first, then the props back to front, so no shadow paints over a prop.
+  const props = spots.sort((a, b) => a.y - b.y).map(({ x, y }) => ({ x: x - left, y: y - top, art: propGrid(pick(random, scattered), place, random) }));
+  for (const { x, y, art } of props) propShadow(grid, art, x, y, place);
+  for (const { x, y, art } of props) stamp(grid, art, x, y);
   if (isSnowDay(seed)) paintSnow(grid, seed, place, left, top, cols, rows);
   if (seedDate(seed)?.endsWith('-10-31')) paintHalloween(grid, seed, place, left, top, cols, rows);
   return grid;
