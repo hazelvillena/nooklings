@@ -1124,14 +1124,15 @@
   min-width: 0;
   min-height: var(--tap-target);
   padding: var(--space-2) var(--space-5);
-  font: inherit;
+  font-family: inherit;
+  line-height: inherit;
   color: var(--color-ink);
   background: var(--color-highlight);
   border: var(--border);
 }
 
 .name-input:focus-visible {
-  outline: 3px solid var(--accent);
+  outline: 3px solid var(--guide-ring);
   outline-offset: 1px;
 }
 

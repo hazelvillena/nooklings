@@ -456,8 +456,17 @@ button.sticky-text > * {
 }
 
 /* Select: native select dressed as a pixel field. */
+/* iOS zooms the page into any field under 16px when it gets focus. */
+input,
+select,
+textarea,
 .select {
-  font: inherit;
+  font-size: max(16px, 1em);
+}
+
+.select {
+  font-family: inherit;
+  line-height: inherit;
   min-height: var(--tap-target);
   padding: var(--space-2) var(--space-7) var(--space-2) var(--space-3);
   border: var(--border);
@@ -1860,7 +1869,7 @@ h3,
    blocks a tap. */
 .is-spotlit {
   outline: 3px solid var(--guide-ring);
-  outline-offset: 3px;
+  outline-offset: 1px;
   animation: spot-ring 1400ms var(--ease-pixel) infinite;
 }
 
@@ -2166,13 +2175,15 @@ h3,
   }
 }
 
+/* It breathes in place, hugging its target: the ring fades and returns
+   instead of growing away from the edge. */
 @keyframes spot-ring {
   0%,
   100% {
-    outline-offset: 3px;
+    outline-color: var(--guide-ring);
   }
   50% {
-    outline-offset: 6px;
+    outline-color: rgb(232 68 58 / 0.45);
   }
 }
 
