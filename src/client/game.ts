@@ -339,8 +339,8 @@ function renderVisitorResult(): void {
     invite.hidden = !game.finished || !upcoming || (!isGuest() && guideRunning());
     const copy =
       upcoming === 2
-        ? "Want one more? Another visitor is around for a practice round. Just for fun, it doesn't count."
-        : "Want to play again? Two visitors are around for practice rounds. Just for fun, they don't count.";
+        ? "Want one more? Another visitor is around for a practice round, just for fun."
+        : "Want to play again? Two visitors are around for practice rounds, just for fun.";
     const label = upcoming === 2 ? 'Play another practice round' : 'Play a practice round';
     $('#visitor-copy').textContent = copy;
     go.textContent = label;
@@ -3381,7 +3381,7 @@ async function start(): Promise<void> {
     els.placeName.textContent = placeLabel;
     if (puzzle.visitor) {
       $('#visitor-bar').hidden = false;
-      $('#visitor-label').textContent = `Practice ${puzzle.visitor} of ${VISITORS_PER_DAY} · doesn't count`;
+      $('#visitor-label').textContent = `Practice ${puzzle.visitor} of ${VISITORS_PER_DAY} · just for fun`;
       $('#tips').hidden = true;
     }
     els.scene.setAttribute('aria-label', `A nookling hiding in ${HIDEOUT_LABELS[hideout]}, ${place.name}`);
