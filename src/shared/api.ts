@@ -96,6 +96,8 @@ export type PuzzleResponse = {
   quotes?: ThreadQuote[];
   /** Logged out: the round plays, and signing in keeps it (ADR 0037). */
   guest?: boolean;
+  /** The player reset from the mod menu: the device forgets this day (or, with all, everything) once. */
+  reset?: { at: number; all: boolean };
 };
 
 /** Tomorrow's place, picked by "Place: X" replies under the pinned comment. */

@@ -31,7 +31,7 @@ import { welcomeFor } from '../../shared/welcome';
 import { loadAnswerSalt } from '../core/secret';
 import { readPostData } from '../../shared/postData';
 import { gameByline } from '../../shared/nooklings';
-import { getPostDate, getPostSeed, getRootCommentId, isDemoPost, playablePostId, previousDailySeed } from '../core/post';
+import { getPostDate, getPostSeed, getRootCommentId, isDemoPost, lastReset, playablePostId, previousDailySeed } from '../core/post';
 import { finalNames, namesFor, namingUrl, refreshNames, TALLY_MARK, updateTally } from '../core/naming';
 import {
   addNote,
@@ -169,6 +169,9 @@ api.get('/puzzle', async (c) => {
     hasLeftNote(postId, userId),
   ]);
   const goal = await getGoal(postId, seed);
+  // A reset from the mod menu: the device forgets this post's day, or everything.
+  const lastRun = guest ? undefined : await lastReset(userId);
+  const reset = lastRun && (lastRun.all || lastRun.postId === postId) ? lastRun : undefined;
   // Posts made before post data existed get theirs on the first visit.
   if (postId === context.postId && !readPostData(context.postData)) void backfillPostData(postId, date, seed);
   const subreddit = context.subredditName ?? '';
@@ -212,6 +215,7 @@ api.get('/puzzle', async (c) => {
     sharedUrl: shared && shared.startsWith('t1_') ? commentUrl(postId, shared, subreddit) : '',
     ...(game.finished && !game.befriended ? { answer: getAnswer(seed) } : {}),
     ...(guest ? { guest: true } : {}),
+    ...(reset ? { reset: { at: reset.at, all: reset.all } } : {}),
   };
   return c.json(response);
 });

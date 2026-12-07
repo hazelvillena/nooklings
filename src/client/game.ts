@@ -244,6 +244,29 @@ function forgetGuest(): void {
   }
 }
 
+/**
+ * After Reset progress or Start over in the mod menu, the device forgets what
+ * it remembered, once: this day's guide and twist (Reset), or everything,
+ * so the welcome and coach show again (Start over).
+ */
+function forgetAfterReset(reset: { at: number; all: boolean } | undefined, seed: string): void {
+  if (!reset) return;
+  try {
+    const handled = Number(window.localStorage.getItem('nooklings:reset-at') ?? 0);
+    if (reset.at <= handled) return;
+    const forget: string[] = [];
+    for (let index = 0; index < window.localStorage.length; index += 1) {
+      const key = window.localStorage.key(index) ?? '';
+      if (!key.startsWith('nooklings:') || key === GUEST_KEY || key === 'nooklings:reset-at') continue;
+      if (reset.all || key.endsWith(`:${seed}`)) forget.push(key);
+    }
+    for (const key of forget) window.localStorage.removeItem(key);
+    window.localStorage.setItem('nooklings:reset-at', String(reset.at));
+  } catch {
+    // Private mode: nothing was remembered.
+  }
+}
+
 /** Playing logged out: the round plays, and the rest of the day asks to sign in. */
 function isGuest(): boolean {
   return puzzle.guest === true;
@@ -3157,6 +3180,7 @@ async function start(): Promise<void> {
     game = reply.game;
     document.body.classList.toggle('is-guest', isGuest());
     if (!isGuest()) forgetGuest();
+    forgetAfterReset(reply.reset, reply.seed);
     today = generateDay(puzzle.seed);
     const { creature, place, hideout } = today;
     applyTheme(place, creature);

@@ -297,7 +297,30 @@ export async function getRootCommentId(postId: string): Promise<string | undefin
 }
 
 /** Moderator debug: clear only this player's run on this post. */
-export async function resetPlayerProgress(postId: string, userId: string): Promise<void> {
+/**
+ * When this player last reset, so their device forgets what it remembered
+ * too (seen welcome, guide steps, tips). `all` after Start over; otherwise
+ * just the one post's day.
+ */
+const RESET_AT = (userId: string) => `nk:reset:${userId}`;
+
+export async function lastReset(userId: string): Promise<{ at: number; all: boolean; postId?: string } | undefined> {
+  const raw = await redis.get(RESET_AT(userId));
+  if (!raw) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== 'object' || parsed === null) return undefined;
+    const at = Number(Reflect.get(parsed, 'at'));
+    const all = Reflect.get(parsed, 'all') === true;
+    const post = Reflect.get(parsed, 'postId');
+    return Number.isFinite(at) ? { at, all, ...(typeof post === 'string' ? { postId: post } : {}) } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export async function resetPlayerProgress(postId: string, userId: string, all = false): Promise<void> {
+  await redis.set(RESET_AT(userId), JSON.stringify({ at: Date.now(), all, postId }));
   await Promise.all([
     redis.del(keys.game(postId, userId)),
     redis.del(keys.shared(postId, userId)),
@@ -314,7 +337,7 @@ export async function resetPlayerProgress(postId: string, userId: string): Promi
  */
 export async function startOverAsNewPlayer(postId: string, userId: string): Promise<void> {
   await Promise.all([
-    resetPlayerProgress(postId, userId),
+    resetPlayerProgress(postId, userId, true),
     redis.del(keys.journal(userId)),
     redis.del(keys.yard(userId)),
     redis.del(keys.streak(userId)),
