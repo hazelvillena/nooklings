@@ -41,3 +41,4 @@ One file per decision, numbered, never rewritten; supersede with a new ADR inste
 | [0035](0035-the-nookling-guides-the-day.md) | Today's nookling guides the first round and the rest of the day | Accepted |
 | [0036](0036-an-evergreen-post.md) | An evergreen post that always plays today | Accepted |
 | [0037](0037-guests-play-logged-out.md) | Guests play logged out, and signing in keeps the round | Accepted |
+| [0038](0038-visitors-after-the-round.md) | Two visitors after today's round, just for fun | Accepted |
