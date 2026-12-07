@@ -1924,6 +1924,94 @@ h3,
   display: none;
 }
 
+/* Today's gift on the end screen: the one card in the primary color, with a
+   bold double outline (ink, then accent) and a wrapped box that wiggles, so
+   it reads as "for you, tap me" at a glance. It goes away once opened. */
+.result-gift {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  min-height: var(--tap-comfy);
+  margin: 0 0 var(--space-5);
+  padding: var(--space-4) var(--space-4) var(--space-4) var(--space-5);
+  font: inherit;
+  text-align: left;
+  color: var(--color-ink);
+  background: var(--color-sticky);
+  border: var(--border);
+  box-shadow: inset 0 0 0 3px var(--accent), 4px 4px 0 var(--color-ink);
+  cursor: pointer;
+}
+
+.result-gift[hidden] {
+  display: none;
+}
+
+.result-gift:hover,
+.result-gift:focus-visible {
+  background: var(--color-highlight);
+}
+
+.result-gift:active {
+  transform: translate(3px, 3px);
+  box-shadow: inset 0 0 0 3px var(--accent);
+}
+
+.result-gift-art {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  line-height: 0;
+  animation: gift-wiggle 3200ms var(--ease-pixel) infinite;
+}
+
+.result-gift-art .gift-lid {
+  margin-bottom: -6px;
+}
+
+.result-gift-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.result-gift-kicker {
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.result-gift-title {
+  font-weight: 700;
+  font-size: var(--text-md);
+}
+
+.result-gift-go {
+  flex: none;
+  padding: var(--space-2) var(--space-4);
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  color: var(--accent-ink);
+  background: var(--accent);
+  border: var(--border);
+}
+
+/* The Home tab's gift badge: a tiny wrapped box, not just a dot. */
+.badge.is-dot.is-gift {
+  width: auto;
+  height: auto;
+  padding: 1px 2px;
+  line-height: 0;
+  vertical-align: 1px;
+}
+
 /* A wrapped gift: it wiggles now and then until you tap it. */
 .gift-box {
   grid-column: 1 / -1;
@@ -2298,6 +2386,7 @@ h3,
   .is-spotlit,
   .buddy-paw,
   .gift-box-art,
+  .result-gift-art,
   .gift-choices.is-fanning .gift-choice,
   .is-stamped::after,
   .finale-art canvas,

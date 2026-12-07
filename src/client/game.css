@@ -1876,6 +1876,16 @@ body.is-leaving {
   cursor: pointer;
 }
 
+/* It stays small in the corner, but a finger gets a full 44 px target. */
+.yard-arrange::before {
+  content: '';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: max(100%, var(--tap-comfy));
+  height: max(100%, var(--tap-comfy));
+  transform: translate(-50%, -50%);
+}
+
 .yard-arrange:hover,
 .yard-arrange:focus-visible {
   opacity: 1;

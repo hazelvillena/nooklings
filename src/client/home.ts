@@ -29,6 +29,10 @@ export type HomeEvents = {
 export const HOME_CAPACITY = 12;
 
 /** Where friends can stand (top-left of a 32x32 sprite, in art pixels). */
+/** How far above the fingertip a picked-up keepsake rides, in CSS px. */
+const LIFT_CSS = 18;
+/** How far a finger moves before a press becomes a drag, in CSS px. */
+const DRAG_SLOP_CSS = 6;
 const YARD = { left: 4, right: WORLD_WIDTH - CREATURE_SIZE - 4, top: 44, bottom: WORLD_HEIGHT - CREATURE_SIZE };
 /** How much of a bigger window friends may wander into, beyond the yard's own edges. */
 const ROAM_SHARE = 0.7;
@@ -89,7 +93,7 @@ export class HomeScene {
   private keepsakes: Keepsake[] = [];
   private arranging = false;
   private selected: Keepsake | undefined;
-  private drag: { keepsake: Keepsake; dx: number; dy: number; pointer: number; moved: boolean } | undefined;
+  private drag: { keepsake: Keepsake; dx: number; dy: number; pointer: number; moved: boolean; lift: boolean; startX: number; startY: number } | undefined;
   private welcomeUntil = 0;
   private dropping: { seed: string; start: number } | undefined;
   /** The keepsake the guide points at: a ring that breathes while arranging. */
@@ -197,11 +201,39 @@ export class HomeScene {
     return [(px - this.offsetX) / this.scale, (py - this.offsetY) / this.scale];
   }
 
-  /** Front-most keepsake under a point: the one drawn last. */
-  private keepsakeAt(x: number, y: number): Keepsake | undefined {
-    return [...this.keepsakes]
-      .sort((a, b) => b.y + rows(b.grid) - (a.y + rows(a.grid)))
-      .find((keepsake) => x >= keepsake.x && x <= keepsake.x + cols(keepsake.grid) && y >= keepsake.y && y <= keepsake.y + rows(keepsake.grid));
+  /** Art pixels per CSS pixel, for turning a finger's size into the yard's units. */
+  private artPerCss(): number {
+    const rect = this.canvas.getBoundingClientRect();
+    return this.canvas.width / Math.max(1, rect.width) / this.scale;
+  }
+
+  /**
+   * The keepsake a press means. A hit on the art itself wins (front-most, the
+   * one drawn last). Otherwise each keepsake answers to a target at least
+   * `reach` CSS px square around its middle (44 for a finger, 24 for a mouse:
+   * WCAG 2.5.5 and 2.5.8), and where two targets overlap the nearer middle
+   * wins, so a near miss still picks the one you aimed at.
+   */
+  private keepsakeAt(x: number, y: number, reach = 24): Keepsake | undefined {
+    const front = [...this.keepsakes].sort((a, b) => b.y + rows(b.grid) - (a.y + rows(a.grid)));
+    const direct = front.find((keepsake) => x >= keepsake.x && x <= keepsake.x + cols(keepsake.grid) && y >= keepsake.y && y <= keepsake.y + rows(keepsake.grid));
+    if (direct) return direct;
+    const half = (reach * this.artPerCss()) / 2;
+    let best: Keepsake | undefined;
+    let bestDistance = Infinity;
+    for (const keepsake of front) {
+      const cx = keepsake.x + cols(keepsake.grid) / 2;
+      const cy = keepsake.y + rows(keepsake.grid) / 2;
+      const hx = Math.max(half, cols(keepsake.grid) / 2);
+      const hy = Math.max(half, rows(keepsake.grid) / 2);
+      if (Math.abs(x - cx) > hx || Math.abs(y - cy) > hy) continue;
+      const distance = Math.hypot(x - cx, y - cy);
+      if (distance < bestDistance) {
+        best = keepsake;
+        bestDistance = distance;
+      }
+    }
+    return best;
   }
 
   private pointerDown(event: PointerEvent): void {
@@ -210,13 +242,17 @@ export class HomeScene {
       return;
     }
     const [x, y] = this.artPoint(event);
-    const hit = this.keepsakeAt(x, y);
+    const finger = event.pointerType !== 'mouse';
+    const hit = this.keepsakeAt(x, y, finger ? 44 : 24);
     if (!hit) return;
     event.preventDefault();
     this.canvas.setPointerCapture(event.pointerId);
     this.selected = hit;
-    // Picked up: it comes to the front of its row while it moves.
-    this.drag = { keepsake: hit, dx: x - hit.x, dy: y - hit.y, pointer: event.pointerId, moved: false };
+    this.hovered = hit;
+    // Picked up: it comes to the front of its row while it moves. Under a
+    // finger it rides just above the fingertip, so the finger never hides
+    // what you're placing; a mouse holds it where it was grabbed.
+    this.drag = { keepsake: hit, dx: x - hit.x, dy: y - hit.y, pointer: event.pointerId, moved: false, lift: finger, startX: x, startY: y };
     this.draw(performance.now());
   }
 
@@ -224,7 +260,7 @@ export class HomeScene {
     const drag = this.drag;
     if (this.arranging && !drag) {
       const [x, y] = this.artPoint(event);
-      const hovered = this.keepsakeAt(x, y);
+      const hovered = this.keepsakeAt(x, y, event.pointerType === 'mouse' ? 24 : 44);
       if (hovered !== this.hovered) {
         this.hovered = hovered;
         this.canvas.style.cursor = hovered ? 'grab' : '';
@@ -233,6 +269,15 @@ export class HomeScene {
     }
     if (!drag || event.pointerId !== drag.pointer) return;
     const [x, y] = this.artPoint(event);
+    // Once a finger really starts to drag, the keepsake hops up to ride just
+    // above the fingertip. A tap that doesn't move leaves it where it stood.
+    if (drag.lift) {
+      const slop = DRAG_SLOP_CSS * this.artPerCss();
+      if (Math.hypot(x - drag.startX, y - drag.startY) < slop) return;
+      drag.lift = false;
+      drag.dx = cols(drag.keepsake.grid) / 2;
+      drag.dy = rows(drag.keepsake.grid) + LIFT_CSS * this.artPerCss();
+    }
     const spot = this.fit(drag.keepsake, x - drag.dx, y - drag.dy);
     if (spot.x === drag.keepsake.x && spot.y === drag.keepsake.y) return;
     drag.keepsake.x = spot.x;

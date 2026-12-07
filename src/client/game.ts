@@ -1229,6 +1229,9 @@ function stepView(id: GuideId): BuddyView {
   const base = { line: text.line, label: text.label };
   const tab = (name: TabName) => $<HTMLButtonElement>(`#tab-${name}`);
   if (id === 'gift' || id === 'home') {
+    // On the end screen the gift card is right there: point at it, not the tab.
+    const card = $<HTMLButtonElement>('#result-gift');
+    if (id === 'gift' && onTab('play') && !card.hidden) return { ...base, action: text.action, target: card, prefer: 'below' };
     if (!onTab('journal')) return { ...base, action: text.action, target: tab('journal'), prefer: 'below' };
     const box = els.giftChoices.querySelector<HTMLElement>('.gift-box, .gift-choice') ?? undefined;
     if (els.giftOffer.hidden) return { ...base, target: els.yard };
@@ -1588,7 +1591,11 @@ function showFinale(): void {
   const win = game.befriended;
   els.finale.classList.toggle('is-miss', !win);
   $('#finale-art').replaceChildren(gridCanvas(creatureGrid(today.creature, win ? 'loves' : 'idle'), 3, win ? `${todayName()}, delighted` : `${todayName()}, peeking`));
-  $('#finale-title').textContent = win ? "You're all done!" : "That's it for today!";
+  // A gift still wrapped means the day isn't quite done: say so, and lead there.
+  const giftWaiting = win && !$('#result-gift').hidden;
+  $('#finale-title').textContent = giftWaiting ? 'Almost done!' : win ? "You're all done!" : "That's it for today!";
+  $('#finale-home').textContent = giftWaiting ? `Open ${todayName()}'s gift` : 'Explore your home';
+  $('#finale-window-title').textContent = giftWaiting ? 'ONE MORE THING' : 'ALL DONE';
   // Milestones only: a first friend, or a 3- or 7-day streak.
   const friendsEver = journalCache.filter((entry) => entry.befriended && !entry.welcome).length;
   const milestone = !win ? '' : friendsEver === 1 ? 'Your first friend!' : puzzle.streak === 3 || puzzle.streak === 7 ? `${puzzle.streak} days in a row!` : '';
@@ -2367,8 +2374,28 @@ async function syncTodayGift(): Promise<void> {
 
 function setHomeDot(on: boolean): void {
   els.journalBadge.hidden = !on;
-  els.journalBadge.classList.add('is-dot');
-  els.journalBadge.replaceChildren(h('span', { className: 'sr-only', text: '(a gift is waiting)' }));
+  els.journalBadge.classList.add('is-dot', 'is-gift');
+  els.journalBadge.replaceChildren(gridCanvas(iconGrid('gift'), 2, ''), h('span', { className: 'sr-only', text: '(a gift is waiting)' }));
+  showResultGift(on);
+}
+
+/**
+ * The gift, where your eyes already are: the first thing on the end screen,
+ * a wrapped box in the primary color, until it's opened. The Home tab badge
+ * and the guide still point the way, but neither has to be noticed.
+ */
+function showResultGift(on: boolean): void {
+  const card = $<HTMLButtonElement>('#result-gift');
+  const waiting = on && !isGuest() && !isVisitor();
+  if (waiting && card.hidden) {
+    $('#result-gift-art').replaceChildren(
+      h('span', { className: 'gift-lid' }, [gridCanvas(iconGrid('lid'), 3, '')]),
+      h('span', { className: 'gift-body' }, [gridCanvas(iconGrid('box'), 3, '')])
+    );
+  }
+  $('#result-gift-title').textContent = `From ${todayName()}. Tap to open`;
+  card.setAttribute('aria-label', `Open ${todayName()}'s gift`);
+  card.hidden = !waiting;
 }
 
 function closeFinish(): void {
@@ -2408,6 +2435,8 @@ function finishDay(befriended: boolean): void {
   // again whenever it changes size during the first second.
   const align = (): void => {
     els.result.scrollIntoView({ block: 'start', behavior: 'instant' });
+    // A waiting gift leads the screen: it stays in view rather than Share.
+    if (!$('#result-gift').hidden) return;
     const share = els.shareButton.getBoundingClientRect();
     const panel = els.result.closest('.panel')?.getBoundingClientRect();
     const fold = Math.min(window.innerHeight, panel?.bottom ?? Infinity);
@@ -3458,6 +3487,7 @@ function bindControls(): void {
   $('#intro-close').addEventListener('click', closeIntro);
   $('#finish-x').addEventListener('click', closeFinish);
   $('#finish-close').addEventListener('click', closeFinish);
+  $('#result-gift').addEventListener('click', () => openGift());
   $('#finish-gift').addEventListener('click', (event) => {
     const button = event.currentTarget as HTMLButtonElement;
     if (isVisitor()) goVisitor(Number(button.dataset.visitor ?? 0));
@@ -3482,6 +3512,10 @@ function bindControls(): void {
   });
   $('#finale-home').addEventListener('click', () => {
     closeFinale();
+    if (!$('#result-gift').hidden) {
+      openGift();
+      return;
+    }
     showTab('journal');
     window.scrollTo({ top: 0, behavior: 'instant' });
   });
