@@ -93,7 +93,8 @@
   --ease-pixel: steps(5, end);
   --duration-hop: 320ms;
   --guide-dim: rgb(29 26 36 / 0.18);
-  --guide-ring: var(--accent);
+  /* The guide's cherry: fixed, never the day's creature color (which can be tan). */
+  --guide-ring: #e8443a;
   --tap-comfy: 44px; /* phone taps in the guide */
 }
 

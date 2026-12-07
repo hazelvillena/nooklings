@@ -911,6 +911,8 @@ function renderGuide(fresh = false): void {
   }
   setBuddy(`${puzzle.seed}:loves`, creatureGrid(today.creature, 'loves'));
   const next = currentStep(plan);
+  // While the guide speaks on the place step, the yard caption would only repeat it.
+  els.homeCaption.classList.toggle('is-quiet', game.finished && !guideMemory.finale && next?.id === 'place' && arranging);
   const blocked = !game.finished || guideMemory.finale || els.finish.open || els.intro.open;
   if (blocked) {
     guideBefore = plan;
@@ -933,7 +935,12 @@ function renderGuide(fresh = false): void {
     guideMoved = true;
     for (const step of finished) celebrateStep(step.id);
     cheer(CHEERS[plan.indexOf(finished[0]!) % CHEERS.length] ?? 'Yay!');
-    guideTimer = window.setTimeout(() => presentGuide(true), reducedMotion() ? 0 : 900);
+    // A finished step's fold folds away, so only the current step is open.
+    const done = finished.flatMap((step) => (foldFor[step.id] ? [$<HTMLDetailsElement>(foldFor[step.id]!)] : []));
+    guideTimer = window.setTimeout(() => {
+      for (const fold of done) fold.open = false;
+      presentGuide(true);
+    }, reducedMotion() ? 0 : 900);
     return;
   }
   presentGuide(fresh || moved);
@@ -1097,7 +1104,8 @@ function coachView(beat: CoachBeat): BuddyView {
   if (beat === 'pick') {
     const lead = twistLine(twist);
     const ask = note.hidden || twist === 'wild' ? `Tap ${slots()} lures in order.` : `Read my clue, then tap ${slots()} lures in order.`;
-    return { ...playing, line: lead ? `${lead} ${ask}` : ask, target: els.basket, ...(note.hidden ? {} : { also: [note] }) };
+    // One ring at a time: the lures. The clue is named in the line instead.
+    return { ...playing, line: lead ? `${lead} ${ask}` : ask, target: els.basket };
   }
   if (beat === 'offer') {
     const keys = wideLayout.matches ? ' Keys: 1-8 pick, Enter offers.' : '';
