@@ -1500,7 +1500,8 @@ function coachInline(view: BuddyView, statuses: readonly GuideStatus[], label: s
     h('button', { className: 'coach-close', text: '×', attrs: { type: 'button', 'aria-label': 'Close the tips', title: 'Close the tips' }, on: { click: endCoach } })
   );
   replay(host, 'is-new');
-  pointAt(view, fresh);
+  // While you play the whole round fits on screen: point, never scroll the tray.
+  pointAt({ ...view, stay: true }, fresh);
 }
 
 /** A coach line with {loves}, {curious}, {ignores} or {hush} drawn as the game's own marks. */

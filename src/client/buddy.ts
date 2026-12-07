@@ -32,6 +32,8 @@ export type BuddyView = {
   beside?: HTMLElement;
   /** A spot inside the target to point the arrow at, e.g. one keepsake in the yard. */
   point?: () => DOMRect | undefined;
+  /** Point without scrolling anything: the play screen already fits, so the tray stays put. */
+  stay?: boolean;
   /** Show the arrow at once instead of after a pause (a small target in a big one). */
   pointNow?: boolean;
   /** Phones: dock at the top (over the scene) instead of the bottom. */
@@ -192,7 +194,7 @@ function bringIn(next: BuddyView, fresh: boolean, cover: number): void {
   if (!fresh || !next.target) return;
   const target = next.target;
   const visible = target.getBoundingClientRect();
-  if (visible.top < 0 || visible.bottom > window.innerHeight - cover) {
+  if (!next.stay && (visible.top < 0 || visible.bottom > window.innerHeight - cover)) {
     target.scrollIntoView({
       block: 'center',
       behavior: still() ? 'instant' : 'smooth',
