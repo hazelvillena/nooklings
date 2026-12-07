@@ -34,6 +34,8 @@ export type BuddyView = {
   point?: () => DOMRect | undefined;
   /** Show the arrow at once instead of after a pause (a small target in a big one). */
   pointNow?: boolean;
+  /** Wide screens: open a gap under the target and stand in it, so the card covers no control below. */
+  room?: boolean;
   /** Phones: dock at the top (over the scene) instead of the bottom. */
   dock?: 'top' | 'bottom';
 };
@@ -65,6 +67,8 @@ let movingTimer: number | undefined;
 /** A new step was shown while the card was stepping aside. */
 let moved = false;
 let artSeed = '';
+/** The target given a gap for the card (view.room), and its own bottom margin. */
+let roomFor: { el: HTMLElement; margin: string } | undefined;
 
 paw.replaceChildren(gridCanvas(iconGrid('arrow'), 2, ''));
 
@@ -183,6 +187,7 @@ export function showStep(
  * lives in the scene's status bar).
  */
 export function pointAt(next: BuddyView, fresh: boolean): void {
+  clearRoom();
   if (view?.target !== next.target && next.target) fresh = true;
   view = next;
   pointing = true;
@@ -234,6 +239,7 @@ export function nameTag(name: string): void {
 }
 
 export function hideBuddy(): void {
+  clearRoom();
   root.hidden = true;
   paw.hidden = true;
   document.body.classList.remove('has-buddy');
@@ -316,8 +322,26 @@ function schedulePlace(): void {
 }
 
 /** Beside the target on wide screens, docked at the bottom on phones or when the target is out of view. */
+function clearRoom(): void {
+  if (!roomFor) return;
+  roomFor.el.style.marginBottom = roomFor.margin;
+  roomFor = undefined;
+}
+
+/** Wide screens: a gap under the target just tall enough for the card. */
+function makeRoom(): void {
+  const el = view?.room && window.matchMedia(WIDE).matches ? view.target : undefined;
+  if (roomFor?.el !== el) clearRoom();
+  if (!el) return;
+  roomFor ??= { el, margin: el.style.marginBottom };
+  el.style.marginBottom = '';
+  const own = parseFloat(getComputedStyle(el).marginBottom) || 0;
+  el.style.marginBottom = `${Math.round(own + card.offsetHeight + 16)}px`;
+}
+
 function place(): void {
   if (root.hidden) return;
+  makeRoom();
   document.body.classList.toggle('has-buddy', root.dataset.dock !== 'top');
   document.body.style.setProperty(
     '--buddy-room',
