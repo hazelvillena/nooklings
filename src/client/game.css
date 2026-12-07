@@ -2290,8 +2290,8 @@ body.has-buddy {
     left: 0;
     width: 300px;
     margin: 0;
+    /* No slide between spots: a slide would sweep across the target. */
     transform: translate(var(--x, 0), var(--y, 0));
-    transition: transform var(--duration-hop) var(--ease-pixel);
   }
 
   .buddy[data-side='dock'] .buddy-card {

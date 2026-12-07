@@ -1714,6 +1714,11 @@ h3,
   animation: buddy-hop var(--duration-hop) var(--ease-pixel);
 }
 
+.buddy-card.is-moving {
+  visibility: hidden;
+  transition: none;
+}
+
 .buddy-card.is-wiggle {
   animation: buddy-wiggle var(--duration-slow) var(--ease-pixel);
 }

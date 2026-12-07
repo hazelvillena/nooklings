@@ -61,6 +61,9 @@ let spotlit: HTMLElement[] = [];
 let idleTimer: number | undefined;
 let dimTimer: number | undefined;
 let frame = 0;
+let movingTimer: number | undefined;
+/** A new step was shown while the card was stepping aside. */
+let moved = false;
 let artSeed = '';
 
 paw.replaceChildren(gridCanvas(iconGrid('paw'), 3, ''));
@@ -73,7 +76,14 @@ export function setBuddy(key: string, grid: Grid): void {
 }
 
 export function onBuddy(handlers: { go: () => void; later: () => void }): void {
-  go.addEventListener('click', handlers.go);
+  go.addEventListener('click', () => {
+    // The step moves somewhere else: step aside until the next spot is known,
+    // so the card never lingers over the new target (back after 1.5 s at most).
+    card.classList.add('is-moving');
+    window.clearTimeout(movingTimer);
+    movingTimer = window.setTimeout(() => card.classList.remove('is-moving'), 1500);
+    handlers.go();
+  });
   later.addEventListener('click', handlers.later);
   // Any tap or key means you're not stuck: the paw waits again.
   const awake = (): void => {
@@ -163,6 +173,7 @@ export function showStep(
     paw.hidden = false;
     placePaw();
   }
+  if (card.classList.contains('is-moving')) moved = true;
   schedulePlace();
 }
 
@@ -294,6 +305,13 @@ function schedulePlace(): void {
     frame = 0;
     place();
     if (!paw.hidden) placePaw();
+    // Placed for the new step: show again.
+    if (moved) {
+      moved = false;
+      window.clearTimeout(movingTimer);
+      // A frame later, so the jump to the new spot happens out of sight.
+      requestAnimationFrame(() => card.classList.remove('is-moving'));
+    }
   });
 }
 
