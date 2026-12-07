@@ -6,11 +6,11 @@ Rules: [redditgameofday2026.devpost.com/rules](https://redditgameofday2026.devpo
 
 | Item | Status | Notes |
 | --- | --- | --- |
-| Devvit Web game using Interactive Posts | Built | Installed on r/nooklings and r/nooklings_game_dev2 |
+| Devvit Web game using Interactive Posts | Built | Installed on r/nooklings |
 | Text description of features | Draft below | Paste into Devpost |
 | README.md in the repo root | Done | Links point at r/nooklings |
 | App listing link | Done | [developers.reddit.com/apps/nooklings-game](https://developers.reddit.com/apps/nooklings-game) |
-| Demo post | Installed | Public sub [r/nooklings](https://www.reddit.com/r/nooklings); demo post: https://www.reddit.com/r/nooklings/s/okT7x5mRzL (Reddit share link). Also install devvit-dev-bot there. Judges score from this link, so it must explain itself |
+| Demo post | Live | The one link: https://www.reddit.com/r/nooklings/s/FYjXADSCPV, the evergreen post "Nooklings · A new shy friend hides here every day" (ADR 0036). It always plays today's nookling and works logged out (ADR 0037). Use it everywhere; practice posts are for testing only. Also install devvit-dev-bot there |
 
 ## Optional
 
