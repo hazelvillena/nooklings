@@ -89,7 +89,7 @@
 }
 
 /* A first visit: the coach speaks from the status bar, in its footprint,
-   so the scene stays in full view. Pips, the hidden nookling, one line, Later. */
+   so the scene stays in full view: the hidden nookling, one line and a quiet ×. */
 .status-coach {
   display: flex;
   align-items: center;
@@ -101,11 +101,14 @@
   display: none;
 }
 
+/* The step count is for screen readers only, like the guide's: on screen the
+   coach is the hidden nookling and one line. */
 .coach-pips {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  line-height: 0;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
 }
 
 .coach-pip canvas {
@@ -726,6 +729,14 @@
 
 .fold.is-done .fold-check::before {
   content: '✓';
+}
+
+.fold-check.is-stamped {
+  animation: stamp var(--duration-base) var(--ease-pixel);
+}
+
+.fold-check.is-stamped::after {
+  content: none;
 }
 
 
@@ -2653,7 +2664,8 @@ body.has-buddy {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .name-chip.is-stamped .name-votes {
+  .name-chip.is-stamped .name-votes,
+  .fold-check.is-stamped {
     animation: none;
   }
 }

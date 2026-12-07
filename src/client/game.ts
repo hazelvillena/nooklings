@@ -1904,7 +1904,9 @@ async function offer(): Promise<void> {
               : loved < before
                 ? 'It shrinks back. An earlier offer was warmer.'
                 : result.reactions.includes('curious')
-                  ? 'Right lures, wrong spots. Move them.'
+                  ? result.reactions.filter((r) => r === 'curious').length === 1
+                    ? 'One lure is right, in the wrong spot. Move it.'
+                    : 'Right lures, wrong spots. Move them.'
                   : result.reactions.includes('hush')
                     ? 'No hearts. Try other lures or spots.'
                     : 'None of those. Try other lures.';
@@ -2973,7 +2975,8 @@ async function postNote(draft: NoteDraft, chip?: HTMLButtonElement): Promise<voi
     puzzle.noteLeft = true;
     myTip = renderNote(draft, slots());
     toggleNoteForm(false);
-    replay($('#more-help'), 'is-stamped');
+    // The step's own box takes the stamp, not a badge on the fold's corner.
+    replay($('#more-help .fold-check'), 'is-stamped');
     setStatus(
       isRecord(reply) && reply.merged === true
         ? 'Someone already left that tip, so you gave it a ♥. It rises for the next player.'
