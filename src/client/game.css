@@ -286,8 +286,11 @@
 /* Play                                                                */
 /* ------------------------------------------------------------------ */
 
-/* The clue in a clean white card, so it stands out from the panel. */
+/* The clue in a clean white card, so it stands out from the panel. It sits
+   above the guide's brief dim: what you're asked to read is never dimmed. */
 .field-note {
+  position: relative;
+  z-index: 1;
   margin: 0 0 var(--space-6);
   padding: var(--space-2) var(--space-3);
   font-size: var(--text-sm);
@@ -491,11 +494,35 @@
 }
 
 .reward .reveal-art {
+  position: relative;
   width: 112px;
   height: 112px;
   margin: 0;
   padding: 0;
   align-items: center;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 3px var(--rarity-color, var(--color-highlight));
+}
+
+/* A soft glow behind a friend, in its own frame. */
+.reward .reveal-art::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 55%, rgb(255 250 240 / 0.8) 0 18%, rgb(255 250 240 / 0) 60%);
+  pointer-events: none;
+}
+
+.reward .reveal-art canvas {
+  position: relative;
+}
+
+.reveal.is-spotted .reveal-art::before {
+  display: none;
+}
+
+.reward .reveal-name {
+  text-shadow: 2px 2px 0 rgb(29 26 36 / 0.12);
 }
 
 .reward-body {
@@ -776,16 +803,137 @@
 /* The end-of-day card fits a phone screen at first glance: a compact
    picture, two small tiles, the goal in one line, then the buttons. */
 .finish-art {
+  position: relative;
   display: flex;
   justify-content: center;
   margin: var(--space-5) var(--space-5) 0;
   padding: var(--space-4) 0 var(--space-3);
+  overflow: hidden;
   background: var(--place-ground);
   border: var(--border);
+  /* A frame in the rarity's color, just inside the ink line. */
+  box-shadow: inset 0 0 0 3px var(--rarity-color, var(--color-highlight));
 }
 
 .finish-art canvas {
+  position: relative;
+  z-index: 1;
   animation: reveal-hop var(--duration-slow) var(--ease-pop) both;
+  animation-delay: var(--duration-fast);
+}
+
+/* A soft glow and a slow sunburst behind a new friend. */
+.finish-art::before {
+  content: '';
+  position: absolute;
+  inset: -50%;
+  background:
+    radial-gradient(circle at 50% 50%, rgb(255 250 240 / 0.85) 0 14%, rgb(255 250 240 / 0) 34%),
+    repeating-conic-gradient(from 0deg at 50% 50%, rgb(255 250 240 / 0.22) 0 10deg, transparent 10deg 20deg);
+  animation: sunburst 24s linear infinite;
+  pointer-events: none;
+}
+
+.finish.is-spotted .finish-art::before {
+  display: none;
+}
+
+/* Pixel corners in the rarity's color. */
+.finish-art::after {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  --corner: var(--rarity-color, var(--color-ink));
+  background:
+    linear-gradient(var(--corner), var(--corner)) 0 0 / 9px 3px,
+    linear-gradient(var(--corner), var(--corner)) 0 0 / 3px 9px,
+    linear-gradient(var(--corner), var(--corner)) 100% 0 / 9px 3px,
+    linear-gradient(var(--corner), var(--corner)) 100% 0 / 3px 9px,
+    linear-gradient(var(--corner), var(--corner)) 0 100% / 9px 3px,
+    linear-gradient(var(--corner), var(--corner)) 0 100% / 3px 9px,
+    linear-gradient(var(--corner), var(--corner)) 100% 100% / 9px 3px,
+    linear-gradient(var(--corner), var(--corner)) 100% 100% / 3px 9px;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+
+/* Pixel sparkles: a plus of light that twinkles in steps. */
+.finish-sparkle {
+  position: absolute;
+  z-index: 2;
+  width: 9px;
+  height: 9px;
+  background:
+    linear-gradient(var(--color-highlight), var(--color-highlight)) 50% 0 / 3px 100%,
+    linear-gradient(var(--color-highlight), var(--color-highlight)) 0 50% / 100% 3px;
+  background-repeat: no-repeat;
+  opacity: 0;
+  animation: twinkle 1800ms steps(3, end) infinite;
+  pointer-events: none;
+}
+
+.finish-sparkle:nth-of-type(1) { top: 18%; left: 24%; animation-delay: 300ms; }
+.finish-sparkle:nth-of-type(2) { top: 30%; right: 22%; animation-delay: 900ms; }
+.finish-sparkle:nth-of-type(3) { bottom: 22%; left: 32%; animation-delay: 1500ms; }
+.finish-sparkle:nth-of-type(4) { top: 14%; right: 36%; animation-delay: 600ms; }
+.finish-sparkle:nth-of-type(5) { bottom: 28%; right: 28%; animation-delay: 1200ms; }
+.finish-sparkle:nth-of-type(6) { top: 50%; left: 14%; animation-delay: 450ms; }
+.finish-sparkle:nth-of-type(7) { top: 46%; right: 12%; animation-delay: 1050ms; }
+
+/* The reveal, in order: the picture, the friend pops in, its name, the rest. */
+#finish[open] .finish-title {
+  animation: finish-rise var(--duration-base) var(--ease-out) both;
+  animation-delay: calc(var(--duration-slow) + var(--duration-fast));
+}
+
+#finish[open] .finish-sub,
+#finish[open] .finish-stats,
+#finish[open] .finish-goal {
+  animation: finish-rise var(--duration-base) var(--ease-out) both;
+  animation-delay: calc(var(--duration-slow) + var(--duration-base));
+}
+
+@keyframes finish-rise {
+  from {
+    transform: translateY(6px);
+    opacity: 0;
+  }
+}
+
+@keyframes sunburst {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .finish-art::before,
+  .finish-sparkle {
+    animation: none;
+  }
+
+  .finish-sparkle {
+    opacity: 0.8;
+  }
+
+  #finish[open] .finish-title,
+  #finish[open] .finish-sub,
+  #finish[open] .finish-stats,
+  #finish[open] .finish-goal {
+    animation: none;
+  }
 }
 
 .finish.is-spotted .finish-art canvas {
@@ -797,6 +945,7 @@
   font-family: var(--font-display);
   font-size: var(--text-xl);
   font-weight: var(--weight-regular);
+  text-shadow: 2px 2px 0 rgb(29 26 36 / 0.12);
 }
 
 .finish-sub {
@@ -2316,9 +2465,13 @@ body.has-buddy {
   padding-bottom: var(--buddy-room, 128px);
 }
 
-.buddy .buddy-go,
-.buddy .buddy-later {
+.buddy .buddy-go {
   min-height: var(--tap-comfy);
+}
+
+.buddy .buddy-later {
+  width: var(--tap-comfy);
+  height: var(--tap-comfy);
 }
 
 .name-chip {
@@ -2354,9 +2507,13 @@ body.has-buddy {
     padding-bottom: 0;
   }
 
-  .buddy .buddy-go,
-  .buddy .buddy-later {
+  .buddy .buddy-go {
     min-height: var(--tap-target);
+  }
+
+  .buddy .buddy-later {
+    width: var(--tap-target);
+    height: var(--tap-target);
   }
 
   .buddy-card {

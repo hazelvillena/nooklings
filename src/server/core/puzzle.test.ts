@@ -439,6 +439,10 @@ void describe('honest tips', () => {
     ]);
     assert.ok(tips.every((tip) => noteIsBacked(tip, rows)));
     assert.deepEqual(tipSuggestions([]), [{ template: 4 }]);
+    // Two hearts read differently: "really loves", then "likes".
+    const twoHearts = [evaluateOffer(['berry', 'acorn', 'bell'], ['berry', 'acorn', 'honey'])];
+    const worded = tipSuggestions(twoHearts).map((tip) => tip.template);
+    assert.deepEqual(worded.slice(0, 2), [2, 1]);
     // Whisper days only back hearts.
     const hushed = [evaluateOffer(['berry', 'acorn', 'bell'], ['berry', 'bell', 'honey'], 'whisper')];
     assert.deepEqual(tipSuggestions(hushed), [{ template: 2, lure: 'berry' }]);
