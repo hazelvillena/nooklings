@@ -26,7 +26,7 @@ A first visit opens with the two-card welcome (How to play, then Play together: 
 2. **Offer:** "Offer them!" on the Offer button (wide screens add the keys: 1-8 pick, Enter offers).
 3. **Read:** the paw points at the offer's marks, and the line names only the marks that happened ("Keep the hearts, swap the z.") and offers left. The next lure tap ends it, and How to play counts as seen.
 
-Later skips all of it. Returning players never see it (twist days still reopen How to play once for them). When tips unlock, a bubble says so once, beside the tips row. Naming, Home, the sub goal and the arrival time are taught where they happen, and the welcome is reachable again behind **?**. The rules are in `shared/coach.ts`, tested.
+The coach line draws the marks it names (♥, ?, z) as the same marks the offers show, and an × closes it. The × skips all of it. Returning players never see it (twist days still reopen How to play once for them). When tips unlock, a bubble says so once, beside the tips row. Naming, Home, the sub goal and the arrival time are taught where they happen, and the welcome is reachable again behind **?**. The rules are in `shared/coach.ts`, tested.
 
 ## Consequences
 

@@ -1088,9 +1088,9 @@ function markAdvice(reactions: readonly Reaction[]): string {
   const has = (reaction: Reaction) => reactions.includes(reaction);
   const hearts = reactions.filter((reaction) => reaction === 'loves').length;
   const parts = [
-    ...(hearts ? [hearts === 1 ? 'keep the heart' : 'keep the hearts'] : []),
-    ...(has('curious') ? ['move the ?'] : []),
-    ...(has('ignores') ? ['swap the z'] : []),
+    ...(hearts ? [hearts === 1 ? 'keep the {loves}' : 'keep each {loves}'] : []),
+    ...(has('curious') ? ['move the {curious}'] : []),
+    ...(has('ignores') ? ['swap the {ignores}'] : []),
     ...(has('hush') ? [hearts ? 'change the rest' : 'try other lures or spots'] : []),
   ];
   const line = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : (parts[0] ?? 'try again');
@@ -1165,12 +1165,17 @@ function coachInline(view: BuddyView, statuses: readonly GuideStatus[], label: s
     h('span', { className: 'coach-face', attrs: { 'aria-hidden': 'true' } }, [
       gridCanvas(silhouette(creatureGrid(today.creature, 'idle'), today.place.hedgeShade), 1, ''),
     ]),
-    // One line only: the marks themselves stay in the history row the paw points at.
-    h('span', { className: 'coach-text', text: view.line }),
-    h('button', { className: 'link-button coach-later', text: 'Later', attrs: { type: 'button' }, on: { click: endCoach } })
+    // One line only, with the same marks the offers show ({loves} draws the heart).
+    h('span', { className: 'coach-text' }, withMarks(view.line)),
+    h('button', { className: 'coach-close', text: '×', attrs: { type: 'button', 'aria-label': 'Close the tips', title: 'Close the tips' }, on: { click: endCoach } })
   );
   replay(host, 'is-new');
   pointAt(view, fresh);
+}
+
+/** A coach line with {loves}, {curious}, {ignores} or {hush} drawn as the game's own marks. */
+function withMarks(line: string): (string | HTMLElement)[] {
+  return line.split(/\{(loves|curious|ignores|hush)\}/).map((part, index) => (index % 2 ? reactionMark(part as Reaction) : part)).filter((part) => part !== '');
 }
 
 function hideCoach(): void {
