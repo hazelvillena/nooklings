@@ -129,7 +129,7 @@ async function start(): Promise<void> {
       : finished
         ? `${creature.name} slipped away today`
         : special
-          ? `A legendary ${specialPhrase(seed) ?? 'visitor'} is hiding!`
+          ? `A legendary ${specialPhrase(seed) ?? 'nookling'} is hiding!`
           : `Who's hiding in ${HIDEOUT_LABELS[hideout]}?`;
   }
   if (line) {
@@ -159,7 +159,7 @@ async function start(): Promise<void> {
     // Plain words for a first-timer: who, how many, and what it unlocks.
     const sub = subreddit ? `r/${subreddit}` : 'The sub';
     goalText.textContent = goalMet ? 'Goal reached! Every card is gold today.' : `${sub} made ${friends} of ${goal} friends today`;
-    if (goalShort) goalShort.textContent = goalMet ? 'Goal reached! Every card is gold.' : `${sub} made ${friends} of ${goal} friends`;
+    if (goalShort) goalShort.textContent = goalMet ? 'Goal reached! Cards are gold.' : `${friends} of ${goal} friends today`;
     goalLine.classList.toggle('is-met', goalMet);
   }
   if (startButton && finished) startButton.textContent = befriended ? 'Visit your friend' : 'See what it wanted';
