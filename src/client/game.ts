@@ -877,7 +877,9 @@ function stepView(id: GuideId): BuddyView {
   if (id === 'gift' || id === 'home') {
     if (!onTab('journal')) return { ...base, action: text.action, target: tab('journal'), prefer: 'below' };
     const box = els.giftChoices.querySelector<HTMLElement>('.gift-box, .gift-choice') ?? undefined;
-    return { ...base, target: els.giftOffer.hidden ? els.yard : els.giftOffer, ...(box ? { focus: box } : {}) };
+    if (els.giftOffer.hidden) return { ...base, target: els.yard };
+    // Wide screens: under the gift banner, never over the garden beside it.
+    return { ...base, target: els.giftOffer, prefer: 'below', ...(box ? { focus: box } : {}) };
   }
   if (id === 'place') {
     if (!onTab('journal')) return { ...base, action: text.action, target: tab('journal'), prefer: 'below' };

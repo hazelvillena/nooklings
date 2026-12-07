@@ -9,7 +9,7 @@
 | Tokens | `src/client/design/tokens.css` | The only place raw colors, sizes and durations are written |
 | Components | `src/client/design/components.css` | Reusable classes, styled only with tokens |
 | Screens | `src/client/game.css`, `splash.css` | Layout only; never colors or effects |
-| Per-day theme | `src/client/design/theme.ts` | Sets `--place-*` and `--accent` from the day |
+| Per-day theme | `src/client/design/theme.ts` | Sets `--place-*` from the day; the accent is fixed |
 | Motion (code) | `src/client/design/motion.ts` | Canvas and sequencing timings; mirrors CSS tokens |
 | DOM helper | `src/client/design/dom.ts` | `h()` builds every dynamic element |
 | Pixel art | `src/client/pixels.ts`, `scene.ts` | Grids, outlines, sprites, the scene |
@@ -21,7 +21,7 @@
 | --- | --- |
 | Color | `--color-ink`, `--color-paper`, `--color-paper-deep`, `--color-paper-line`, `--color-highlight`, `--color-sticky`, `--color-ink-soft` |
 | Feedback | `--color-loves` (coral ♥), `--color-curious` (yellow ?), `--color-ignores` (grey z). The only feedback colors. |
-| Per day | `--place-ground`, `--place-ground-dots`, `--place-hedge`, `--place-hedge-light`, `--accent`, `--accent-ink` |
+| Per day | `--place-ground`, `--place-ground-dots`, `--place-hedge`, `--place-hedge-light` (the accent, `--accent-ink` and `--accent-text` are fixed) |
 | Rarity | `--color-rarity-common` (stone), `-uncommon` (green), `-rare` (blue), `-legendary` (gold) |
 | Overlay | `--color-scrim` (dialog backdrop), `--color-sheen` (legendary card shine) |
 | Type | `--font-display` (Pixelify Sans, OFL) for titles, tabs, buttons, names and numbers; `--font-body` (the device's rounded sans) for everything you read: status, hints, facts, tips. Sizes `--text-2xs` 13 to `--text-2xl` 26 (nothing smaller than 13 px, ADR 0022), `--weight-regular`, `--weight-bold` |

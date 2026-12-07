@@ -4,7 +4,7 @@ import { emptyGrid, outline, set, type Grid } from './pixels';
  * Small pixel icons for the field card: where it was found, its size, its
  * nature. String art like the lures; each letter is a color.
  */
-export type FactIcon = 'found' | 'size' | 'nature' | 'spotted' | 'streak' | 'rank' | 'tip' | 'name' | 'goal' | 'gift' | 'moon' | 'home' | 'leaf' | 'paw' | 'lid' | 'box';
+export type FactIcon = 'found' | 'size' | 'nature' | 'spotted' | 'streak' | 'rank' | 'tip' | 'name' | 'goal' | 'gift' | 'moon' | 'home' | 'leaf' | 'arrow' | 'lid' | 'box';
 
 const COLORS: Record<string, string> = {
   r: '#e0552e',
@@ -14,6 +14,7 @@ const COLORS: Record<string, string> = {
   o: '#c97a1e',
   p: '#ff8fa8',
   P: '#e8577a',
+  c: '#e8443a',
   k: '#2b2a33',
   b: '#7fc8f8',
   g: '#5aa05a',
@@ -45,8 +46,8 @@ const ART: Record<FactIcon, readonly string[]> = {
   home: ['...ggg...', '..gGgGg..', '.ooooooo.', '.oRRoRRo.', '.oRkkkRo.', '.ooRkRoo.', 'ooooooooo'],
   // A leaf: a step of today's guide.
   leaf: ['....GG', '..GggG', '.GgggG', 'GggGg.', 'GgGg..', '.G....'],
-  // A paw pointing down at what to tap.
-  paw: ['..wwwww..', '.wwwwwww.', '.wwwwwww.', '..wwwww..', 'ww.www.ww', 'ww.....ww', '..ww.ww..', '..ww.ww..'],
+  // The guide's small cherry arrow, pointing down at what to tap.
+  arrow: ['ccccc', '.ccc.', '.ccc.', '..c..'],
   // Today's gift box, lid and box apart so the lid can pop off.
   lid: ['....yy..yy....', '.....yyyy.....', 'rrrrrryyrrrrrr', 'RRRRRRyyRRRRRR'],
   box: ['rrrrryyrrrrr', 'rrrrryyrrrrr', 'rwrrryyrrrrr', 'rrrrryyrrrrr', 'rrrrryyrrrrr', 'RRRRRyyRRRRR'],

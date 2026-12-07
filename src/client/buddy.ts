@@ -9,7 +9,7 @@ import { h, query, replay } from './design/dom';
  * one line in its voice, a plain button and a quiet Later. On phones it
  * docks at the bottom, above the thumb (or at the top, over the scene, while
  * you play); on wide screens it stands beside the thing to tap, with a tail.
- * It points (a soft outline, a paw when you seem stuck) and never covers a tap.
+ * It points (a soft outline, a small arrow when you seem stuck) and never covers a tap.
  */
 export type BuddyView = {
   /** One short line in the nookling's voice. */
@@ -18,7 +18,7 @@ export type BuddyView = {
   label: string;
   /** A plain button label, shown when the target is somewhere else (another tab, a closed fold). */
   action?: string;
-  /** What to tap or do: it gets the outline and the paw. */
+  /** What to tap or do: it gets the outline and the arrow. */
   target?: HTMLElement;
   /** What the card stands beside, if not the target itself. */
   anchor?: HTMLElement;
@@ -30,9 +30,9 @@ export type BuddyView = {
   also?: HTMLElement[];
   /** Wide screens: stand outside this box (e.g. the whole panel), level with the target. */
   beside?: HTMLElement;
-  /** A spot inside the target to point the paw at, e.g. one keepsake in the yard. */
+  /** A spot inside the target to point the arrow at, e.g. one keepsake in the yard. */
   point?: () => DOMRect | undefined;
-  /** Show the paw at once instead of after a pause (a small target in a big one). */
+  /** Show the arrow at once instead of after a pause (a small target in a big one). */
   pointNow?: boolean;
   /** Phones: dock at the top (over the scene) instead of the bottom. */
   dock?: 'top' | 'bottom';
@@ -66,7 +66,7 @@ let movingTimer: number | undefined;
 let moved = false;
 let artSeed = '';
 
-paw.replaceChildren(gridCanvas(iconGrid('paw'), 3, ''));
+paw.replaceChildren(gridCanvas(iconGrid('arrow'), 2, ''));
 
 /** The nookling in the card: hidden as a silhouette while you play, delighted after. */
 export function setBuddy(key: string, grid: Grid): void {
@@ -85,7 +85,7 @@ export function onBuddy(handlers: { go: () => void; later: () => void }): void {
     handlers.go();
   });
   later.addEventListener('click', handlers.later);
-  // Any tap or key means you're not stuck: the paw waits again.
+  // Any tap or key means you're not stuck: the arrow waits again.
   const awake = (): void => {
     paw.hidden = true;
     armIdle();
@@ -178,7 +178,7 @@ export function showStep(
 }
 
 /**
- * Point without the card: the outline, the paw when idle, focus. For a guide
+ * Point without the card: the outline, the arrow when idle, focus. For a guide
  * that speaks from somewhere else on screen (the first round's coach, which
  * lives in the scene's status bar).
  */

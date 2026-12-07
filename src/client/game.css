@@ -261,12 +261,16 @@
 /* Play                                                                */
 /* ------------------------------------------------------------------ */
 
-/* The field note: one quiet line, not a box. */
+/* The clue in a clean white card, so it stands out from the panel. */
 .field-note {
   margin: 0 0 var(--space-6);
+  padding: var(--space-2) var(--space-3);
   font-size: var(--text-sm);
-  line-height: 1.45;
-  color: var(--color-ink-soft);
+  line-height: 1.4;
+  color: var(--color-ink);
+  background: var(--color-card);
+  border: var(--border);
+  box-shadow: var(--shadow-sm);
 }
 
 .field-note-label {
@@ -1144,7 +1148,7 @@
 
 .name-error::before {
   content: '! ';
-  color: var(--color-loves);
+  color: var(--accent-text);
 }
 
 .note-form {
@@ -1703,7 +1707,7 @@ button.guide-row:focus-visible {
   font-size: var(--text-xs);
   letter-spacing: var(--tracking-title);
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .intro-twist-name {

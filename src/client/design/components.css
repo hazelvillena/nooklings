@@ -448,9 +448,9 @@ button.sticky-text > * {
   right: var(--space-3);
   padding: 0 var(--space-1);
   font-size: 10px;
-  color: var(--color-loves);
+  color: var(--accent-text);
   background: var(--color-highlight);
-  border: 1px solid var(--color-loves);
+  border: 1px solid var(--accent-text);
   transform: rotate(5deg);
   animation: stamp var(--duration-slow) var(--ease-pop) both;
 }
@@ -1493,7 +1493,7 @@ h3,
   font-size: var(--text-xs);
   letter-spacing: var(--tracking-title);
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 /* A small dot that pings, so the alert reads as new. */
@@ -1711,7 +1711,7 @@ h3,
    line and the buttons on the right. Placement is in game.css. */
 .buddy-card {
   position: relative;
-  padding: var(--space-4);
+  padding: var(--space-3) var(--space-4);
   color: var(--color-ink);
   background: var(--color-highlight);
   border: var(--border);
@@ -1735,7 +1735,7 @@ h3,
 .buddy-pips {
   display: flex;
   gap: var(--space-2);
-  margin: 0 0 var(--space-2);
+  margin: 0 0 var(--space-1);
   padding: 0;
   list-style: none;
 }
@@ -1789,21 +1789,22 @@ h3,
 .buddy-row {
   display: flex;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-3);
 }
 
 .buddy-art {
   position: relative;
   flex: none;
   align-self: center;
-  width: 48px;
-  height: 48px;
+  width: 32px;
+  height: 32px;
   line-height: 0;
 }
 
+/* One art pixel to one screen pixel: small and crisp beside the line. */
 .buddy-art canvas {
-  width: 48px;
-  height: 48px;
+  width: 32px;
+  height: 32px;
   image-rendering: pixelated;
 }
 
@@ -1841,7 +1842,7 @@ h3,
 
 /* Sentences read in the body face; the pixel face is for labels and titles. */
 .buddy-say {
-  margin: 0 0 var(--space-3);
+  margin: 0 0 var(--space-2);
   font-family: var(--font-body);
   font-size: var(--text-md);
   font-weight: 600;
@@ -1856,6 +1857,28 @@ h3,
 
 .buddy-go[hidden] {
   display: none;
+}
+
+/* Nothing to press but Later: the line and Later share one row, so the
+   bubble stays a slim strip beside what to tap. */
+.buddy-bubble:has(.buddy-go[hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-3);
+}
+
+.buddy-bubble:has(.buddy-go[hidden]) .buddy-pips {
+  flex-basis: 100%;
+}
+
+.buddy-bubble:has(.buddy-go[hidden]) .buddy-say {
+  flex: 1;
+  margin: 0;
+}
+
+.buddy-bubble:has(.buddy-go[hidden]) .buddy-actions {
+  margin-left: auto;
 }
 
 .buddy-later {
@@ -1878,16 +1901,16 @@ h3,
   transition: box-shadow var(--duration-slow) var(--ease-out);
 }
 
-/* A paw that bobs over the target when you seem stuck. */
+/* A small cherry arrow that bobs by the target when you seem stuck. */
 .buddy-paw {
   position: fixed;
   z-index: 6;
   line-height: 0;
   pointer-events: none;
-  animation: paw-bob 900ms var(--ease-pixel) infinite;
+  animation: paw-bob 1200ms steps(2, jump-none) infinite;
 }
 
-/* The paw art points down; turned to point in at the target from the side. */
+/* The arrow points down; turned to point in at the target from the side. */
 .buddy-paw[data-side='right'] canvas {
   transform: rotate(90deg);
 }
@@ -2067,7 +2090,7 @@ h3,
   margin: var(--space-2) var(--space-5) 0;
   font-family: var(--font-body);
   font-weight: 600;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .finale-milestone[hidden] {
@@ -2193,17 +2216,17 @@ h3,
     translate: 0 0;
   }
   50% {
-    translate: var(--bob-x, 0) var(--bob-y, -4px);
+    translate: var(--bob-x, 0) var(--bob-y, -2px);
   }
 }
 
 .buddy-paw[data-side='right'] {
-  --bob-x: -4px;
+  --bob-x: -2px;
   --bob-y: 0;
 }
 
 .buddy-paw[data-side='left'] {
-  --bob-x: 4px;
+  --bob-x: 2px;
   --bob-y: 0;
 }
 

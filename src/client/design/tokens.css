@@ -3,9 +3,8 @@
  * borders and motion. Components and screens use these variables only;
  * no raw hex values or durations elsewhere in CSS.
  *
- * Per-day colors (--place-*, --accent) are overwritten at runtime from the
- * day's Place and Creature (see design/theme.ts), so every day re-skins the
- * whole UI without new CSS.
+ * Per-day place colors (--place-*) are overwritten at runtime from the day's
+ * Place (see design/theme.ts). The accent stays one fixed orange-red.
  */
 @import '@fontsource/pixelify-sans/latin-400.css';
 @import '@fontsource/pixelify-sans/latin-600.css';
@@ -18,6 +17,7 @@
   --color-paper-line: #d9cba0;
   --color-highlight: #fffaf0;
   --color-sticky: #fff7c2;
+  --color-card: #fff;
   --color-ink-soft: rgb(29 26 36 / 0.65);
 
   /* Reactions: the game's only "feedback colors". */
@@ -40,8 +40,11 @@
   --place-ground-dots: #8cbf4a;
   --place-hedge: #4f9a3a;
   --place-hedge-light: #7fc04a;
-  --accent: #e8443a;
+  /* One fixed orange-red for buttons, banners and highlights: never the day's
+     creature color, so text on it and in it always reads (4.5:1 on cream). */
+  --accent: #cc4420;
   --accent-ink: #fffaf0;
+  --accent-text: #c43d1c;
 
   /* Type: one pixel family, a small fixed scale. */
   /* Two families: pixel for display (titles, buttons, names, numbers),
