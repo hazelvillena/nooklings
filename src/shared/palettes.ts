@@ -6,16 +6,22 @@
  */
 
 /** The parts a nookling is assembled from. */
-export const BODIES = ['round', 'pear', 'wide', 'bean', 'tall', 'squat', 'drop', 'cloud'] as const;
-export const CROWNS = ['petals', 'bunny', 'sprout', 'round-ears', 'antennae', 'tuft', 'horns', 'spikes', 'leaf-crest', 'cat-ears', 'cap', 'flower', 'unihorn', 'bow', 'acorn-hat', 'fin', 'moth-wings'] as const;
-export const PATTERNS = ['plain', 'belly', 'spots', 'stripe', 'cheeks', 'mask', 'freckles', 'heart', 'socks', 'patch'] as const;
-export const EYES = ['dot', 'big', 'sleepy', 'tiny', 'sparkle'] as const;
+export const BODIES = ['round', 'pear', 'wide', 'bean', 'tall', 'squat', 'drop', 'cloud', 'egg', 'loaf', 'ghost'] as const;
+export const CROWNS = ['none', 'petals', 'bunny', 'sprout', 'round-ears', 'antennae', 'tuft', 'horns', 'spikes', 'leaf-crest', 'cat-ears', 'cap', 'flower', 'unihorn', 'bow', 'acorn-hat', 'fin', 'moth-wings', 'antlers', 'plume', 'crystal', 'beanie', 'shell', 'flame'] as const;
+export const PATTERNS = ['plain', 'belly', 'spots', 'stripe', 'cheeks', 'mask', 'freckles', 'heart', 'socks', 'patch', 'stars', 'zigzag', 'tabby'] as const;
+export const EYES = ['dot', 'big', 'sleepy', 'tiny', 'sparkle', 'button', 'wink', 'star', 'glasses', 'sly', 'cyclops', 'triple', 'derp', 'fringe'] as const;
+/** The resting mouth; reactions still borrow their own (a w when pleased, an o when curious). */
+export const MOUTHS = ['smile', 'cat', 'fang', 'tongue', 'grin', 'o', 'beak', 'tusks', 'buck', 'flat', 'wobbly'] as const;
+/** Small extras on the face that give each nookling its own look. */
+export const FEATURES = ['whiskers', 'brows', 'grumpy', 'nose', 'snout', 'mustache', 'sweat', 'bandaid', 'lashes', 'blush'] as const;
 
 export type Body = (typeof BODIES)[number];
 export type Crown = (typeof CROWNS)[number];
 export type Pattern = (typeof PATTERNS)[number];
 export type Eyes = (typeof EYES)[number];
-export const TAILS = ['none', 'curl', 'fluffy', 'leaf', 'spade'] as const;
+export type Mouth = (typeof MOUTHS)[number];
+export type Feature = (typeof FEATURES)[number];
+export const TAILS = ['none', 'curl', 'fluffy', 'leaf', 'spade', 'bolt', 'fish'] as const;
 export type Tail = (typeof TAILS)[number];
 
 /** Three tones of one body color, plus an accent for crown and pattern. */

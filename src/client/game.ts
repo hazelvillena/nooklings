@@ -1,12 +1,15 @@
 import {
+  aKind,
+  capitalize,
+  kindName,
+  theNookling,
   atlasProgress,
   discoveriesFor,
-  emptyHedge,
   FIELD_RANKS,
   fieldRank,
-  flairText,
   generateDay,
   getUtcDate,
+  nextArrival,
   HIDEOUT_LABELS,
   isReaction,
   isValidOffer,
@@ -16,15 +19,15 @@ import {
   triesFor,
   twistFor,
   TWISTS,
+  VISITORS_PER_DAY,
   arrivalLabel,
-  pickedPlace,
   seedDate,
   specialDay,
   specialPhrase,
-  shareGrid,
   NOOK_NAMES,
   noteSlots,
   noteIsBacked,
+  tipSuggestions,
   NOTE_TEMPLATES,
   RARITY_LABELS,
   renderNote,
@@ -50,12 +53,45 @@ import {
   type Nickname,
   type PuzzleResponse,
   type Reaction,
+  clampSpot,
+  defaultSpot,
+  PLACES,
+  giftChoices,
+  isGift,
+  GIFT_LABELS,
+  TINTED_GIFTS,
+  STUMP_UPGRADES,
+  UPGRADE_LABELS,
+  isPlaceable,
+  isWearable,
+  nextUpgrade,
+  stumpLevel,
+  type Gift,
+  type Wearable,
+  type Yard,
 } from '../shared/nooklings';
-import { exitExpandedMode, navigateTo } from '@devvit/web/client';
-import { creatureGrid, gridCanvas, lureGrid, silhouette } from './pixels';
+import { exitExpandedMode, navigateTo, showLoginPrompt } from '@devvit/web/client';
+import { creatureGrid, gridCanvas, lureGrid, silhouette, type Grid } from './pixels';
 import { Scene } from './scene';
 import { atlasSummary, placePicture, renderAtlas } from './atlas';
-import { HOME_CAPACITY, HomeScene, type Friend } from './home';
+import { HomeScene, type Friend, type Keepsake } from './home';
+import { dressedGrid, giftGrid } from './decor';
+import { iconGrid, type FactIcon } from './icons';
+import { cheer, hideBuddy, nameTag, onBuddy, pointAt, renderPips, setBuddy, showStep, stopPointing, type BuddyView } from './buddy';
+import {
+  currentStep,
+  emptyGuideMemory,
+  guidePlan,
+  markDone,
+  readGuideMemory,
+  skipStep,
+  unskipStep,
+  type GuideId,
+  type GuideMemory,
+  type GuideStatus,
+  type GuideStep,
+} from '../shared/guide';
+import { COACH_BEATS, coachBeat, coachDone, twistLine, type CoachBeat, type CoachFacts } from '../shared/coach';
 import { journeys } from './journeys';
 import { h, query, replay } from './design/dom';
 import { haptic, motion, wait } from './design/motion';
@@ -103,25 +139,35 @@ const els = {
   intro: $<HTMLDialogElement>('#intro'),
   introCreature: $<HTMLSpanElement>('#intro-creature'),
   introLures: $<HTMLSpanElement>('#intro-lures'),
-  reveal: $<HTMLDialogElement>('#reveal'),
+  reveal: $<HTMLElement>('#reveal'),
   revealKicker: $<HTMLHeadingElement>('#reveal-kicker'),
   revealArt: $<HTMLDivElement>('#reveal-art'),
   revealTitle: $<HTMLHeadingElement>('#reveal-title'),
   revealRarity: $<HTMLParagraphElement>('#reveal-rarity'),
   revealFacts: $<HTMLElement>('#reveal-facts'),
+  revealNote: $<HTMLParagraphElement>('#reveal-note'),
+  finish: $<HTMLDialogElement>('#finish'),
   revealStamp: $<HTMLSpanElement>('#reveal-stamp'),
-  revealClose: $<HTMLButtonElement>('#reveal-close'),
   revealRibbons: $<HTMLUListElement>('#reveal-ribbons'),
   tomorrow: $<HTMLParagraphElement>('#tomorrow'),
   joinButton: $<HTMLButtonElement>('#join-button'),
   home: $<HTMLCanvasElement>('#home'),
   homeCaption: $<HTMLParagraphElement>('#home-caption'),
   homeButton: $<HTMLButtonElement>('#home-button'),
+  finale: $<HTMLDialogElement>('#finale'),
+  giftOffer: $<HTMLElement>('#gift-offer'),
+  giftTitle: $<HTMLHeadingElement>('#gift-title'),
+  giftChoices: $<HTMLDivElement>('#gift-choices'),
+  giftMore: $<HTMLParagraphElement>('#gift-more'),
+  giftError: $<HTMLParagraphElement>('#gift-error'),
+  arrangeButton: $<HTMLButtonElement>('#arrange-button'),
+  yard: $<HTMLDivElement>('#yard'),
+  homeStage: $<HTMLDivElement>('#home-stage'),
   namingCopy: $<HTMLParagraphElement>('#naming-copy'),
   nameButton: $<HTMLButtonElement>('#name-button'),
   naming: $<HTMLElement>('#naming'),
   nameChips: $<HTMLDivElement>('#name-chips'),
-  placeVote: $<HTMLDivElement>('#place-vote'),
+  placeVote: $<HTMLDetailsElement>('#place-vote'),
   placeCopy: $<HTMLParagraphElement>('#place-copy'),
   placeChips: $<HTMLDivElement>('#place-chips'),
   placeError: $<HTMLParagraphElement>('#place-error'),
@@ -148,7 +194,6 @@ const els = {
 };
 
 const INTRO_SEEN_KEY = 'nooklings:intro-seen';
-const COACH_SEEN_KEY = 'nooklings:coach-seen';
 const INTRO_LURES: readonly Lure[] = ['berry', 'bell', 'honey'];
 
 let puzzle: PuzzleResponse;
@@ -169,10 +214,202 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/**
+ * Logged-out visitors play as a guest: an id made on this device rides along
+ * as ?g=, and signing in keeps the round (ADR 0037). A signed-in visit drops it.
+ */
+const GUEST_KEY = 'nooklings:guest';
+let guestMemory = '';
+
+function guestId(): string {
+  try {
+    const stored = window.localStorage.getItem(GUEST_KEY);
+    if (stored && /^[a-z0-9]{12,40}$/.test(stored)) return stored;
+  } catch {
+    // Private mode: keep it for this visit.
+  }
+  if (!guestMemory) {
+    const bytes = new Uint8Array(12);
+    crypto.getRandomValues(bytes);
+    guestMemory = Array.from(bytes, (byte) => byte.toString(36).padStart(2, '0')).join('').slice(0, 24);
+    try {
+      window.localStorage.setItem(GUEST_KEY, guestMemory);
+    } catch {
+      // Private mode: this visit only.
+    }
+  }
+  return guestMemory;
+}
+
+function forgetGuest(): void {
+  try {
+    window.localStorage.removeItem(GUEST_KEY);
+  } catch {
+    // Nothing kept.
+  }
+}
+
+/**
+ * After Reset progress or Start over in the mod menu, the device forgets what
+ * it remembered, once: this day's guide and twist (Reset), or everything,
+ * so the welcome and coach show again (Start over).
+ */
+function forgetAfterReset(reset: { at: number; all: boolean } | undefined, seed: string): void {
+  if (!reset) return;
+  try {
+    const handled = Number(window.localStorage.getItem('nooklings:reset-at') ?? 0);
+    if (reset.at <= handled) return;
+    const forget: string[] = [];
+    for (let index = 0; index < window.localStorage.length; index += 1) {
+      const key = window.localStorage.key(index) ?? '';
+      if (!key.startsWith('nooklings:') || key === GUEST_KEY || key === 'nooklings:reset-at') continue;
+      if (reset.all || key.endsWith(`:${seed}`)) forget.push(key);
+    }
+    for (const key of forget) window.localStorage.removeItem(key);
+    window.localStorage.setItem('nooklings:reset-at', String(reset.at));
+  } catch {
+    // Private mode: nothing was remembered.
+  }
+}
+
+/* Visitors ----------------------------------------------------------- */
+
+/**
+ * Visitors: two passing nooklings a day, met after today's round, just for
+ * fun (ADR 0038). Which one you're with survives the reload that opens it.
+ */
+const VISITOR_KEY = 'nooklings:visitor';
+
+function readVisitor(): number {
+  let raw = new URLSearchParams(window.location.hash.slice(1)).get('visitor') ?? '';
+  try {
+    // Read once: a later reload or reopening the post lands on today again.
+    raw ||= window.sessionStorage.getItem(VISITOR_KEY) ?? '';
+    window.sessionStorage.removeItem(VISITOR_KEY);
+  } catch {
+    // The hash still has it.
+  }
+  const visitor = Number(raw);
+  return visitor === 1 || visitor === 2 ? visitor : 0;
+}
+
+let visitorRound = readVisitor();
+
+/** Open a visitor (1 or 2), or today's nookling again (0): a soft fade, then a fresh load. */
+function goVisitor(visitor: number): void {
+  try {
+    if (visitor) window.sessionStorage.setItem(VISITOR_KEY, String(visitor));
+    else window.sessionStorage.removeItem(VISITOR_KEY);
+  } catch {
+    // The hash carries it.
+  }
+  const hash = visitor ? `#visitor=${visitor}` : '';
+  document.body.classList.add('is-leaving');
+  window.setTimeout(() => {
+    if (window.location.hash !== hash) window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${hash}`);
+    window.location.reload();
+  }, reducedMotion() ? 0 : 220);
+}
+
+function isVisitor(): boolean {
+  return Boolean(puzzle.visitor);
+}
+
+/** Visitor words over the result and the end window: they wave goodbye and count toward nothing. */
+/** Visitors already met today on this device, so the invite moves on to the next one. */
+function visitorsMet(): number {
+  try {
+    return Number(window.localStorage.getItem(`nooklings:visitors-met:${puzzle.date}`) ?? 0) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** The next visitor to meet today (1 or 2), or 0 once both have come by. */
+function nextVisitor(): number {
+  const met = visitorsMet();
+  return met < VISITORS_PER_DAY ? met + 1 : 0;
+}
+
+function renderVisitorResult(): void {
+  const invite = $('#visitor-invite');
+  const go = $<HTMLButtonElement>('#visitor-go');
+  const back = $<HTMLButtonElement>('#visitor-back');
+  if (!isVisitor()) {
+    // Today's round is done: invite the first visitor not yet met. While
+    // today's guide still has steps (the gift, a name), it waits, so only
+    // one thing asks at a time; the finale offers visitors too.
+    const upcoming = nextVisitor();
+    invite.hidden = !game.finished || !upcoming || (!isGuest() && guideRunning());
+    const copy =
+      upcoming === 2
+        ? "Want one more? Another visitor is around for a practice round, just for fun."
+        : "Want to play again? Two visitors are around for practice rounds, just for fun.";
+    const label = upcoming === 2 ? 'Play another practice round' : 'Play a practice round';
+    $('#visitor-copy').textContent = copy;
+    go.textContent = label;
+    $('#home-visitor').hidden = invite.hidden;
+    $('#home-visitor-copy').textContent = copy;
+    $('#home-visitor-go').textContent = label;
+    $('#finale-visitor').textContent = label;
+    back.hidden = true;
+    $('#finale-visitor').hidden = !upcoming;
+    return;
+  }
+  if (game.finished) {
+    try {
+      const key = `nooklings:visitors-met:${puzzle.date}`;
+      window.localStorage.setItem(key, String(Math.max(visitorsMet(), puzzle.visitor ?? 0)));
+    } catch {
+      // Private mode: the invite starts from the first visitor again.
+    }
+  }
+  const next = (puzzle.visitor ?? 0) < 2;
+  invite.hidden = false;
+  $('#visitor-copy').textContent = next ? 'One more visitor is around for a practice round.' : "That's both practice rounds for today. A new nookling arrives at " + arrivalLabel() + '.';
+  go.hidden = !next;
+  go.textContent = 'Meet the next visitor';
+  back.hidden = false;
+  $('.share-box').hidden = true;
+  $('#naming').hidden = true;
+  $('#guest-keep').hidden = true;
+  els.resultTitle.textContent = game.befriended ? `${TodayName()} waves hello!` : `${TodayName()} wandered off`;
+  els.resultCopy.textContent = game.befriended ? "Visitors don't stay, but you made its day." : "Visitors don't stay. Tomorrow's nookling arrives at " + arrivalLabel() + '.';
+  els.revealKicker.textContent = 'VISITOR';
+  els.revealStamp.textContent = game.befriended ? 'HELLO' : 'BYE';
+  els.revealRibbons.hidden = true;
+}
+
+function renderVisitorFinish(): void {
+  if (!isVisitor()) return;
+  const next = (puzzle.visitor ?? 0) < 2;
+  $('#finish-kicker').textContent = 'VISITOR';
+  $('#finish-title').textContent = game.befriended ? `${TodayName()} waves hello!` : `${TodayName()} wandered off`;
+  $('#finish-stats').hidden = true;
+  $('#finish-goal').hidden = true;
+  $('#finish-share').hidden = true;
+  const gift = $<HTMLButtonElement>('#finish-gift');
+  gift.hidden = false;
+  gift.textContent = next ? 'Meet the next visitor' : "Back to today's nookling";
+  gift.dataset.visitor = next ? '2' : '0';
+}
+
+/** Playing logged out: the round plays, and the rest of the day asks to sign in. */
+function isGuest(): boolean {
+  return puzzle.guest === true;
+}
+
+/** Reddit's sign-in; the page comes back signed in and the round is kept. */
+function signIn(): void {
+  journeys.signInAsked();
+  showLoginPrompt();
+}
+
 async function api(path: string, init?: RequestInit): Promise<unknown> {
   let response: Response;
+  const withGuest = `${path}${path.includes('?') ? '&' : '?'}g=${guestId()}${visitorRound ? `&visitor=${visitorRound}` : ''}`;
   try {
-    response = await fetch(`/api${path}`, {
+    response = await fetch(`/api${withGuest}`, {
       ...init,
       headers: { 'content-type': 'application/json', ...(init?.headers ?? {}) },
     });
@@ -185,7 +422,7 @@ async function api(path: string, init?: RequestInit): Promise<unknown> {
   try {
     body = JSON.parse(text);
   } catch {
-    body = { error: `The woods are quiet right now (${response.status}). Try again in a moment.` };
+    body = { error: `The woods are quiet right now. Try again in a moment.` };
   }
   if (!response.ok) {
     const raw = isRecord(body) && typeof body.error === 'string' ? body.error.trim() : '';
@@ -284,12 +521,26 @@ function isNickname(value: unknown): value is Nickname {
 }
 
 /**
- * Today's nookling's name as players see it: the community's name once the
- * vote is closed, its field name before. (The field name also seeds its art,
- * so the creature itself is never renamed.)
+ * Today's nookling mid-sentence: the community's name once the vote is
+ * closed, else "the thimble". The field name is its kind, not its name, so
+ * nothing is ever renamed. (The field name also seeds its art.)
  */
 function todayName(): string {
-  return puzzle.nickname?.final ? puzzle.nickname.name : today.creature.name;
+  return theNookling(today.creature, finalName());
+}
+
+/** Today's nookling at the start of a sentence. */
+function TodayName(): string {
+  return capitalize(todayName());
+}
+
+function finalName(): string | undefined {
+  return puzzle.nickname?.final ? puzzle.nickname.name : undefined;
+}
+
+/** "A thimble was befriended!" until the sub names it, then "Pip was befriended!" */
+function metLine(befriended: boolean): string {
+  return befriended ? `${finalName() ?? capitalize(aKind(today.creature))} was befriended!` : `${TodayName()} slipped away`;
 }
 
 function isNote(value: unknown): value is PublicNote {
@@ -320,33 +571,43 @@ function isJournalEntry(value: unknown): value is JournalEntry {
 function renderTwist(): void {
   const twist = twistFor(puzzle.seed);
   const badge = $<HTMLSpanElement>('#twist-badge');
-  const note = $<HTMLParagraphElement>('#intro-twist');
+  const note = $<HTMLElement>('#intro-twist');
+  const tip = $<HTMLParagraphElement>('#intro-twist-tip');
   $<HTMLSpanElement>('#intro-tries').textContent = String(maxTries());
   const special = specialDay(puzzle.seed);
   if (twist === 'none') {
     badge.hidden = !special;
     badge.textContent = special ?? '';
-    badge.title = special ? 'A special visitor: always legendary.' : '';
-    note.hidden = true;
+    badge.title = special ? 'A holiday nookling: always legendary.' : '';
+    // A holiday visitor gets the same spot at the top of How to play.
+    note.hidden = !special;
+    tip.hidden = true;
+    if (special) {
+      $('#intro-twist-name').textContent = special;
+      $('#intro-twist-rule').textContent = 'A holiday nookling, always legendary.';
+    }
     return;
   }
-  const { name, rule, tag } = TWISTS[twist];
+  const { name, rule, short, tag, tip: twistTip } = TWISTS[twist];
   badge.hidden = false;
   // Narrow phones show the short tag; the full name and rule are a tap on ? away.
-  badge.replaceChildren(h('span', { className: 'twist-full', text: name }), h('span', { className: 'twist-tag', text: tag }));
+  // A visitor's twist isn't the weekday's, so it goes by its plain tag.
+  badge.replaceChildren(h('span', { className: 'twist-full', text: puzzle.visitor ? tag : name }), h('span', { className: 'twist-tag', text: tag }));
   badge.title = rule;
   note.hidden = false;
-  note.replaceChildren(h('strong', { text: `Today is ${name}. ` }), rule);
-  if (twist === 'four') $<HTMLSpanElement>('#intro-order').textContent = 'Today it wants 4 secret lures, each in its own spot: 1st to 4th.';
-  if (twist === 'wild') {
-    $<HTMLSpanElement>('#intro-hiding').textContent = 'A new one every day. Today it left no field note.';
-    $<HTMLElement>('#intro-last-key').textContent = '8';
+  $('#intro-twist-name').textContent = name;
+  // A holiday on a twist day: both rules, so the legendary one isn't a surprise.
+  $('#intro-twist-rule').textContent = special ? `${short} And a ${specialPhrase(puzzle.seed) ?? 'holiday nookling'}, always legendary.` : short;
+  tip.hidden = !twistTip;
+  tip.textContent = twistTip ? `Tip: ${twistTip}` : '';
+  if (twist === 'four') {
+    $('#intro-order-title').textContent = 'Offer 4 lures, in order.';
   }
-  if (twist === 'wild') $<HTMLSpanElement>('#intro-order').textContent = 'It wants a secret 3 of today’s 8 lures, each in its own spot: 1st, 2nd and 3rd.';
+  if (twist === 'wild') $<HTMLSpanElement>('#intro-hiding').textContent = 'Today it left no field note.';
   if (twist === 'whisper') {
     els.legend.replaceChildren(
       h('span', { className: 'legend-item' }, [h('span', { className: 'mark mark-loves', text: '♥' }), ' right spot']),
-      h('span', { className: 'legend-item' }, [h('span', { className: 'mark mark-hush', text: '·' }), ' not a heart (whisper day)']),
+      h('span', { className: 'legend-item' }, [h('span', { className: 'mark mark-hush', text: '·' }), puzzle.visitor ? ' not a heart' : ' not a heart (whisper day)']),
     );
   }
 }
@@ -361,7 +622,7 @@ function renderFieldNote(): void {
   note.classList.toggle('is-torn', wild && !clue);
   note.replaceChildren(
     h('span', { className: 'field-note-label', text: 'Field note' }),
-    clue ? ` ${todayName()}: ${clue}` : ' Torn out. No hints on Wild Saturday: you and the marks only.'
+    clue ? ` ${clue}` : ' Torn out today. Only the marks can guide you.'
   );
 }
 
@@ -400,6 +661,8 @@ function renderHud(): void {
     ...Array.from({ length: maxTries() }, (_, index) => h('span', { className: `pip pip-dot${index < left ? ' is-on' : ''}` }))
   );
   els.offersLeft.setAttribute('aria-label', `${left} of ${maxTries()} offers left`);
+  // The short form, for a narrow bar under the scene (the pips read it aloud).
+  $('#offers-count').textContent = `${left} left`;
 }
 
 const REACTION_TEXT: Record<Reaction, { symbol: string; label: string }> = {
@@ -425,74 +688,103 @@ const KNOWN_LABEL = { loves: 'got a heart before', curious: 'wanted, in another 
 /** When a basket tile was last pressed, so its release can't count as a spot tap. */
 let lastTilePress = 0;
 
-function renderBasket(): void {
-  els.basket.classList.toggle('is-eight', luresFor(puzzle.seed).length === 8);
-  els.basket.replaceChildren(
-    ...luresFor(puzzle.seed).map((lure) => {
-      const order = picks.indexOf(lure);
-      const known = lureKnowledge(lure);
-      const button = h(
-        'button',
-        {
-          className: `tile${known === 'ignores' ? ' is-out' : ''}`,
-          attrs: {
-            type: 'button',
-            'aria-pressed': String(order >= 0),
-            'aria-label': `${LURE_LABELS[lure]}${known ? `, ${KNOWN_LABEL[known]}` : ''}`,
-          },
-          on: {
-            // Pointer picks on press for speed; keyboard (Enter/Space) arrives as a click with detail 0.
-            pointerdown: () => {
-              lastTilePress = performance.now();
-              toggleLure(lure);
-            },
-            click: (event) => {
-              if (event instanceof MouseEvent && event.detail === 0) toggleLure(lure);
-            },
-          },
+function basketTile(lure: Lure): HTMLButtonElement {
+  const button = h(
+    'button',
+    {
+      className: 'tile',
+      attrs: { type: 'button', 'data-lure': lure },
+      on: {
+        // Pointer picks on press for speed; keyboard (Enter/Space) arrives as a click with detail 0.
+        pointerdown: () => {
+          lastTilePress = performance.now();
+          toggleLure(lure);
         },
-        [gridCanvas(lureGrid(lure), 4, LURE_LABELS[lure]), h('span', { text: LURE_LABELS[lure] })]
-      );
-      if (order >= 0) button.append(h('span', { className: 'tile-order', text: String(order + 1) }));
-      // Your notes so far, on the tile itself: ♥ somewhere it belongs, ? wanted elsewhere, z not wanted.
-      if (known) button.append(h('span', { className: `tile-known mark mark-${known}`, text: REACTION_TEXT[known].symbol, attrs: { 'aria-hidden': 'true' } }));
-      button.disabled = game.finished || busy;
-      return button;
-    })
+        click: (event) => {
+          if (event instanceof MouseEvent && event.detail === 0) toggleLure(lure);
+        },
+      },
+    },
+    [gridCanvas(lureGrid(lure), 4, LURE_LABELS[lure]), h('span', { text: LURE_LABELS[lure] })]
   );
+  return button;
+}
 
-  els.dish.replaceChildren(
-    ...Array.from({ length: slots() }, (_, index) => {
-      const lure = picks[index] ?? null;
-      const slot = h('button', {
-        className: `slot${lure ? ' is-filled' : ''}${lure && kept.has(index) ? ' is-kept' : ''}${!lure && index === nextSpot() ? ' is-next' : ''}`,
-        attrs: { type: 'button', 'aria-label': lure ? `${LURE_LABELS[lure]}, tap to remove` : `Spot ${index + 1}` },
-        ...(lure
-          ? {
-              on: {
-                click: () => {
-                  // A basket pick lands on press; if anything moved, its release can
-                  // fall on a spot. Only a fresh tap on a spot takes a lure out.
-                  if (performance.now() - lastTilePress < 600) return;
-                  toggleLure(lure, true);
-                },
-              },
-            }
-          : {}),
-      });
-      slot.append(lure ? gridCanvas(lureGrid(lure), 3, LURE_LABELS[lure]) : String(index + 1));
-      if (lure && kept.has(index)) slot.append(h('span', { className: 'slot-kept mark mark-loves', text: '♥', attrs: { 'aria-hidden': 'true' } }));
-      slot.disabled = !lure || busy;
-      return slot;
-    })
-  );
+function updateTile(button: HTMLButtonElement, lure: Lure): void {
+  const order = picks.indexOf(lure);
+  const known = lureKnowledge(lure);
+  button.classList.toggle('is-out', known === 'ignores');
+  button.setAttribute('aria-pressed', String(order >= 0));
+  button.setAttribute('aria-label', `${LURE_LABELS[lure]}${known ? `, ${KNOWN_LABEL[known]}` : ''}`);
+  button.querySelector('.tile-order')?.remove();
+  button.querySelector('.tile-known')?.remove();
+  if (order >= 0) button.append(h('span', { className: 'tile-order', text: String(order + 1) }));
+  // Your notes so far, on the tile itself: ♥ somewhere it belongs, ? wanted elsewhere, z not wanted.
+  if (known) button.append(h('span', { className: `tile-known mark mark-${known}`, text: REACTION_TEXT[known].symbol, attrs: { 'aria-hidden': 'true' } }));
+  button.disabled = game.finished || busy;
+}
+
+function dishSlot(index: number): HTMLButtonElement {
+  return h('button', {
+    className: 'slot',
+    attrs: { type: 'button' },
+    on: {
+      click: () => {
+        const lure = picks[index];
+        if (!lure) return;
+        // A basket pick lands on press; if anything moved, its release can
+        // fall on a spot. Only a fresh tap on a spot takes a lure out.
+        if (performance.now() - lastTilePress < 600) return;
+        toggleLure(lure, true);
+      },
+    },
+  });
+}
+
+function updateSlot(slot: HTMLButtonElement, index: number): void {
+  const lure = picks[index] ?? null;
+  const isKept = Boolean(lure) && kept.has(index);
+  slot.className = `slot${lure ? ' is-filled' : ''}${isKept ? ' is-kept' : ''}${!lure && index === nextSpot() ? ' is-next' : ''}`;
+  slot.setAttribute('aria-label', lure ? `${LURE_LABELS[lure]}, tap to remove` : `Spot ${index + 1}`);
+  // Redraw the contents only when the lure in this spot changed.
+  const shown = `${lure ?? ''}${isKept ? ':kept' : ''}`;
+  if (slot.dataset.shown !== shown || !slot.firstChild) {
+    slot.dataset.shown = shown;
+    slot.replaceChildren(lure ? gridCanvas(lureGrid(lure), 3, LURE_LABELS[lure]) : String(index + 1));
+    if (isKept) slot.append(h('span', { className: 'slot-kept mark mark-loves', text: '♥', attrs: { 'aria-hidden': 'true' } }));
+  }
+  slot.disabled = !lure || busy;
+}
+
+/**
+ * The basket and dish keep their buttons between picks and only update
+ * them. Replacing the button under a finger drops its focus, and iOS
+ * web views answer that by scrolling the page back up.
+ */
+function renderBasket(): void {
+  const lures = luresFor(puzzle.seed);
+  const tiles = [...els.basket.children] as HTMLButtonElement[];
+  if (tiles.length !== lures.length || tiles.some((tile, index) => tile.dataset.lure !== lures[index])) {
+    els.basket.replaceChildren(...lures.map(basketTile));
+  }
+  lures.forEach((lure, index) => updateTile(els.basket.children[index] as HTMLButtonElement, lure));
+
+  const spots = slots();
+  if (els.dish.children.length !== spots) {
+    els.dish.replaceChildren(...Array.from({ length: spots }, (_, index) => dishSlot(index)));
+  }
+  for (let index = 0; index < spots; index += 1) updateSlot(els.dish.children[index] as HTMLButtonElement, index);
 
   const dish = fullDish();
   const repeat = dish ? alreadyTried(dish) : false;
   const ready = Boolean(dish) && !busy && !game.finished && !repeat;
   if (ready && els.offerButton.disabled) replay(els.offerButton, 'is-ready');
   els.offerButton.disabled = !ready;
-  els.offerButton.textContent = busy ? '...' : repeat ? 'Tried that' : ready ? 'Offer!' : `Pick ${slots() - filledCount()}`;
+  // While an offer is out the label is "...": hold the button's width so it
+  // doesn't shrink to a sliver on 4-spot days and shuffle the dish.
+  if (busy && !els.offerButton.style.minWidth) els.offerButton.style.minWidth = `${els.offerButton.offsetWidth}px`;
+  if (!busy) els.offerButton.style.removeProperty('min-width');
+  els.offerButton.textContent = busy ? '...' : repeat ? 'Already tried' : ready ? 'Offer!' : `Pick ${slots() - filledCount()}`;
   els.offerButton.title = repeat ? 'You already offered exactly this. Change one lure or its spot.' : '';
 }
 
@@ -508,14 +800,230 @@ function historyRow(row: OfferResult, rowIndex: number, pending = false): HTMLLI
 
 function renderHistory(): void {
   els.history.replaceChildren(...game.rows.map((row, index) => historyRow(row, index)));
+  fitOffers();
 }
 
-/** Small lure icons in order, e.g. for the answer after a miss. */
-function lureRow(lures: readonly Lure[]): HTMLElement[] {
-  return lures.flatMap((lure, index) => [
-    ...(index ? [h('span', { className: 'arrow', text: '→' })] : []),
-    h('span', { className: 'lure-chip' }, [gridCanvas(lureGrid(lure), 2, LURE_LABELS[lure]), h('span', { text: LURE_LABELS[lure] })]),
-  ]);
+/* The offers box --------------------------------------------------------- */
+
+const offersBox = $<HTMLDivElement>('#offers-box');
+const sceneFrame = $<HTMLDivElement>('.scene-frame');
+const sceneBar = $<HTMLDivElement>('#scene-bar');
+const hud = $<HTMLDivElement>('.stage .hud');
+/** Breathing room between the box and the nook, the badge or the scene's edge. */
+const OFFERS_ROOM = 8;
+
+type Box = { left: number; top: number; right: number; bottom: number };
+const apart = (a: Box, b: Box, room: number): boolean =>
+  a.right + room <= b.left || a.bottom + room <= b.top || a.left >= b.right + room || a.top >= b.bottom + room;
+
+/** Where the nook is on screen, or nothing while the scene isn't laid out. */
+function nookOnScreen(): Box | undefined {
+  if (!scene) return undefined;
+  scene.resize();
+  const canvas = els.scene.getBoundingClientRect();
+  if (!canvas.height) return undefined;
+  const area = scene.nookRect();
+  return { left: canvas.left + area.left, top: canvas.top + area.top, right: canvas.left + area.right, bottom: canvas.top + area.bottom };
+}
+
+/**
+ * Every offer stays in view, each a small row read left to right like the
+ * dish (ADR 0043). Measured, never guessed, against the nook (the hole, its
+ * rim, the nookling fully out and its bubble):
+ * - the badge stays in the scene if it clears the nook, else it moves to the
+ *   bar under the scene;
+ * - on a wide scene the rows sit in a corner box: top left (under the badge
+ *   if they'd touch), then top right, in 1 then 2 columns, until it clears
+ *   the nook and stays inside the scene;
+ * - otherwise they move to the bar, wrapping as many rows to a line as fit.
+ *   The badge takes the first line's last slot when that adds no line, else
+ *   it sits at the end of the status line.
+ * Before the first offer a hidden stand-in row asks the same question, so
+ * nothing moves house after the first offer. Runs on every new row and
+ * whenever the scene changes size.
+ */
+/** A wide scene keeps your offers in its corner; a phone's goes under it. */
+const CORNER_MIN_WIDTH = 600;
+/** Rows in the bar and the box sit this far apart (px). */
+const ROW_GAP = 8;
+
+/** One row's width: the number, then a 22 px cell per spot, 2 px apart. */
+const rowWidth = (spots: number): number => 11 + spots * 22 + (spots - 1) * 2;
+
+function fitOffers(): void {
+  const rows = [...els.history.children].filter((row): row is HTMLElement => row instanceof HTMLElement);
+  const room = OFFERS_ROOM;
+  hud.classList.remove('is-count', 'is-untagged', 'is-by-status');
+  hud.style.removeProperty('top');
+  hud.style.removeProperty('grid-column');
+  els.status.style.removeProperty('padding-right');
+  // Start from the corner: the scene is biggest without the bar.
+  sceneBar.hidden = true;
+  sceneBar.classList.remove('has-offers');
+  if (hud.parentElement !== sceneFrame) sceneFrame.prepend(hud);
+  if (offersBox.parentElement !== sceneFrame) sceneFrame.append(offersBox);
+  offersBox.style.removeProperty('top');
+  offersBox.classList.remove('is-right');
+  els.history.style.setProperty('--cols', '1');
+  offersBox.hidden = rows.length === 0;
+  let frame = sceneFrame.getBoundingClientRect();
+  let nook = nookOnScreen();
+  // Nothing to place until the day (and so its number of spots) has loaded.
+  if (!frame.height || !nook) return;
+  const width = `${rowWidth(slots())}px`;
+  sceneBar.style.setProperty('--row-w', width);
+  offersBox.style.setProperty('--row-w', width);
+  // Showing the bar shrinks the frame and moves the nook: measure again after.
+  const showBar = (): boolean => {
+    sceneBar.hidden = false;
+    frame = sceneFrame.getBoundingClientRect();
+    nook = nookOnScreen() ?? nook;
+    return Boolean(frame.height);
+  };
+  const clearOf = (box: DOMRect | Box): boolean => Boolean(nook) && apart(box, nook!, room) && box.bottom + room <= frame.bottom;
+
+  // The badge.
+  const badge = hud.getBoundingClientRect();
+  let badgeInBar = Boolean(badge.width) && !clearOf(badge);
+  if (badgeInBar) {
+    sceneBar.append(hud);
+    if (!showBar()) return;
+  }
+
+  // A stand-in row before the first offer, so the layout is settled from the start.
+  const probe = rows.length ? undefined : historyRow({ offer: Array<Lure>(slots()).fill('berry'), reactions: [], befriended: false }, 0);
+  if (probe) {
+    probe.style.visibility = 'hidden';
+    els.history.append(probe);
+    offersBox.hidden = false;
+  }
+  const count = probe ? 1 : rows.length;
+
+  // The corner: left (under the badge if they'd touch), then right; 1, then 2 columns.
+  let inCorner = false;
+  if (frame.width >= CORNER_MIN_WIDTH) {
+    const badgeNow = hud.getBoundingClientRect();
+    corner: for (const cols of [1, 2]) {
+      els.history.style.setProperty('--cols', String(Math.min(cols, count)));
+      for (const right of [false, true]) {
+        offersBox.classList.toggle('is-right', right);
+        offersBox.style.removeProperty('top');
+        const box = offersBox.getBoundingClientRect();
+        if (!badgeInBar && badgeNow.width && !apart(badgeNow, box, room / 2)) offersBox.style.top = `${Math.round(badgeNow.bottom - frame.top + room / 2)}px`;
+        const placed = offersBox.getBoundingClientRect();
+        if (clearOf(placed) && placed.right + room <= frame.right && (badgeInBar || !badgeNow.width || apart(badgeNow, placed, room / 2))) {
+          inCorner = true;
+          break corner;
+        }
+      }
+      if (count < 2) break;
+    }
+  }
+  if (inCorner) {
+    if (probe) {
+      probe.remove();
+      offersBox.hidden = true;
+    }
+    // A badge that can't stay in the scene joins the status line, rather than a bar of its own.
+    if (badgeInBar && !placeByStatus()) {
+      sceneBar.append(hud);
+      sceneBar.hidden = false;
+    } else sceneBar.hidden = true;
+    return;
+  }
+
+  // The bar: every row, wrapped.
+  offersBox.classList.remove('is-right');
+  offersBox.style.removeProperty('top');
+  els.history.style.setProperty('--cols', '1');
+  sceneBar.classList.add('has-offers');
+  sceneBar.prepend(offersBox);
+  showBar();
+  // The nook moved up with the smaller frame: the badge may now touch it.
+  if (!badgeInBar && hud.getBoundingClientRect().width && !clearOf(hud.getBoundingClientRect())) {
+    sceneBar.append(hud);
+    badgeInBar = true;
+  }
+  if (badgeInBar) placeBarBadge(count);
+  if (probe) probe.remove();
+}
+
+/**
+ * The badge in the bar takes the free slots at the end of the first line:
+ * the dots, else "3 left", else without the twist's tag (the dish and the
+ * status already show the twist). If every slot holds a row, it sits at the
+ * end of the status line instead of adding a line.
+ */
+function placeBarBadge(count: number): void {
+  const columns = getComputedStyle(sceneBar).gridTemplateColumns.split(' ').filter(Boolean).length || 1;
+  const free = (columns - (count % columns)) % columns;
+  const rowW = rowWidth(slots());
+  for (const step of [[], ['is-count'], ['is-untagged'], ['is-count', 'is-untagged']]) {
+    hud.classList.remove('is-count', 'is-untagged');
+    hud.classList.add(...step);
+    const span = Math.ceil((hud.getBoundingClientRect().width + ROW_GAP) / (rowW + ROW_GAP));
+    if (span <= free) {
+      hud.style.gridColumn = `${-1 - span} / -1`;
+      return;
+    }
+  }
+  // No free slot: the end of the status line, if it shows.
+  if (!placeByStatus()) hud.style.gridColumn = '-2 / -1';
+}
+
+/** The badge at the end of the status line, compact; false while the status is hidden. */
+function placeByStatus(): boolean {
+  if (els.status.hidden || !els.status.getBoundingClientRect().height) return false;
+  hud.classList.add('is-by-status', 'is-count');
+  hud.style.removeProperty('grid-column');
+  els.status.after(hud);
+  const pad = parseFloat(getComputedStyle(els.status).paddingTop) || 0;
+  hud.style.top = `${els.status.offsetTop + pad}px`;
+  els.status.style.paddingRight = `${Math.ceil(hud.getBoundingClientRect().width) + 2 * ROW_GAP}px`;
+  return true;
+}
+
+new ResizeObserver(() => fitOffers()).observe(sceneFrame);
+
+/**
+ * On a phone the page itself scrolls: while more is below, a soft shade sits
+ * on the bottom edge, with a small "more below" tab until the first scroll.
+ */
+function watchPageScroll(): void {
+  const cue = $('#page-more');
+  const update = (): void => {
+    const root = document.scrollingElement ?? document.documentElement;
+    const more = root.scrollHeight - (window.scrollY + window.innerHeight) > 24;
+    cue.classList.toggle('is-on', more && !document.querySelector('dialog[open]'));
+  };
+  window.addEventListener(
+    'scroll',
+    () => {
+      if (window.scrollY > 40) cue.classList.add('is-seen');
+      update();
+    },
+    { passive: true }
+  );
+  window.addEventListener('resize', update);
+  new ResizeObserver(update).observe(document.body);
+  new MutationObserver(update).observe(document.body, { attributes: true, subtree: true, attributeFilter: ['open', 'hidden'] });
+  update();
+}
+
+/** What it wanted: one numbered card per spot, sharing the full width. */
+function answerCards(line: HTMLElement, answer: readonly Lure[], scale: number): void {
+  line.classList.add('answer-line');
+  line.style.setProperty('--spots', String(answer.length));
+  line.replaceChildren(
+    h('span', { className: 'answer-label', text: 'It wanted, in this order' }),
+    ...answer.map((lure, index) =>
+      h('span', { className: 'answer-chip' }, [
+        h('span', { className: 'answer-spot', text: String(index + 1) }),
+        gridCanvas(lureGrid(lure), scale, LURE_LABELS[lure]),
+        h('span', { text: LURE_LABELS[lure] }),
+      ])
+    )
+  );
 }
 
 function renderShare(): void {
@@ -523,36 +1031,38 @@ function renderShare(): void {
   els.shareButton.textContent = puzzle.shared ? 'Shared!' : 'Share to comments';
   const link = $<HTMLButtonElement>('#share-link');
   link.hidden = !puzzle.shared || !puzzle.sharedUrl;
-  const grid = shareGrid(game.rows).split('\n');
+  // The reply itself uses Reddit's familiar colored squares; in the game the
+  // same rows are drawn with the game's own marks.
   els.sharePreview.replaceChildren(
-    h('span', { className: 'share-label', text: puzzle.shared ? 'Your reply:' : 'No spoilers:' }),
-    ...grid.map((line) => h('span', { className: 'share-row', text: line }))
+    h('span', { className: 'share-label', text: puzzle.shared ? 'Your reply' : 'No spoilers' }),
+    ...game.rows.map((row) => h('span', { className: 'share-row' }, row.reactions.map((reaction) => reactionMark(reaction))))
   );
 }
 
-function renderResult(): void {
+function renderResult(celebrate = false): void {
   els.result.hidden = !game.finished;
   els.playArea.hidden = game.finished;
   if (!game.finished) return;
+  renderReward(celebrate);
   els.notesBadge.hidden = true; // Tips were for getting there; once done they're no longer news.
 
   const answer = puzzle.answer;
   els.answerLine.hidden = game.befriended || !answer;
-  if (!game.befriended && answer) els.answerLine.replaceChildren(h('span', { className: 'answer-label', text: 'It wanted' }), ...lureRow(answer));
+  if (!game.befriended && answer) answerCards(els.answerLine, answer, 3);
   renderShare();
+  renderGuestKeep();
   const stats = puzzle.stats;
-  const percent = stats.players ? Math.round((stats.befriended / stats.players) * 100) : 100;
+  const streak = puzzle.streak > 1 ? ` ${puzzle.streak}-day streak!` : '';
   if (game.befriended) {
-    els.resultTitle.textContent = `${todayName()} trusts you!`;
-    els.resultCopy.textContent =
-      `${game.rows.length}/${maxTries()} offers. ${percent}% of today's ${stats.players} visitors made friends with it.` +
-      (puzzle.streak > 1 ? ` ${puzzle.streak}-day streak!` : '');
+    els.resultTitle.textContent = metLine(true);
+    els.resultCopy.textContent = `In ${game.rows.length} of ${maxTries()} offers.${streak}`;
   } else {
-    els.resultTitle.textContent = `You spotted ${todayName()}`;
-    els.resultCopy.textContent = `It slipped back inside, but it's saved as spotted under Home. ${percent}% of visitors befriended it today.`;
+    els.resultTitle.textContent = metLine(false);
+    els.resultCopy.textContent = isGuest() ? 'Tomorrow brings a new one.' : 'Saved in Home as spotted. Tomorrow brings a new one.';
   }
+  renderVisitorResult();
 
-  // One row per offer count, then X for visitors it never trusted.
+  // One row per offer count, then X for players it never trusted.
   const missed = Math.max(0, stats.players - stats.befriended);
   const rows = [...stats.distribution, missed];
   const mine = game.befriended ? game.rows.length - 1 : rows.length - 1;
@@ -560,7 +1070,7 @@ function renderResult(): void {
   // Open on desktop, where there's room; one tap away on phones.
   const everyone = $<HTMLDetailsElement>('#everyone');
   if (!everyone.dataset.set) {
-    everyone.open = window.matchMedia('(min-width: 860px)').matches;
+    everyone.open = false;
     everyone.dataset.set = '1';
   }
   els.bars.replaceChildren(
@@ -578,12 +1088,30 @@ function renderResult(): void {
     )
   );
   els.noteButton.disabled = puzzle.noteLeft;
-  if (puzzle.noteLeft) els.noteButton.textContent = myTip ? `Your tip: “${myTip}” ✓` : 'Tip left ✓';
+  if (puzzle.noteLeft) els.noteButton.textContent = myTip ? `Your tip: “${myTip}”` : 'Tip posted';
+  renderTipChips();
   renderNaming();
   renderSubGoal();
   renderFriendsToday();
   renderQuotes();
   renderNextStep();
+  void syncTodayGift();
+  $('#tip-state').textContent = puzzle.noteLeft ? 'Posted, thank you' : 'For the next player';
+  renderGuide();
+  const friends = shareOf(stats.befriended, stats.players);
+  $('#everyone-state').textContent = stats.players ? `${friends}% made friends` : '';
+}
+
+/** Logged out: one clear way to keep today's friend, in place of sharing. */
+function renderGuestKeep(): void {
+  const guest = isGuest();
+  $('#guest-keep').hidden = !guest;
+  $('.share-box').hidden = guest;
+  if (!guest) return;
+  $('#guest-copy').textContent = game.befriended
+    ? `Sign in to keep ${todayName()}, open its gift, give it a name and leave a tip. Your round comes with you.`
+    : 'Sign in to save today in your Home and start a streak tomorrow. Your round comes with you.';
+  $('#guest-sign-in').textContent = game.befriended ? `Sign in to keep ${todayName()}` : 'Sign in to save today';
 }
 
 /** Real players who shared a win today, from their replies under the pinned comment. */
@@ -622,6 +1150,532 @@ function renderQuotes(): void {
   );
 }
 
+/* Today's guide ------------------------------------------------------ */
+
+/**
+ * After the game, today's nookling walks you through the rest of the day,
+ * one step at a time: the gift (or Home, after a miss), then naming,
+ * tomorrow's place and a tip. The steps live in shared/guide.ts; this wires
+ * each one to where it happens. Progress is kept per post on this device.
+ */
+const guideKey = () => `nooklings:guide:${puzzle.seed}`;
+let guideMemory: GuideMemory = emptyGuideMemory();
+let guideSeed = '';
+/** Statuses at the last render, to celebrate steps that just finished. */
+let guideBefore: GuideStep[] = [];
+let guideCurrent: GuideId | undefined;
+/** Set by a real action after the game, so the finale follows play this visit, never a reload. */
+let guideMoved = false;
+/** Today's keepsake was dragged since Arrange opened: the next line asks for Done. */
+let keepsakeDropped = false;
+let guideTimer: number | undefined;
+
+const GUIDE_TEXT: Record<GuideId, { line: string; label: string; action: string; icon: FactIcon }> = {
+  gift: { line: 'I brought you something!', label: 'open your gift', action: 'Open gift', icon: 'gift' },
+  place: { line: 'Find a nice spot for my gift!', label: 'place your keepsake', action: 'Place it', icon: 'gift' },
+  home: { line: 'Your friends are waiting!', label: 'see your home', action: 'Go home', icon: 'home' },
+  name: { line: 'What should we call me?', label: 'name it', action: 'Name it', icon: 'name' },
+  vote: { line: 'Where should the next one hide?', label: "pick tomorrow's place", action: 'Pick a place', icon: 'found' },
+  tip: { line: 'Leave a tip for the next player.', label: 'leave a tip', action: 'Leave a tip', icon: 'tip' },
+};
+const CHEERS = ['Yay!', 'Perfect!', 'I love it!', 'Thank you!'];
+
+function loadGuide(): void {
+  if (guideSeed === puzzle.seed) return;
+  guideSeed = puzzle.seed;
+  guideBefore = [];
+  guideCurrent = undefined;
+  try {
+    guideMemory = readGuideMemory(JSON.parse(window.localStorage.getItem(guideKey()) ?? 'null'));
+  } catch {
+    guideMemory = emptyGuideMemory();
+  }
+}
+
+function saveGuide(memory: GuideMemory): void {
+  guideMemory = memory;
+  try {
+    window.localStorage.setItem(guideKey(), JSON.stringify(memory));
+  } catch {
+    // Still remembered for this visit.
+  }
+  // The guide's last step done or left for later: visitors may come by now.
+  if (memory.finale && (game as PlayerGame | undefined)?.finished) renderVisitorResult();
+}
+
+function todayPlan(): GuideStep[] {
+  loadGuide();
+  const gift = yard[puzzle.seed];
+  return guidePlan(
+    {
+      befriended: game.befriended,
+      ...(gift ? { gift: { placeable: isPlaceable(gift.gift) } } : {}),
+      named: Boolean(puzzle.myName) || Boolean(puzzle.nickname?.final),
+      voted: puzzle.placeVote ? Boolean(puzzle.placeVote.mine) : null,
+      tipped: puzzle.noteLeft,
+    },
+    guideMemory
+  );
+}
+
+const onTab = (name: TabName): boolean => !$(`#panel-${name}`).hidden;
+const foldFor: Partial<Record<GuideId, string>> = { name: '#fold-name', vote: '#place-vote', tip: '#more-help' };
+
+/** Today's keepsake in plain words ("crystal cluster"), for the guide's lines. */
+function todayGiftWord(): string {
+  const gift = yard[puzzle.seed]?.gift;
+  return gift ? GIFT_LABELS[gift].toLowerCase() : 'new keepsake';
+}
+
+/** Where a step happens, from wherever you are now. */
+function stepView(id: GuideId): BuddyView {
+  const text = GUIDE_TEXT[id];
+  const base = { line: text.line, label: text.label };
+  const tab = (name: TabName) => $<HTMLButtonElement>(`#tab-${name}`);
+  if (id === 'gift' || id === 'home') {
+    // On the end screen the gift card is right there: point at it, not the tab.
+    const card = $<HTMLButtonElement>('#result-gift');
+    if (id === 'gift' && onTab('play') && !card.hidden) return { ...base, action: text.action, target: card, prefer: 'below' };
+    if (!onTab('journal')) return { ...base, action: text.action, target: tab('journal'), prefer: 'below' };
+    const box = els.giftChoices.querySelector<HTMLElement>('.gift-box, .gift-choice') ?? undefined;
+    if (els.giftOffer.hidden) return { ...base, target: els.yard };
+    return { ...base, target: els.giftOffer, ...(box ? { focus: box } : {}) };
+  }
+  if (id === 'place') {
+    if (!onTab('journal')) return { ...base, action: text.action, target: tab('journal'), prefer: 'below' };
+    if (!arranging) return { ...base, action: text.action, target: els.arrangeButton, anchor: els.yard };
+    // Keep focus on the yard so arrow keys keep nudging; Done is in the bubble.
+    // The paw points at today's keepsake, not the whole yard.
+    const point = (): DOMRect | undefined => homeScene?.keepsakeRect(puzzle.seed);
+    if (keepsakeDropped) return { ...base, line: 'Looks great! Tap Done.', action: 'Done', target: els.yard, focus: els.home, point, pointNow: true };
+    return { ...base, line: `Drag the ${todayGiftWord()} anywhere, then tap Done.`, action: 'Done', target: els.yard, focus: els.home, point, pointNow: true };
+  }
+  const fold = $<HTMLDetailsElement>(foldFor[id] ?? '#fold-name');
+  if (!onTab('play')) return { ...base, action: text.action, target: tab('play'), prefer: 'below' };
+  if (!fold.open) return { ...base, action: text.action, target: fold.querySelector('summary') ?? fold };
+  return { ...base, target: fold, anchor: fold.querySelector('summary') ?? fold };
+}
+
+/**
+ * Draw the guide from today's state. Steps that just finished get a cheer;
+ * the next one is shown a moment later. `fresh` brings the step into view.
+ */
+function renderGuide(fresh = false): void {
+  // Guests keep their round by signing in; the day's steps wait until then.
+  // Visitors have no steps: they wave goodbye.
+  if (isGuest() || isVisitor()) {
+    if (game.finished) hideBuddy();
+    return;
+  }
+  const plan = todayPlan();
+  for (const step of plan) {
+    const selector = foldFor[step.id];
+    if (selector) $(selector).classList.toggle('is-done', step.status === 'done');
+  }
+  setBuddy(`${puzzle.seed}:loves`, creatureGrid(today.creature, 'loves'));
+  const next = currentStep(plan);
+  // While the guide speaks on the place step, the yard caption would only repeat it.
+  els.homeCaption.classList.toggle('is-quiet', game.finished && !guideMemory.finale && next?.id === 'place' && arranging);
+  const blocked = !game.finished || guideMemory.finale || els.finish.open || els.intro.open;
+  if (blocked) {
+    guideBefore = plan;
+    guideCurrent = next?.id;
+    if (game.finished && !next && !guideMemory.finale) saveGuide({ ...guideMemory, finale: true });
+    // While you play, the bubble belongs to the first round's coach.
+    if (game.finished) hideBuddy();
+    return;
+  }
+  const finished = plan.filter((step, index) => step.status === 'done' && guideBefore[index]?.status === 'todo' && guideBefore.length === plan.length);
+  renderPips(
+    plan.map((step) => step.status),
+    next ? GUIDE_TEXT[next.id].label : ''
+  );
+  guideBefore = plan;
+  const moved = next?.id !== guideCurrent;
+  guideCurrent = next?.id;
+  window.clearTimeout(guideTimer);
+  if (finished.length) {
+    guideMoved = true;
+    for (const step of finished) celebrateStep(step.id);
+    cheer(CHEERS[plan.indexOf(finished[0]!) % CHEERS.length] ?? 'Yay!');
+    // A finished step's fold folds away, so only the current step is open.
+    const done = finished.flatMap((step) => (foldFor[step.id] ? [$<HTMLDetailsElement>(foldFor[step.id]!)] : []));
+    guideTimer = window.setTimeout(() => {
+      for (const fold of done) fold.open = false;
+      presentGuide(true);
+    }, reducedMotion() ? 0 : 900);
+    return;
+  }
+  presentGuide(fresh || moved);
+}
+
+/** Folds the guide opened by itself, once each, so closing one sticks. */
+const autoOpened = new Set<GuideId>();
+
+function presentGuide(fresh: boolean): void {
+  const plan = todayPlan();
+  const next = currentStep(plan);
+  if (!next) {
+    if (!guideMemory.finale) {
+      saveGuide({ ...guideMemory, finale: true });
+      hideBuddy();
+      if (guideMoved) showFinale();
+    } else hideBuddy();
+    renderNextStep();
+    return;
+  }
+  if (next.id === 'home' && onTab('journal')) {
+    saveGuide(markDone(guideMemory, 'home'));
+    guideMoved = true;
+    homeScene?.wave();
+    renderGuide();
+    return;
+  }
+  // The next fold is already on screen: open it in place, no detour button.
+  const selector = foldFor[next.id];
+  if (selector && onTab('play') && !autoOpened.has(next.id)) {
+    const fold = $<HTMLDetailsElement>(selector);
+    const summary = fold.querySelector('summary') ?? fold;
+    const box = summary.getBoundingClientRect();
+    if (!fold.open && box.height > 0 && box.top >= 0 && box.bottom <= innerHeight) {
+      autoOpened.add(next.id);
+      fold.open = true;
+      fresh = true;
+    }
+  }
+  const view = stepView(next.id);
+  const index = plan.indexOf(next);
+  // The gift banner, with its ring, is the call to action: no bubble beside it.
+  if (next.id === 'gift' && onTab('journal') && !els.giftOffer.hidden) {
+    hideBuddy();
+    pointAt(view, fresh);
+    return;
+  }
+  showStep(view, fresh, `Step ${index + 1} of ${plan.length}: ${GUIDE_TEXT[next.id].label}. ${view.line}`);
+}
+
+const reducedMotion = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** A finished step's own small reward, where it happened. */
+function celebrateStep(id: GuideId): void {
+  sound.tap();
+  haptic(12);
+  if (id === 'name') nameTag();
+}
+
+/** The button in the bubble: go where the step happens. */
+function goGuide(): void {
+  const id = currentStep(todayPlan())?.id;
+  if (!id) return;
+  guideMoved = true;
+  if (id === 'gift') openGift();
+  else if (id === 'home') {
+    showTab('journal');
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  } else if (id === 'place') {
+    if (arranging) setArranging(false);
+    else placeTodayGift();
+  } else openFold($<HTMLDetailsElement>(foldFor[id] ?? '#fold-name'));
+}
+
+function laterGuide(): void {
+  const id = currentStep(todayPlan())?.id;
+  if (!id) return;
+  guideMoved = true;
+  saveGuide(skipStep(guideMemory, id));
+  if (id === 'place') setArranging(false);
+  renderGuide(true);
+}
+
+/** Take the player to a step's fold and open it. */
+function openFold(fold: HTMLDetailsElement): void {
+  closeFinish();
+  showTab('play');
+  fold.open = true;
+  renderGuide(true);
+}
+
+/** Home, with Arrange on and today's keepsake picked up, ready to drag. */
+function placeTodayGift(dropIn = false): void {
+  if (!onTab('journal')) showTab('journal');
+  void journalReady.then(() => {
+    if (!yard[puzzle.seed]) return;
+    keepsakeDropped = false;
+    setArranging(true);
+    homeScene?.select(puzzle.seed);
+    homeScene?.highlight(puzzle.seed);
+    if (dropIn) homeScene?.dropIn(puzzle.seed);
+    els.homeCaption.textContent = 'Drag it anywhere, then tap Done.';
+    renderGuide(true);
+  });
+}
+
+/* The first round -------------------------------------------------------- */
+
+/**
+ * A first visit reads the two-card welcome, then learns by playing: the
+ * hidden nookling coaches one round (pick, offer, read the marks).
+ * Returning players never see it; How to play stays behind "?".
+ */
+let coachFirst = false;
+let coachSkipped = false;
+/** The first offer's marks are up, until the next lure tap. */
+let coachReading = false;
+let coachShown = false;
+/** A first visit's welcome card is open; the coach starts when it closes. */
+let coachAfterIntro = false;
+const TIPS_NUDGED_KEY = 'nooklings:tips-nudged';
+let tipsNudge = false;
+
+function coachFacts(): CoachFacts {
+  return {
+    firstVisit: coachFirst,
+    skipped: coachSkipped,
+    finished: game.finished,
+    offers: game.rows.length,
+    picked: filledCount(),
+    slots: slots(),
+    reading: coachReading,
+  };
+}
+
+/** The coach or the tips nudge has the bubble; the day's guide waits for the result. */
+function coaching(): boolean {
+  return coachBeat(coachFacts()) !== undefined || tipsNudge;
+}
+
+/** What to do with this offer's marks, naming only the marks that happened. */
+function markAdvice(reactions: readonly Reaction[]): string {
+  const has = (reaction: Reaction) => reactions.includes(reaction);
+  const hearts = reactions.filter((reaction) => reaction === 'loves').length;
+  const parts = [
+    ...(hearts ? [hearts === 1 ? 'keep the {loves}' : 'keep each {loves}'] : []),
+    ...(has('curious') ? ['move the {curious}'] : []),
+    ...(has('ignores') ? ['swap the {ignores}'] : []),
+    ...(has('hush') ? [hearts ? 'change the rest' : 'try other lures or spots'] : []),
+  ];
+  const line = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : (parts[0] ?? 'try again');
+  return `${line.charAt(0).toUpperCase()}${line.slice(1)}.`;
+}
+
+const COACH_LABEL: Record<CoachBeat, string> = { pick: 'pick lures', offer: 'offer them', read: 'read the marks' };
+
+function coachView(beat: CoachBeat): BuddyView {
+  const twist = twistFor(puzzle.seed);
+  const note = $<HTMLElement>('#field-note');
+  const playing = { label: COACH_LABEL[beat] };
+  if (beat === 'pick') {
+    const lead = twistLine(twist);
+    const ask = note.hidden || twist === 'wild' ? `Tap ${slots()} lures in order.` : `Read my clue, then tap ${slots()} lures in order.`;
+    // One ring at a time: the lures. The clue is named in the line instead.
+    return { ...playing, line: lead ? `${lead} ${ask}` : ask, target: els.basket };
+  }
+  if (beat === 'offer') {
+    const keys = wideLayout.matches ? ' Keys: 1-8 pick, Enter offers.' : '';
+    return { ...playing, line: `Offer them!${keys}`, target: els.offerButton, focus: els.offerButton };
+  }
+  // Read: what to do with the marks that just showed (the paw points at them).
+  const left = maxTries() - game.rows.length;
+  const advice = markAdvice(game.rows[0]?.reactions ?? []);
+  return { ...playing, line: `${advice} ${left} ${left === 1 ? 'offer' : 'offers'} left.`, target: els.history };
+}
+
+/** Draw the coach for where the first round is; ends it (and How to play counts as seen) once it's over. */
+function renderCoach(fresh = false): void {
+  const facts = coachFacts();
+  if (coachDone(facts)) {
+    coachFirst = false;
+    markIntroSeen();
+  }
+  document.body.classList.toggle('is-coaching', coachBeat(coachFacts()) === 'pick');
+  if (tipsNudge) {
+    showTipsNudge();
+    return;
+  }
+  const beat = coachBeat(coachFacts());
+  if (!beat) {
+    if (coachShown) hideCoach();
+    coachShown = false;
+    return;
+  }
+  const at = COACH_BEATS.indexOf(beat);
+  const view = coachView(beat);
+  coachInline(view, COACH_BEATS.map((_, index) => (index < at ? 'done' : 'todo')), `Step ${at + 1} of ${COACH_BEATS.length}: ${COACH_LABEL[beat]}`, fresh);
+}
+
+/**
+ * The coach speaks from the scene's status bar, in the same footprint, so
+ * the hideout and the nookling stay in full view: small pips, the hidden
+ * nookling, one line, and Later on the same row.
+ */
+function coachInline(view: BuddyView, statuses: readonly GuideStatus[], label: string, fresh: boolean): void {
+  coachShown = true;
+  const host = $('#status-coach');
+  els.status.hidden = true;
+  host.hidden = false;
+  host.replaceChildren(
+    ...(statuses.length
+      ? [
+          h(
+            'span',
+            { className: 'coach-pips', attrs: { role: 'img', 'aria-label': label } },
+            statuses.map((status) => h('span', { className: `coach-pip is-${status}` }, [gridCanvas(iconGrid('leaf'), 1, '')]))
+          ),
+        ]
+      : []),
+    h('span', { className: 'coach-face', attrs: { 'aria-hidden': 'true' } }, [
+      gridCanvas(silhouette(creatureGrid(today.creature, 'idle'), today.place.hedgeShade), 1, ''),
+    ]),
+    // One line only, with the same marks the offers show ({loves} draws the heart).
+    h('span', { className: 'coach-text' }, withMarks(view.line)),
+    h('button', { className: 'coach-close', text: '×', attrs: { type: 'button', 'aria-label': 'Close the tips', title: 'Close the tips' }, on: { click: endCoach } })
+  );
+  replay(host, 'is-new');
+  // While you play the whole round fits on screen: point, never scroll the tray.
+  pointAt({ ...view, stay: true }, fresh);
+}
+
+/** A coach line with {loves}, {curious}, {ignores} or {hush} drawn as the game's own marks. */
+function withMarks(line: string): (string | HTMLElement)[] {
+  return line.split(/\{(loves|curious|ignores|hush)\}/).map((part, index) => (index % 2 ? reactionMark(part as Reaction) : part)).filter((part) => part !== '');
+}
+
+function hideCoach(): void {
+  $('#status-coach').hidden = true;
+  els.status.hidden = false;
+  stopPointing();
+}
+
+function endCoach(): void {
+  coachSkipped = true;
+  coachReading = false;
+  tipsNudge = false;
+  markIntroSeen();
+  document.body.classList.remove('is-coaching');
+  coachShown = false;
+  hideCoach();
+}
+
+/** Tips open after a few offers: say so once, beside them. */
+function nudgeTips(): void {
+  if (isVisitor()) return;
+  try {
+    if (window.localStorage.getItem(TIPS_NUDGED_KEY) === '1') return;
+    window.localStorage.setItem(TIPS_NUDGED_KEY, '1');
+  } catch {
+    return;
+  }
+  tipsNudge = true;
+  renderCoach(true);
+}
+
+function showTipsNudge(): void {
+  const tips = $<HTMLDetailsElement>('#tips');
+  const summary = tips.querySelector<HTMLElement>('summary') ?? tips;
+  replay(tips, 'is-pulse');
+  coachInline({ line: 'Stuck? Tips just opened below.', label: 'tips', target: summary }, [], '', true);
+}
+
+function markIntroSeen(): void {
+  try {
+    window.localStorage.setItem(INTRO_SEEN_KEY, '1');
+  } catch {
+    // Private mode: a first visit is coached again next time, which is fine.
+  }
+}
+
+/* The finale ------------------------------------------------------------ */
+
+let finaleTimer: number | undefined;
+
+/** Every step done or left for later: a happy nookling, a recap, and when to come back. */
+function showFinale(): void {
+  if (els.finale.open) return;
+  closeFinish();
+  const win = game.befriended;
+  els.finale.classList.toggle('is-miss', !win);
+  $('#finale-art').replaceChildren(gridCanvas(creatureGrid(today.creature, win ? 'loves' : 'idle'), 3, win ? `${TodayName()}, delighted` : `${TodayName()}, peeking`));
+  // A gift still wrapped means the day isn't quite done: say so, and lead there.
+  const giftWaiting = win && !$('#result-gift').hidden;
+  $('#finale-title').textContent = giftWaiting ? 'Almost done!' : win ? "You're all done!" : "That's it for today!";
+  $('#finale-home').textContent = giftWaiting ? `Open ${todayName()}'s gift` : 'Explore your home';
+  $('#finale-window-title').textContent = giftWaiting ? 'ONE MORE THING' : 'ALL DONE';
+  // Milestones only: a first friend, or a 3- or 7-day streak.
+  const friendsEver = journalCache.filter((entry) => entry.befriended && !entry.welcome).length;
+  const milestone = !win ? '' : friendsEver === 1 ? 'Your first friend!' : puzzle.streak === 3 || puzzle.streak === 7 ? `${puzzle.streak} days in a row!` : '';
+  const milestoneLine = $('#finale-milestone');
+  milestoneLine.hidden = !milestone;
+  milestoneLine.textContent = milestone;
+  burst($('#finale-burst'), win, Boolean(milestone));
+  // The day at a glance: each step, faint if it was left for later (tap to finish it).
+  $('#finale-recap').replaceChildren(
+    ...todayPlan()
+      .filter((step) => step.id !== 'place')
+      .map((step) => {
+        const text = GUIDE_TEXT[step.id];
+        const later = step.status !== 'done';
+        return h('li', {}, [
+          h(
+            'button',
+            {
+              className: `finale-step${later ? ' is-later' : ''}`,
+              attrs: { type: 'button', 'aria-label': later ? `Not done: ${text.label}. Do it now` : `Done: ${text.label}`, ...(later ? {} : { 'aria-disabled': 'true' }) },
+              on: { click: () => later && resumeStep(step.id) },
+            },
+            [gridCanvas(iconGrid(text.icon), 3, '')]
+          ),
+        ]);
+      })
+  );
+  const paint = () => {
+    $('#finale-next').replaceChildren('Next nookling in ', h('strong', { text: untilNext() }), h('span', { className: 'finale-at', text: ` · ${arrivalLabel()}` }));
+  };
+  paint();
+  window.clearInterval(finaleTimer);
+  finaleTimer = window.setInterval(paint, reducedMotion() ? 60_000 : 30_000);
+  sound.befriend();
+  haptic([10, 40, 10, 40, 10]);
+  els.finale.showModal();
+  $<HTMLButtonElement>('#finale-home').focus();
+}
+
+function closeFinale(): void {
+  window.clearInterval(finaleTimer);
+  if (els.finale.open) els.finale.close();
+}
+
+/** From the recap: back to a step left for later. */
+function resumeStep(id: GuideId): void {
+  closeFinale();
+  let memory = unskipStep(guideMemory, id);
+  if (id === 'gift') memory = unskipStep(memory, 'place');
+  saveGuide({ ...memory, finale: false });
+  guideCurrent = undefined;
+  renderGuide(true);
+}
+
+/** Leaves fly out around the nookling; a milestone adds confetti. */
+function burst(stage: HTMLElement, win: boolean, confetti: boolean): void {
+  stage.replaceChildren();
+  if (reducedMotion() || !win) return;
+  for (let index = 0; index < 8; index += 1) {
+    const angle = (index / 8) * Math.PI * 2;
+    stage.append(
+      h('span', { className: 'finale-leaf', style: { '--dx': `${Math.round(Math.cos(angle) * 90)}px`, '--dy': `${Math.round(Math.sin(angle) * 60)}px` } }, [gridCanvas(iconGrid('leaf'), 2, '')])
+    );
+  }
+  if (!confetti) return;
+  const colors = ['#ffd23f', '#e0552e', '#7fc8f8', '#ff8fa8', '#5aa05a'];
+  for (let index = 0; index < 24; index += 1) {
+    stage.append(
+      h('span', {
+        className: 'finale-confetti',
+        style: { left: `${(index * 37) % 100}%`, background: colors[index % colors.length] ?? '#ffd23f', 'animation-delay': `${(index % 6) * 90}ms` },
+      })
+    );
+  }
+}
+
 /** The sub's shared goal: friends made today, together, toward a gold card for all. */
 function renderSubGoal(): void {
   const { target, met } = puzzle.goal;
@@ -630,13 +1684,17 @@ function renderSubGoal(): void {
   els.subGoal.classList.toggle('is-met', met);
   els.subGoalFill.style.setProperty('--value', `${Math.min(100, Math.round((friends / Math.max(1, target)) * 100))}%`);
   els.subGoalCopy.replaceChildren(
+    goldChip(),
     ...(met
-      ? [h('strong', { text: 'Sub goal reached!' }), ` ${sub} made ${friends} friends today, so today's card is gold in everyone's Home.`]
-      : [
-          h('strong', { text: `Sub goal: ${friends}/${target} friends.` }),
-          ` If ${sub} gets there today, everyone's card turns gold.${puzzle.shared ? '' : ' Sharing brings more visitors.'}`,
-        ])
+      ? [h('strong', { text: 'Sub goal reached!' }), ` Gold card for all of ${sub}.`]
+      : [h('strong', { text: `Sub goal ${friends}/${target}` }), ` friends today · gold card for all`])
   );
+  els.reveal.classList.toggle('is-gold', met);
+}
+
+/** A tiny gold card: the mark for days the sub reached its goal together. */
+function goldChip(): HTMLElement {
+  return h('span', { className: 'gold-chip', attrs: { 'aria-hidden': 'true' } });
 }
 
 /** The one next step after a game: join the subreddit so tomorrow shows up. */
@@ -650,31 +1708,29 @@ const votes = (count: number) => `${count} ${count === 1 ? 'vote' : 'votes'}`;
  */
 function renderNaming(): void {
   const nickname = puzzle.nickname;
-  const species = today.creature.name;
+  const species = kindName(today.creature);
   const open = !nickname?.final;
   const mine = puzzle.myName;
   // A backing can move until the day ends; your own suggestion is your comment and stays.
   const locked = Boolean(mine) && !puzzle.myNameBacked;
   if (nickname?.final) {
-    els.namingCopy.replaceChildren(`The sub named it `, h('strong', { text: nickname.name }), `, suggested by u/${nickname.by}.`);
+    els.namingCopy.replaceChildren(`The sub named this ${species} `, h('strong', { text: nickname.name }), `, suggested by u/${nickname.by}.`);
   } else if (mine && !locked) {
     els.namingCopy.replaceChildren(
       `You're backing `,
       h('strong', { text: mine }),
-      `. Changed your mind? Tap another or suggest your own until ${arrivalLabel()}, when the most votes win.`
+      `. Switch any time before ${arrivalLabel()}.`
     );
   } else if (mine) {
     els.namingCopy.replaceChildren(
       `You suggested `,
       h('strong', { text: mine }),
-      `. It's your reply in the comments now; upvotes there and backs from the game decide at ${arrivalLabel()}.`
+      `. Upvotes decide at ${arrivalLabel()}.`
     );
   } else {
     els.namingCopy.replaceChildren(
-      h('strong', { text: species }),
-      puzzle.topNames.length
-        ? ` is only its field name. Tap a favorite to back it, or suggest your own. The top name at ${arrivalLabel()} sticks.`
-        : ` is only its field name. Be the first to suggest one. The top-voted name at ${arrivalLabel()} sticks.`
+      `It's ${aKind(today.creature)}, a kind of nookling, with no name yet. ${puzzle.topNames.length ? 'Back a name or suggest one.' : 'Suggest the first one.'}`,
+      h('span', { className: 'help-soft help-line', text: `Most votes at ${arrivalLabel()} wins.` })
     );
   }
   // Your own suggestion always shows, even before it climbs into the top three.
@@ -684,22 +1740,31 @@ function renderNaming(): void {
       h(
         'button',
         {
-          className: `name-chip${entry.name === mine ? ' is-mine' : ''}`,
+          className: `name-chip${entry.name === mine ? ' is-mine' : ''}${index === 0 && entry.votes > 0 ? ' is-lead' : ''}`,
           attrs: { type: 'button', 'aria-label': `Back ${entry.name}, ${votes(entry.votes)}`, 'aria-pressed': String(entry.name === mine), ...(locked ? { disabled: '' } : {}) },
           on: { click: () => void suggestName(entry.name) },
         },
         [
           h('span', { className: 'name-rank', text: `#${index + 1}` }),
           h('strong', { text: entry.name }),
-          h('span', { className: 'name-votes', text: votes(entry.votes) }),
+          h('span', { className: 'name-votes', text: entry.name === mine ? '✓ Your pick' : votes(entry.votes) }),
         ]
       )
     )
   );
   els.nameForm.hidden = !open || locked;
+  const top = puzzle.topNames[0];
+  $('#name-state').textContent = nickname?.final
+    ? `Named ${nickname.name}`
+    : mine
+      ? `You back ${mine}`
+      : top
+        ? `${top.name} leads`
+        : 'Be the first';
   renderPlaceVote();
+  renderGuide();
   els.nameButton.hidden = puzzle.namingUrl === '';
-  els.nameButton.textContent = nickname?.final ? 'See the naming thread' : 'See every suggestion in the comments';
+  els.nameButton.textContent = nickname?.final ? 'See the naming thread' : 'All suggestions in the comments';
 }
 
 /** The sub picks where tomorrow's nookling hides, with "Place: X" replies. */
@@ -708,11 +1773,14 @@ function renderPlaceVote(): void {
   els.placeVote.hidden = !vote;
   if (!vote) return;
   const mine = vote.mine;
+  const leader = [...vote.choices].sort((a, b) => b.votes - a.votes)[0];
+  $('#place-state').textContent = mine ? `You picked ${mine}` : leader && leader.votes ? `${leader.name} leads` : 'Pick one';
   els.placeCopy.replaceChildren(
     ...(mine
       ? ['You picked ', h('strong', { text: mine }), `. Changed your mind? Tap another until ${arrivalLabel()}, when the most votes win.`]
-      : [`Where should the next nookling hide? Picks here count with the Place: replies in the comments; most votes at ${arrivalLabel()} wins.`])
+      : [`Pick where tomorrow's nookling hides. Most votes by ${arrivalLabel()} wins.`])
   );
+  els.placeChips.classList.toggle('has-pick', Boolean(mine));
   els.placeChips.replaceChildren(
     ...vote.choices.map((entry) =>
       h(
@@ -722,7 +1790,7 @@ function renderPlaceVote(): void {
           attrs: { type: 'button', 'aria-label': `Pick ${entry.name}, ${votes(entry.votes)}`, 'aria-pressed': String(entry.name === mine) },
           on: { click: () => void pickPlace(entry.name) },
         },
-        [h('strong', { text: entry.name }), h('span', { className: 'name-votes', text: votes(entry.votes) })]
+        [h('strong', { text: entry.name }), h('span', { className: 'name-votes', text: entry.name === mine ? '✓ Your pick' : votes(entry.votes) })]
       )
     )
   );
@@ -743,9 +1811,13 @@ async function pickPlace(place: string): Promise<void> {
     const old = vote.choices.find((choice) => choice.name === before);
     if (old && chosen !== before) old.votes = Math.max(0, old.votes - 1);
     renderPlaceVote();
+    // The chosen card gets a stamped check; the others step back.
+    const stamped = [...els.placeChips.querySelectorAll<HTMLElement>('.name-chip')].find((chip) => chip.classList.contains('is-mine'));
+    if (stamped) replay(stamped, 'is-stamped');
+    renderGuide();
     haptic([10, 30, 10]);
     sound.tap();
-    setStatus(`You picked ${chosen} for tomorrow. Your pick counts with the Place: replies; most votes at ${arrivalLabel()} wins.`);
+    setStatus(`You picked ${chosen} for tomorrow. Most votes by ${arrivalLabel()} wins.`);
   } catch (error) {
     els.placeError.hidden = false;
     els.placeError.textContent = error instanceof Error ? error.message : 'Could not pick a place right now.';
@@ -801,9 +1873,9 @@ async function suggestName(raw: string): Promise<void> {
   }
 }
 
-/** Time until the next nookling (daily post at 00:00 UTC), e.g. "3h 12m". */
+/** Time until the next nookling (the daily post), e.g. "3h 12m". */
 function untilNext(now = new Date()): string {
-  const next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+  const next = nextArrival(now).getTime();
   const minutes = Math.max(1, Math.ceil((next - now.getTime()) / 60_000));
   const hours = Math.floor(minutes / 60);
   return hours ? `${hours}h ${minutes % 60}m` : `${minutes}m`;
@@ -811,27 +1883,32 @@ function untilNext(now = new Date()): string {
 
 let countdownTimer: number | undefined;
 
-/** Where the sub is leaning for tomorrow, so there's something to look forward to. */
-function tomorrowTeaser(): (string | HTMLElement)[] {
-  const leader = puzzle.placeVote?.choices.reduce<NameCount | undefined>((top, entry) => (entry.votes > (top?.votes ?? 0) ? entry : top), undefined);
-  return leader ? [' The sub is leaning toward ', h('strong', { text: leader.name }), ' for tomorrow.'] : [];
+/** A small "Meet a visitor" link for today's finished round (ADR 0038). */
+function visitorLink(): Array<string | HTMLElement> {
+  const upcoming = nextVisitor();
+  if (isVisitor() || !game.finished || !upcoming) return [];
+  const link = h('button', { className: 'link-button', text: upcoming === 2 ? 'Play another' : 'Play one', attrs: { type: 'button' } });
+  link.addEventListener('click', () => goVisitor(upcoming));
+  return [' · ', link];
 }
 
 function renderNextStep(): void {
-  const canJoin = puzzle.subreddit !== '' && !puzzle.joined;
+  const canJoin = puzzle.subreddit !== '' && !puzzle.joined && !isGuest();
   els.joinButton.hidden = !canJoin;
   els.joinButton.textContent = `Join r/${puzzle.subreddit}`;
   const paint = () => {
+    // After the guide's finale, the day is simply done until the next one.
+    loadGuide();
+    els.tomorrow.classList.toggle('is-all-done', guideMemory.finale);
     els.tomorrow.replaceChildren(
-      'Next nookling in ',
-      h('strong', { className: 'countdown', text: untilNext() }),
-      canJoin ? ` (${arrivalLabel()}). Join so it shows up in your feed.` : ` (${arrivalLabel()}). See you then!`,
-      ...tomorrowTeaser()
+      ...(guideMemory.finale
+        ? [h('span', { className: 'all-done-leaf' }, [gridCanvas(iconGrid('leaf'), 2, '')]), h('strong', { text: 'All done for today' }), ` · next nookling in ${untilNext()}`]
+        : ['Next nookling at ', h('strong', { className: 'countdown', text: arrivalLabel() }), ` · in ${untilNext()}`])
     );
   };
   paint();
   window.clearInterval(countdownTimer);
-  countdownTimer = window.setInterval(paint, 30_000);
+  countdownTimer = window.setInterval(paint, reducedMotion() ? 60_000 : 30_000);
 }
 
 async function join(): Promise<void> {
@@ -892,37 +1969,45 @@ function showIntro(): void {
       h('span', {}, [reactionMark('hush'), ' anything else, today']),
     );
   }
+  // Page 2: how the sub plays together, each line with its own small icon.
+  for (const slot of document.querySelectorAll<HTMLElement>('#intro-page-2 [data-icon]')) {
+    slot.replaceChildren(gridCanvas(iconGrid(slot.dataset.icon as FactIcon), 3, ''));
+  }
+  $<HTMLSpanElement>('#intro-arrival').textContent = arrivalLabel();
+  const after = tipsUnlockAfter(puzzle.seed);
+  $<HTMLSpanElement>('#intro-tips-after').textContent = `${after}${after === 1 ? 'st' : after === 2 ? 'nd' : after === 3 ? 'rd' : 'th'}`;
+  introPage(1);
   els.intro.showModal();
 }
 
-/**
- * After the very first offer, explain the marks using what just happened,
- * once. Players who ignore "?" are the ones who run out of offers.
- */
-function coachFirstOffer(result: OfferResult): void {
-  try {
-    if (window.localStorage.getItem(COACH_SEEN_KEY) === '1') return;
-    window.localStorage.setItem(COACH_SEEN_KEY, '1');
-  } catch {
-    return;
-  }
-  const at = (reaction: Reaction) => result.reactions.indexOf(reaction);
-  const curious = at('curious');
-  const loved = at('loves');
-  const lure = (index: number) => LURE_LABELS[result.offer[index] ?? 'berry'];
-  const tip =
-    result.reactions.includes('hush')
-      ? [h('span', { className: 'mark mark-hush', text: '·' }), ` Whisper day: · only means "not a heart". Wrong spot and not wanted look the same today.`]
-      : curious >= 0
-      ? [h('span', { className: 'mark mark-curious', text: '?' }), ` On the ${lure(curious)}: it wants it, just in another spot. Try moving it.`]
-      : loved >= 0
-        ? [h('span', { className: 'mark mark-loves', text: '♥' }), ` On the ${lure(loved)}: right lure, right spot. Keep it there.`]
-        : [h('span', { className: 'mark mark-ignores', text: 'z' }), ` means it doesn't want that lure at all. Try the others.`];
-  els.status.append(h('span', { className: 'coach-line' }, tip));
+/** Show one page of How to play; the main button reads Next, then Let's go. */
+function introPage(page: 1 | 2): void {
+  $('#intro-page-1').hidden = page !== 1;
+  $('#intro-page-2').hidden = page !== 2;
+  $('#intro-back').hidden = page !== 2;
+  $('#intro-title').textContent = page === 1 ? 'HOW TO PLAY' : 'PLAY TOGETHER';
+  $('#intro-start').textContent = page === 1 ? 'Next' : "Let's go";
+  $('#intro-start').dataset.page = String(page);
+  document.querySelectorAll('.intro-dots > span').forEach((dot, index) => dot.classList.toggle('is-on', index === page - 1));
+}
+
+function advanceIntro(): void {
+  if ($('#intro-start').dataset.page === '1') introPage(2);
+  else closeIntro();
 }
 
 function closeIntro(): void {
-  els.intro.close();
+  if (els.intro.open) els.intro.close();
+  // The welcome on a first visit hands over to the coached round. The coach
+  // marks How to play as seen once that round is over (or on Later).
+  if (coachAfterIntro) {
+    coachAfterIntro = false;
+    if (coachFirst && !game.finished && game.rows.length === 0) {
+      renderCoach(true);
+      return;
+    }
+  }
+  if (coachFirst) return;
   try {
     window.localStorage.setItem(INTRO_SEEN_KEY, '1');
   } catch {
@@ -958,6 +2043,10 @@ function toggleLure(lure: Lure, fromSpot = false): void {
   haptic(6);
   sound.tap();
   renderBasket();
+  // A lure tap moves the coach on: past the marks, or to Offer once the dish is full.
+  coachReading = false;
+  tipsNudge = false;
+  if (coachShown || coachFirst) renderCoach();
 }
 
 /** The first empty spot, or -1 when the dish is full. */
@@ -987,6 +2076,9 @@ async function offer(): Promise<void> {
   busy = true;
   renderBasket();
   setStatus('You hold out your offering...');
+  // While the nookling reacts, the coach steps back and nothing is ringed;
+  // it returns to read the marks with you once they land.
+  if (coachShown) hideCoach();
   try {
     const reply = await api('/offer', { method: 'POST', body: JSON.stringify({ offer: offered }) });
     if (!isRecord(reply) || !isOfferResult(reply.result) || !isPlayerGame(reply.game) || !isStats(reply.stats) || !isHedge(reply.hedge)) {
@@ -997,6 +2089,10 @@ async function offer(): Promise<void> {
     // The new row appears with hidden marks; each flips as the nookling reacts.
     const row = historyRow(result, game.rows.length, true);
     els.history.append(row);
+    // The new row hops in and the box rings once, so the eye goes there.
+    fitOffers();
+    replay(row, 'is-new');
+    replay(offersBox, 'is-ringing');
     picks = [];
     kept = new Set();
     renderBasket();
@@ -1016,11 +2112,6 @@ async function offer(): Promise<void> {
         scene.setReveal(liveWarmth);
       }
     });
-    // Tall phones: once the reactions have played, bring the new row into view.
-    const behavior: ScrollBehavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
-    if (window.innerHeight >= 700 && row.getBoundingClientRect().bottom > window.innerHeight) {
-      row.scrollIntoView({ block: 'nearest', behavior });
-    }
 
     game = reply.game;
     puzzle.game = game;
@@ -1035,24 +2126,23 @@ async function offer(): Promise<void> {
     if (typeof reply.streak === 'number') puzzle.streak = reply.streak;
     if (isAnyOffer(reply.answer)) puzzle.answer = reply.answer;
     if (Array.isArray(reply.quotes)) puzzle.quotes = reply.quotes;
-    scene.setHedge(reply.hedge);
     scene.setReveal(trustLevel());
     journeys.offerCommitted(game.rows.length);
 
     if (game.befriended) {
       scene.setBefriended(true);
       sound.befriend();
-      setStatus(`${todayName()} hops out and sniffs your hand!`);
+      setStatus(`${TodayName()} hops out and sniffs your hand!`);
       journeys.finish(true, game.rows.length);
       await wait(motion.hop + 500);
-      showReveal(true);
+      finishDay(true);
     } else if (game.finished) {
       scene.setReveal(3);
       sound.spotted();
-      setStatus(`${todayName()} takes one long look at you, then slips back inside.`);
+      setStatus(`${TodayName()} takes one long look at you, then slips back inside.`);
       journeys.finish(false, game.rows.length);
       await wait(900);
-      showReveal(false);
+      finishDay(false);
     } else {
       const left = maxTries() - game.rows.length;
       const hearts = (row: OfferResult) => row.reactions.filter((r) => r === 'loves').length;
@@ -1060,27 +2150,38 @@ async function offer(): Promise<void> {
       // Compare with the best offer so far, so the line never says "closer" after a worse one.
       const before = Math.max(0, ...game.rows.slice(0, -1).map(hearts));
       const mood =
-        loved === 2 && before < 2
-          ? 'So close! It is almost out.'
+        loved === slots() - 1 && before < loved
+          ? 'So close! One lure to go.'
           : loved > before
-            ? 'It edges a little closer.'
+            ? 'It edges closer.'
             : loved && loved === before
-              ? 'It stays put, as close as before.'
+              ? 'It stays put.'
               : loved < before
-                ? 'It shrinks back a little. An earlier offer was warmer.'
-                : result.reactions.includes('curious')
-                  ? 'It sniffs the air, curious.'
-                  : result.reactions.includes('hush')
-                    ? 'Not a single heart. Try moving things around.'
-                    : 'It watches you warily.';
-      setStatus(`${mood} ${left} ${left === 1 ? 'offer' : 'offers'} left.${kept.size ? ` Your ${kept.size === 1 ? 'heart stays' : 'hearts stay'} in place.` : ''}`);
-      if (game.rows.length === 1) coachFirstOffer(result);
-      if (game.rows.length === tipsUnlockAfter(puzzle.seed)) void loadNotes(true);
+                ? 'It shrinks back. An earlier offer was warmer.'
+                : result.reactions.every((r) => r === 'curious')
+                  ? 'Right lures, wrong spots. Move them.'
+                  : result.reactions.filter((r) => r === 'curious').length === 1
+                    ? 'One lure is right, in the wrong spot. Move it.'
+                    : result.reactions.includes('curious')
+                      ? 'Some are wanted, just in other spots.'
+                      : result.reactions.includes('hush')
+                        ? 'No hearts. Try other lures or spots.'
+                        : 'None of those. Try other lures.';
+      // The meter shows offers left; the line only speaks up for the last one.
+      setStatus(`${mood}${kept.size ? ` ${kept.size === 1 ? 'Your heart stays' : 'Hearts stay'} in place.` : ''}${left === 1 ? ' Last offer!' : ''}`);
+      // First visit: the coach reads this offer's marks with you.
+      if (game.rows.length === 1 && coachFirst) coachReading = true;
+      if (game.rows.length === tipsUnlockAfter(puzzle.seed)) {
+        void loadNotes(true);
+        nudgeTips();
+      }
+      renderCoach(true);
       // Short screens: the reactions have played and the caption may have grown,
       // so bring the dish and Offer up just enough to see them.
       if (window.innerHeight < 700) {
         requestAnimationFrame(() => {
           const below = els.offerButton.getBoundingClientRect().bottom - window.innerHeight;
+          const behavior: ScrollBehavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
           if (below > 0) window.scrollBy({ top: below + 12, behavior });
         });
       }
@@ -1101,6 +2202,8 @@ async function offer(): Promise<void> {
 /** Ribbons for what today added to the collections. */
 async function renderRibbons(): Promise<void> {
   els.revealRibbons.replaceChildren();
+  // A guest's collection starts when they sign in; visitors don't join it.
+  if (isGuest() || isVisitor()) return;
   const entries = await fetchJournal().catch(() => []);
   const found = discoveriesFor(
     puzzle.seed,
@@ -1113,11 +2216,11 @@ async function renderRibbons(): Promise<void> {
   // A new field rank: the flair you can wear in the sub just grew.
   const friends = entries.filter((entry) => entry.befriended).length;
   const rank = game.befriended ? FIELD_RANKS.find((step) => step.at === friends) : undefined;
-  if (rank) ribbons.push(['ribbon-rank', `New field rank: ${rank.title} 🌿`]);
+  if (rank) ribbons.push(['ribbon-rank', `New field rank: ${rank.title}`]);
   // A fast read earns its own moment.
   // The hard day earns its own ribbon.
-  if (game.befriended && twistFor(puzzle.seed) === 'wild') ribbons.unshift(['ribbon-sharp', 'Tamed a Wild Saturday ★']);
-  if (game.befriended && game.rows.length <= 2) ribbons.unshift(['ribbon-sharp', game.rows.length === 1 ? 'First try! Sharp eye ★' : 'Sharp eye ★ 2 offers']);
+  if (game.befriended && twistFor(puzzle.seed) === 'wild') ribbons.unshift(['ribbon-sharp', 'Tamed a Wild Saturday']);
+  if (game.befriended && game.rows.length <= 2) ribbons.unshift(['ribbon-sharp', game.rows.length === 1 ? 'First try! Sharp eye' : 'Sharp eye: 2 offers']);
   els.revealRibbons.replaceChildren(
     ...ribbons.map(([kind, text], index) =>
       h('li', { className: `ribbon ${kind}`, text, style: { 'animation-delay': `${motion.base * 2 + index * motion.stagger}ms` } })
@@ -1126,53 +2229,234 @@ async function renderRibbons(): Promise<void> {
   els.revealRibbons.hidden = ribbons.length === 0;
 }
 
-function showReveal(befriended: boolean): void {
+/**
+ * The reward card leads the result: the one end screen. `celebrate` is the
+ * moment of a fresh finish (hop-in, stamp, collection ribbons); a return
+ * visit shows the same card, quietly.
+ */
+function renderReward(celebrate: boolean): void {
+  const befriended = game.befriended;
   const { creature, place, hideout } = today;
-  void renderRibbons();
+  if (celebrate) void renderRibbons();
+  else {
+    els.revealRibbons.replaceChildren();
+    els.revealRibbons.hidden = true;
+  }
   els.reveal.classList.toggle('is-spotted', !befriended);
+  els.reveal.classList.toggle('is-new', celebrate);
   els.reveal.dataset.rarity = creature.rarity;
   els.revealKicker.textContent = befriended ? 'NEW FRIEND!' : 'SPOTTED!';
   els.revealStamp.textContent = befriended ? 'FRIEND' : 'SPOTTED';
-  els.revealArt.replaceChildren(gridCanvas(creatureGrid(creature, befriended ? 'loves' : 'idle'), 5, creature.name));
-  els.revealTitle.textContent = todayName();
+  els.revealArt.replaceChildren(gridCanvas(creatureGrid(creature, befriended ? 'loves' : 'idle'), 3, creature.name));
+  els.revealTitle.textContent = finalName() ?? capitalize(aKind(today.creature));
   els.revealRarity.textContent = RARITY_LABELS[creature.rarity];
-  const stats = puzzle.stats;
-  const percent = stats.players ? Math.round((stats.befriended / stats.players) * 100) : 100;
-  const facts: [string, string][] = [
-    ['Found', `${HIDEOUT_LABELS[hideout]}, ${place.name}`],
-    ['Size', `${creature.size} cm`],
-    ['Nature', creature.temperament],
-    ...(puzzle.clue ? ([['Field note', puzzle.clue]] as [string, string][]) : []),
-    ['Today', `${percent}% befriended it`],
+  // A field card: three facts with little icons, then the day's note taped on.
+  const facts: [FactIcon, string, string][] = [
+    ['found', 'Found in', `${place.name}, ${HIDEOUT_LABELS[hideout].replace(/^an? /, '')}`],
+    ['size', 'Size', `${creature.size} cm`],
+    ['nature', 'Nature', creature.temperament],
   ];
-  els.revealFacts.replaceChildren(...facts.flatMap(([term, value]) => [h('dt', { text: term }), h('dd', { text: value })]));
-  if (!befriended && puzzle.answer) {
-    els.revealFacts.append(h('dt', { text: 'Wanted' }), h('dd', { className: 'answer-line' }, lureRow(puzzle.answer)));
+  els.revealFacts.replaceChildren(
+    ...facts.map(([icon, term, value]) =>
+      h('div', { className: `field-fact field-fact-${icon}` }, [
+        gridCanvas(iconGrid(icon), 2, ''),
+        h('dt', { text: term }),
+        h('dd', { text: value }),
+      ])
+    )
+  );
+  els.revealNote.hidden = !puzzle.clue;
+  els.revealNote.replaceChildren(h('span', { className: 'field-note-label', text: 'Field note' }), h('span', { text: puzzle.clue ?? '' }));
+}
+
+/** A share of today's players, as a whole percent. */
+function shareOf(count: number, players: number): number {
+  return players ? Math.round((Math.max(0, count) / players) * 100) : 0;
+}
+
+/**
+ * The end of the day, once: who it was, how you did, and how that compares
+ * with everyone else today. Closing it leaves you on your card.
+ */
+function showFinish(befriended: boolean): void {
+  // The round is over: the first round's coach steps aside for good.
+  if (coachShown) {
+    coachShown = false;
+    document.body.classList.remove('is-coaching');
+    hideCoach();
   }
-  els.revealClose.textContent = 'Help name it';
-  renderRevealShare();
-  els.reveal.showModal();
-  haptic(befriended ? [20, 40, 20, 40, 60] : 15);
+  const { creature } = today;
+  const { players, befriended: friends, distribution } = puzzle.stats;
+  const tries = game.rows.length;
+  $('#finish-kicker').textContent = befriended ? 'NEW FRIEND' : 'SPOTTED';
+  els.finish.classList.toggle('is-spotted', !befriended);
+  els.finish.dataset.rarity = creature.rarity;
+  // A friend shines: a few pixel sparkles twinkle around it, more for the rarer ones.
+  const sparkles = befriended ? { common: 3, uncommon: 4, rare: 5, legendary: 7 }[creature.rarity] : 0;
+  $('#finish-art').replaceChildren(
+    gridCanvas(creatureGrid(creature, befriended ? 'loves' : 'idle'), 3, creature.name),
+    ...Array.from({ length: sparkles }, () => h('span', { className: 'finish-sparkle', attrs: { 'aria-hidden': 'true' } }))
+  );
+  $('#finish-title').textContent = metLine(befriended);
+  const sub = $('#finish-sub');
+  sub.classList.remove('answer-line');
+  sub.style.removeProperty('--spots');
+  if (befriended) {
+    sub.textContent = `In ${tries} ${tries === 1 ? 'offer' : 'offers'}.${puzzle.streak > 1 ? ` ${puzzle.streak}-day streak!` : ''}`;
+  } else if (puzzle.answer) {
+    answerCards(sub, puzzle.answer, 2);
+  } else {
+    sub.textContent = 'Out of offers for today.';
+  }
+  const same = befriended ? (distribution[tries - 1] ?? 0) : players - friends;
+  // Two small tiles side by side: a number, then a few words.
+  const stat = (value: number, label: string, mine: boolean): HTMLElement =>
+    h('div', { className: `finish-stat${mine ? ' is-mine' : ''}` }, [h('dt', { text: `${value}%` }), h('dd', { text: label })]);
+  $('#finish-stats').replaceChildren(
+    stat(shareOf(friends, players), `of ${players} ${players === 1 ? 'player' : 'players'} made friends`, false),
+    befriended
+      ? stat(shareOf(same, players), same <= 1 ? `did it in ${tries}: you're first!` : `did it in ${tries}, like you`, true)
+      : stat(shareOf(same, players), same <= 1 ? 'missed it: only you so far' : 'missed it too, like you', true)
+  );
+  // Your part in the sub's goal, and the gold card it unlocks for everyone.
+  const goal = puzzle.goal;
+  const goalLine = $('#finish-goal');
+  goalLine.hidden = !befriended && !goal.met;
+  goalLine.replaceChildren(
+    goldChip(),
+    goal.met
+      ? `Sub goal reached: gold card for all!`
+      : `+1 for the sub goal: ${friends}/${goal.target} today`
+  );
+  // One main next step: a friend's gift (it lives in Home), else Share.
+  const gift = $<HTMLButtonElement>('#finish-gift');
+  const share = $<HTMLButtonElement>('#finish-share');
+  const giftWaiting = befriended && !yard[puzzle.seed];
+  gift.hidden = !giftWaiting && !isGuest();
+  gift.textContent = isGuest() ? (befriended ? `Sign in to keep ${todayName()}` : 'Sign in to save today') : `Open ${todayName()}'s gift`;
+  share.hidden = puzzle.shared || isGuest();
+  if (isGuest()) goalLine.hidden = !goal.met;
+  share.classList.toggle('button-primary', !giftWaiting);
+  // The guide waits until this window closes.
+  hideBuddy();
+  renderVisitorFinish();
+  if (!els.finish.open) els.finish.showModal();
+  (giftWaiting || isGuest() ? gift : puzzle.shared ? $<HTMLButtonElement>('#finish-close') : share).focus();
 }
 
-/** The reward card can share straight away, so the moment of the win reaches the thread. */
-function renderRevealShare(): void {
-  const button = $<HTMLButtonElement>('#reveal-share');
-  button.disabled = puzzle.shared;
-  button.textContent = puzzle.shared ? 'Shared ✓' : 'Share to comments';
+/** Go to Home with today's gift choice open and in view. */
+function openGift(): void {
+  closeFinish();
+  showTab('journal');
+  window.scrollTo({ top: 0, behavior: 'instant' });
+  const reveal = (): void => {
+    if (els.giftOffer.hidden) return;
+    els.giftOffer.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    els.giftChoices.querySelector('button')?.focus({ preventScroll: true });
+  };
+  // The choice renders once the journal loads.
+  window.setTimeout(reveal, 250);
 }
 
-function closeReveal(): void {
-  els.reveal.close();
-  // The sub's part comes next: land on "Help the sub" (name it, pick a place,
-  // leave a tip). The friend is already home; Home's badge says so.
-  newFriendSeed = puzzle.seed;
-  setStatus(game.befriended ? `${todayName()} moved into your Home! Now help the sub name it.` : `${todayName()} went in your journal. Help the sub name it.`);
-  els.journalBadge.textContent = '+1';
-  els.journalBadge.hidden = false;
-  replay(els.journalBadge, 'is-new');
+/**
+ * Today's friend brought a gift: until it's picked, the Home tab carries a
+ * small dot (never a fill, so the tabs still show where you are), and the
+ * guide leads there.
+ */
+let yardLoaded = false;
+let journalLoading: Promise<unknown> | undefined;
+async function syncTodayGift(): Promise<void> {
+  if (isGuest() || isVisitor()) return;
+  if (game.befriended && !yardLoaded) {
+    journalLoading ??= fetchJournal().catch(() => []);
+    await journalLoading;
+  }
+  setHomeDot(game.befriended && !yard[puzzle.seed]);
+  renderGuide();
+}
+
+function setHomeDot(on: boolean): void {
+  els.journalBadge.hidden = !on;
+  els.journalBadge.classList.add('is-dot', 'is-gift');
+  els.journalBadge.replaceChildren(gridCanvas(iconGrid('gift'), 2, ''), h('span', { className: 'sr-only', text: '(a gift is waiting)' }));
+  showResultGift(on);
+}
+
+/**
+ * The gift, where your eyes already are: the first thing on the end screen,
+ * a wrapped box in the primary color, until it's opened. The Home tab badge
+ * and the guide still point the way, but neither has to be noticed.
+ */
+function showResultGift(on: boolean): void {
+  const card = $<HTMLButtonElement>('#result-gift');
+  const waiting = on && !isGuest() && !isVisitor();
+  if (waiting && card.hidden) {
+    $('#result-gift-art').replaceChildren(
+      h('span', { className: 'gift-lid' }, [gridCanvas(iconGrid('lid'), 3, '')]),
+      h('span', { className: 'gift-body' }, [gridCanvas(iconGrid('box'), 3, '')])
+    );
+  }
+  $('#result-gift-title').textContent = `From ${finalName() ?? `your ${kindName(today.creature)}`}. Tap to open`;
+  card.setAttribute('aria-label', `Open ${todayName()}'s gift`);
+  card.hidden = !waiting;
+}
+
+function closeFinish(): void {
+  if (els.finish.open) els.finish.close();
+}
+
+/** A fresh finish: the result opens on the reward card, and the friend is already home. */
+function finishDay(befriended: boolean): void {
+  // A visitor doesn't move in: no gift, no Home dot.
+  if (!isVisitor()) newFriendSeed = puzzle.seed;
+  setStatus(
+    isVisitor()
+      ? befriended
+        ? `${TodayName()} waves hello! Visitors don't stay.`
+        : `${TodayName()} wandered off.`
+      : isGuest()
+      ? befriended
+        ? `${TodayName()} trusts you! Sign in to keep it.`
+        : `${TodayName()} slipped away. Tomorrow brings a new one.`
+      : befriended
+        ? `${finalName() ?? `Your ${kindName(today.creature)}`} moved in, with a gift for you.`
+        : `${TodayName()} slipped away. It's saved as spotted.`
+  );
+  if (befriended && !isVisitor()) {
+    setHomeDot(true);
+    replay(els.journalBadge, 'is-new');
+  }
   showTab('play');
-  requestAnimationFrame(() => els.naming.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
+  renderResult(true);
+  // Offer is gone; the next step is sharing, so keyboard focus lands there.
+  els.shareButton.focus({ preventScroll: true });
+  // The summary waits a beat, so the nookling's hop and hearts are seen first.
+  window.setTimeout(() => showFinish(befriended), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 900);
+  haptic(befriended ? [20, 40, 20, 40, 60] : 15);
+  // Open on the card, and keep Share on screen too, even in a short window.
+  // The page settles over a few frames (stage resize, reward art), so align
+  // again whenever it changes size during the first second.
+  const align = (): void => {
+    els.result.scrollIntoView({ block: 'start', behavior: 'instant' });
+    // A waiting gift leads the screen: it stays in view rather than Share.
+    if (!$('#result-gift').hidden) return;
+    const share = els.shareButton.getBoundingClientRect();
+    const panel = els.result.closest('.panel')?.getBoundingClientRect();
+    const fold = Math.min(window.innerHeight, panel?.bottom ?? Infinity);
+    if (share.bottom > fold) els.shareButton.scrollIntoView({ block: 'end', behavior: 'instant' });
+  };
+  const settle = new ResizeObserver(() => align());
+  settle.observe(els.result);
+  settle.observe(document.body);
+  const stop = (): void => {
+    settle.disconnect();
+    window.removeEventListener('pointerdown', stop);
+    window.removeEventListener('wheel', stop);
+  };
+  // Never fight the player: the first touch or wheel ends the auto-align.
+  window.addEventListener('pointerdown', stop, { once: true });
+  window.addEventListener('wheel', stop, { once: true, passive: true });
+  window.setTimeout(stop, 1000);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1193,7 +2477,7 @@ async function loadNotes(badgeOnly = false): Promise<void> {
         els.notesBadge.textContent = String(notes.length);
         els.notesBadge.hidden = false;
         replay(els.notesBadge, 'is-new');
-        setStatus(`${els.status.textContent ?? ''} Stuck? ${notes.length} tips unlocked.`);
+        setStatus(`${els.status.textContent ?? ''} Stuck? ${notes.length === 1 ? 'A tip' : 'Tips'} just opened below.`);
       }
       return;
     }
@@ -1204,7 +2488,7 @@ async function loadNotes(badgeOnly = false): Promise<void> {
       return;
     }
     els.notesIntro.textContent = notes.length
-      ? 'Left by earlier visitors, also as spoiler-tagged replies in the comments. Tap ♥ or upvote there so the helpful ones rise.'
+      ? 'Left by earlier players, also as spoiler-tagged replies in the comments. Tap ♥ or upvote there so the helpful ones rise.'
       : 'No tips yet. Finish today and leave the first one.';
     notes.forEach((note, index) => els.notes.append(noteItem(note, index)));
   } catch (error) {
@@ -1220,6 +2504,10 @@ function noteItem(note: PublicNote, index: number): HTMLLIElement {
   });
   // A second tap takes the heart back.
   like.addEventListener('click', async () => {
+    if (isGuest()) {
+      signIn();
+      return;
+    }
     const liked = like.getAttribute('aria-pressed') === 'true';
     try {
       const reply = await api(`/notes/${encodeURIComponent(note.id)}/like`, { method: liked ? 'DELETE' : 'POST' });
@@ -1299,6 +2587,24 @@ function isGuideEntry(value: unknown): value is GuideEntry {
 /** True while the player wears their field rank as flair in this sub. */
 let wearingFlair = false;
 
+/** Three numbers for your collection: friends, spotted, and the day streak. */
+function renderHomeStats(friends: number, spotted: number): void {
+  const stats = $('#home-stats');
+  stats.hidden = friends + spotted === 0;
+  const streak = Math.max(0, puzzle.streak);
+  const tile = (icon: FactIcon, value: number, label: string): HTMLElement =>
+    h('div', { className: `home-stat home-stat-${icon}` }, [
+      gridCanvas(iconGrid(icon), 2, ''),
+      h('dd', { text: String(value) }),
+      h('dt', { text: label }),
+    ]);
+  stats.replaceChildren(
+    tile('nature', friends, friends === 1 ? 'friend' : 'friends'),
+    tile('spotted', spotted, 'spotted'),
+    tile('streak', streak, 'day streak')
+  );
+}
+
 /** Your field rank from friends made, and the opt-in to wear it as flair. */
 let rankFriends = 0;
 
@@ -1307,12 +2613,17 @@ function renderRank(friends: number): void {
   const rank = fieldRank(friends);
   els.rank.hidden = !rank;
   if (!rank) return;
-  els.rankFlair.textContent = flairText(friends);
+  els.rankFlair.textContent = rank.title;
+  $('#rank-badge').replaceChildren(gridCanvas(iconGrid('rank'), 3, ''));
+  // Progress from this rank to the next one.
+  const start = FIELD_RANKS.find((step) => step.title === rank.title)?.at ?? 0;
+  const progress = rank.next ? (friends - start) / Math.max(1, rank.next.at - start) : 1;
+  $('#rank-fill').style.setProperty('--value', `${Math.round(Math.min(1, Math.max(0, progress)) * 100)}%`);
   els.rankNext.textContent = rank.next
-    ? `${rank.next.at - friends} more ${rank.next.at - friends === 1 ? 'friend' : 'friends'} to ${rank.next.title}.`
-    : 'The highest rank in the woods.';
+    ? `${rank.next.at - friends} more ${rank.next.at - friends === 1 ? 'nookling' : 'nooklings'} to ${rank.next.title}`
+    : 'The highest rank in the woods';
   els.flairToggle.setAttribute('aria-pressed', String(wearingFlair));
-  els.flairToggle.textContent = wearingFlair ? 'Wearing it ✓' : 'Wear it as flair';
+  els.flairToggle.textContent = wearingFlair ? 'Remove flair' : 'Wear as flair';
   els.flairToggle.title = wearingFlair ? 'Shown next to your name in this sub. Tap to take it off.' : 'Show your rank next to your name in this sub';
 }
 
@@ -1329,13 +2640,30 @@ async function toggleFlair(): Promise<void> {
     els.flairToggle.disabled = false;
     renderRank(rankFriends);
   }
-  els.rankNext.textContent = message;
+  els.homeCaption.textContent = message;
+}
+
+/** Your yard: the gift each friend brought and where it stands. */
+let yard: Yard = {};
+
+function readYard(value: unknown): Yard {
+  const result: Yard = {};
+  if (!isRecord(value)) return result;
+  for (const [seed, spot] of Object.entries(value)) {
+    if (isRecord(spot) && isGift(spot.gift) && typeof spot.x === 'number' && typeof spot.y === 'number') {
+      result[seed] = { gift: spot.gift, x: spot.x, y: spot.y };
+    }
+  }
+  return result;
 }
 
 async function fetchJournal(): Promise<JournalEntry[]> {
   const reply = await api('/journal');
   wearingFlair = isRecord(reply) && reply.flair === true;
+  yard = readYard(isRecord(reply) ? reply.yard : undefined);
+  yardLoaded = true;
   subGuide = isRecord(reply) && Array.isArray(reply.guide) ? reply.guide.filter(isGuideEntry) : [];
+  welcomeEntries = isRecord(reply) && Array.isArray(reply.welcome) ? reply.welcome.filter(isJournalEntry).map((entry) => ({ ...entry, welcome: true })) : [];
   return isRecord(reply) && Array.isArray(reply.entries) ? reply.entries.filter(isJournalEntry) : [];
 }
 
@@ -1343,16 +2671,22 @@ async function fetchJournal(): Promise<JournalEntry[]> {
  * Every nookling the sub has named, newest first, with who named it. Ones
  * you met open their journal card; gold marks days the sub hit its goal.
  */
-function renderGuide(entries: readonly JournalEntry[]): void {
-  els.countGuide.textContent = subGuide.length ? `${subGuide.length} named` : '';
+function renderFieldGuide(entries: readonly JournalEntry[]): void {
+  els.countGuide.textContent = subGuide.length ? String(subGuide.length) : '';
   // Naming is status: the sub's most prolific namers lead the guide.
   const namers = new Map<string, number>();
-  for (const page of subGuide) namers.set(page.by, (namers.get(page.by) ?? 0) + 1);
+  for (const page of subGuide) if (!page.starter) namers.set(page.by, (namers.get(page.by) ?? 0) + 1);
   const leaders = [...namers.entries()].filter(([, count]) => count > 1).sort((a, b) => b[1] - a[1]).slice(0, 3);
-  const leaderLine = leaders.length ? ` Top namers: ${leaders.map(([user, count]) => `u/${user} (${count})`).join(', ')}.` : '';
-  els.guideIntro.textContent = subGuide.length
-    ? `Every nookling the sub has named so far. Yours are marked; tap one to see its card.${leaderLine}`
-    : 'Empty for now. When the next nookling arrives, today’s top name from the comments becomes its first page.';
+  const starters = subGuide.some((page) => page.starter);
+  els.guideIntro.replaceChildren(
+    h('strong', { className: 'guide-head', text: starters ? 'Names' : 'Names the sub picked' }),
+    starters ? 'Suggest a name for today’s nookling. The top one lands here tomorrow.' : 'Suggested in the comments each day. The top vote sticks.'
+  );
+  $('#guide-namers').hidden = leaders.length === 0;
+  $('#guide-namers').replaceChildren(
+    h('span', { className: 'guide-namers-label', text: 'Top namers' }),
+    ...leaders.map(([user, count]) => h('span', { className: 'guide-namer', text: `u/${user} · ${count}` }))
+  );
   const SHOWN = 5;
   els.guide.replaceChildren(
     ...subGuide.map((page, index) => {
@@ -1361,8 +2695,11 @@ function renderGuide(entries: readonly JournalEntry[]): void {
       const body = [
         gridCanvas(creatureGrid(creature, mine?.befriended ? 'loves' : 'idle'), 2, page.name),
         h('span', { className: 'guide-text' }, [
-          h('span', { className: 'guide-name', text: `${page.name}${page.gold ? ' ★' : ''}` }),
-          h('span', { className: 'guide-meta', text: `${shortDate(seedDate(page.seed) ?? page.seed)} · ${place.name} · named by u/${page.by}` }),
+          h('span', { className: 'guide-name', text: page.name }),
+          h('span', { className: 'guide-meta', text: `${shortDate(seedDate(page.seed) ?? page.seed)} · ${place.name}` }),
+          page.starter
+            ? h('span', { className: 'guide-by', text: 'Starter name' })
+            : h('span', { className: 'guide-by', text: `by u/${page.by}` }),
         ]),
         ...(mine ? [h('span', { className: 'guide-mine', text: mine.befriended ? 'Friend' : 'Spotted' })] : []),
       ];
@@ -1388,16 +2725,22 @@ let homeScene: HomeScene | undefined;
 let newFriendSeed: string | undefined;
 
 function friendLine(friend: Friend): string {
+  if (welcomeEntries.some((entry) => entry.seed === friend.seed)) return `${capitalize(aKind(friend.creature))}, a welcome friend. It makes room when yours move in.`;
   const met = new Date(`${friend.met}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-  return `${friend.name}, ${friend.creature.temperament}. Met ${met} in ${friend.place}.`;
+  const who = friend.name === friend.creature.name ? `Your ${kindName(friend.creature)}` : `${friend.name} the ${kindName(friend.creature)}`;
+  return `${who} says hi! Met ${met} in ${friend.place}. Nature: ${friend.creature.temperament}.`;
 }
 
 /** Your home: every befriended nookling lives here, keepsakes from places you've visited. */
-function renderHome(entries: readonly JournalEntry[]): void {
+function renderHome(given: readonly JournalEntry[]): void {
+  // Welcome friends live here too until real friends take their places.
+  const real = given.filter((entry) => !entry.welcome);
+  const entries = [...real, ...welcomeEntries];
   const friends: Friend[] = entries
     .filter((entry) => entry.befriended)
     .map((entry) => {
       const day = generateDay(entry.seed);
+      const wear = wornBy(entry.seed);
       return {
         seed: entry.seed,
         creature: day.creature,
@@ -1405,46 +2748,312 @@ function renderHome(entries: readonly JournalEntry[]): void {
         met: entry.date,
         place: day.place.name,
         isNew: entry.seed === newFriendSeed,
+        ...(wear ? { wear } : {}),
       };
     });
-  const visited = atlasProgress(entries.map((entry) => entry.seed))
+  const visited = atlasProgress(real.map((entry) => entry.seed))
     .filter((progress) => progress.visits > 0)
     .map((progress) => progress.place);
-  homeScene ??= new HomeScene(els.home, (friend) => {
-    els.homeCaption.textContent = friendLine(friend);
-    sound.loves();
-    haptic(8);
+  homeScene ??= new HomeScene(els.home, {
+    onTap: (friend) => {
+      els.homeCaption.textContent = friendLine(friend);
+      sound.loves();
+      haptic(8);
+    },
+    onMove: (keepsake) => {
+      const spot = yard[keepsake.seed];
+      if (!spot) return;
+      yard[keepsake.seed] = { ...spot, x: keepsake.x, y: keepsake.y };
+      movedKeepsakes.add(keepsake.seed);
+      if (keepsake.seed === puzzle.seed && !keepsakeDropped) {
+        keepsakeDropped = true;
+        renderGuide();
+      }
+    },
+    onSelect: (keepsake) => {
+      els.homeCaption.textContent = keepsakeLine(keepsake);
+      sound.tap();
+    },
   });
-  homeScene.set(friends, visited);
+  homeScene.set(friends, visited, stumpLevel(yard));
+  homeScene.setKeepsakes(keepsakesFor(entries));
   homeScene.start();
+  renderGiftOffer(entries);
+  els.arrangeButton.hidden = !Object.values(yard).some((spot) => isPlaceable(spot.gift));
   const arrived = friends.find((friend) => friend.isNew);
   const sighted = !arrived && newFriendSeed ? entries.find((entry) => entry.seed === newFriendSeed && !entry.befriended) : undefined;
-  if (arrived) els.homeCaption.textContent = `${arrived.name} moved in! Tap a friend to say hi.`;
-  else if (sighted) els.homeCaption.textContent = 'Its page is in your journal below. A new nookling arrives tomorrow.';
-  else if (friends.length === 0) els.homeCaption.textContent = 'No one lives here yet. Befriend today’s nookling and it moves in.';
+  if (arrived) els.homeCaption.textContent = `${arrived.name === arrived.creature.name ? `Your ${kindName(arrived.creature)}` : arrived.name} moved in! Tap a friend to say hi.`;
+  else if (sighted) els.homeCaption.textContent = 'Its card is in Friends. A new one comes tomorrow.';
+  else if (friends.length === 0) els.homeCaption.textContent = 'Befriend today’s nookling and it moves in here.';
+  else if (!real.some((entry) => entry.befriended)) els.homeCaption.textContent = 'Welcome friends keep it warm until yours move in.';
   else {
-    const extra = friends.length > HOME_CAPACITY ? ` (${HOME_CAPACITY} are out in the yard today.)` : '';
-    els.homeCaption.textContent = `${friends.length} ${friends.length === 1 ? 'friend lives' : 'friends live'} here. Tap one to say hi.${extra}`;
+    const mine = real.filter((entry) => entry.befriended).length;
+    els.homeCaption.textContent = `${mine} ${mine === 1 ? 'friend lives' : 'friends live'} here. Tap one to say hi.`;
+  }
+  if (newGiftSeed) {
+    const keepsake = keepsakesFor(entries).find((item) => item.seed === newGiftSeed);
+    const gift = yard[newGiftSeed]?.gift;
+    const giver = entries.find((entry) => entry.seed === newGiftSeed);
+    const name = giver ? friendName(giver) : 'your friend';
+    if (keepsake) els.homeCaption.textContent = keepsakeLine(keepsake);
+    else if (gift === 'upgrade') els.homeCaption.textContent = `${UPGRADE_LABELS[STUMP_UPGRADES[stumpLevel(yard) - 1] ?? 'sign']} for the stump, from ${name}!`;
+    else if (gift && isWearable(gift)) els.homeCaption.textContent = `${capitalize(name)} is wearing its ${GIFT_LABELS[gift].toLowerCase()}. Tap it to say hi.`;
   }
   newFriendSeed = undefined;
+  newGiftSeed = undefined;
+}
+
+/* Gifts and arranging ------------------------------------------------- */
+
+/** Seed of the friend whose gift was just picked, so it hops in once. */
+let newGiftSeed: string | undefined;
+/** Keepsakes moved while arranging, saved when you press Done. */
+const movedKeepsakes = new Set<string>();
+let arranging = false;
+
+/** A friend mid-sentence: the sub's name, or "your thimble" until it has one. */
+function friendName(entry: Pick<JournalEntry, 'seed' | 'nickname'>): string {
+  return entry.nickname ?? `your ${kindName(generateDay(entry.seed).creature)}`;
+}
+
+function keepsakeLine(keepsake: Keepsake): string {
+  const entry = journalCache.find((item) => item.seed === keepsake.seed);
+  const name = entry ? friendName(entry) : 'a friend';
+  return `${GIFT_LABELS[keepsake.gift]}, a gift from ${name}.`;
+}
+
+let journalCache: readonly JournalEntry[] = [];
+
+/** The game's welcome friends, sent with your journal while you have few of your own. */
+let welcomeEntries: JournalEntry[] = [];
+
+/** The accessory a friend wears, if the gift it brought was one. */
+function wornBy(seed: string): Wearable | undefined {
+  const gift = yard[seed]?.gift;
+  return gift && isWearable(gift) ? gift : undefined;
+}
+
+function keepsakesFor(entries: readonly JournalEntry[]): Keepsake[] {
+  return entries
+    .filter((entry) => entry.befriended && yard[entry.seed] && isPlaceable(yard[entry.seed]!.gift))
+    .flatMap((entry) => {
+      const spot = yard[entry.seed];
+      if (!spot) return [];
+      const { creature, place } = generateDay(entry.seed);
+      return [{ seed: entry.seed, gift: spot.gift, grid: giftGrid(spot.gift, creature, place), x: spot.x, y: spot.y, isNew: entry.seed === newGiftSeed }];
+    });
+}
+
+/** Friends whose gift is still waiting to be picked, newest first. */
+function waitingGifts(entries: readonly JournalEntry[]): JournalEntry[] {
+  const waiting = entries.filter((entry) => entry.befriended && !yard[entry.seed]);
+  // While today's guide runs, only today's gift is offered; earlier friends' gifts wait for after the finale.
+  return guideRunning() ? waiting.filter((entry) => entry.seed === puzzle.seed) : waiting;
+}
+
+/** Today's guide has steps left (it isn't finished or skipped through yet). */
+function guideRunning(): boolean {
+  loadGuide();
+  return game.finished && !guideMemory.finale;
+}
+
+function renderGiftOffer(entries: readonly JournalEntry[]): void {
+  journalCache = entries;
+  const waiting = waitingGifts(entries);
+  const next = waiting[0];
+  els.giftOffer.hidden = !next;
+  els.giftError.hidden = true;
+  if (!next) return;
+  const { place } = generateDay(next.seed);
+  const name = friendName(next);
+  // Wrapped first: the box wiggles now and then until you tap it.
+  if (!openedGifts.has(next.seed)) {
+    els.giftTitle.textContent = `${capitalize(name)} brought you a gift!`;
+    els.giftChoices.classList.remove('is-fanning');
+    els.giftChoices.replaceChildren(
+      h(
+        'button',
+        { className: 'gift-box', attrs: { type: 'button', 'aria-label': `Open ${name}'s gift` }, on: { click: () => unwrapGift(next.seed) } },
+        [
+          h('span', { className: 'gift-box-art' }, [
+            h('span', { className: 'gift-lid' }, [gridCanvas(iconGrid('lid'), 4, '')]),
+            h('span', { className: 'gift-body' }, [gridCanvas(iconGrid('box'), 4, '')]),
+          ]),
+          h('span', { className: 'gift-box-label', text: 'Tap to open' }),
+        ]
+      )
+    );
+    els.giftMore.hidden = true;
+    return;
+  }
+  els.giftTitle.textContent = `${capitalize(name)} brought you a gift. Pick one:`;
+  els.giftChoices.replaceChildren(
+    ...giftChoices(next.seed).map((gift, index) =>
+      h(
+        'button',
+        {
+          className: 'gift-choice',
+          attrs: { type: 'button', 'aria-label': `Pick: ${giftLabel(gift)}, ${giftOrigin(gift, index, name, place.name)}` },
+          on: { click: () => void pickGift(next, gift) },
+        },
+        [
+          h('span', { className: 'gift-art' }, [gridCanvas(giftArt(gift, next.seed), 2, giftLabel(gift))]),
+          h('span', { className: 'gift-text' }, [
+            h('span', { className: 'gift-name', text: giftLabel(gift) }),
+            h('span', { className: 'gift-from', text: giftOrigin(gift, index, name, place.name) }),
+          ]),
+        ]
+      )
+    )
+  );
+  const more = waiting.length - 1;
+  els.giftMore.hidden = more === 0;
+  els.giftMore.textContent = more === 1 ? 'One more gift is waiting after this one.' : `${more} more gifts are waiting after this one.`;
+}
+
+/** Gifts unwrapped this visit; the next render shows the choices. */
+const openedGifts = new Set<string>();
+
+/** The lid pops, a few sparkles burst, and the keepsakes fan out. */
+function unwrapGift(seed: string): void {
+  const box = els.giftChoices.querySelector<HTMLButtonElement>('.gift-box');
+  openedGifts.add(seed);
+  guideMoved = true;
+  sound.loves();
+  haptic([8, 20, 8]);
+  const reveal = (): void => {
+    renderGiftOffer(journalCache);
+    replay(els.giftChoices, 'is-fanning');
+    els.giftChoices.querySelector<HTMLButtonElement>('.gift-choice')?.focus({ preventScroll: true });
+    renderGuide();
+  };
+  if (!box || reducedMotion()) {
+    reveal();
+    return;
+  }
+  box.disabled = true;
+  box.classList.add('is-open');
+  const art = box.querySelector('.gift-box-art');
+  for (let index = 0; index < 8; index += 1) {
+    const angle = (index / 8) * Math.PI * 2 - Math.PI / 2;
+    art?.append(h('span', { className: 'gift-spark', style: { '--dx': `${Math.round(Math.cos(angle) * 44)}px`, '--dy': `${Math.round(Math.sin(angle) * 34)}px` } }));
+  }
+  window.setTimeout(reveal, 420);
+}
+
+/** The first gift comes from where you met; the second is the friend's own pick. */
+function giftOrigin(gift: Gift, index: number, name: string, place: string): string {
+  if (index === 0) return `From ${place}`;
+  if (gift === 'upgrade') return 'For your stump';
+  if (isWearable(gift)) return `For ${name} to wear`;
+  return TINTED_GIFTS.includes(gift) ? `In ${name}'s colors` : `${capitalize(name)}'s favorite`;
+}
+
+/** What a gift is called on the choice: an upgrade says which step it adds. */
+function giftLabel(gift: Gift): string {
+  if (gift !== 'upgrade') return GIFT_LABELS[gift];
+  const step = nextUpgrade(stumpLevel(yard));
+  return step ? UPGRADE_LABELS[step] : 'A name sign';
+}
+
+/** A gift's picture on the choice: an accessory is shown on the friend wearing it. */
+function giftArt(gift: Gift, seed: string): Grid {
+  const { creature, place } = generateDay(seed);
+  if (isWearable(gift)) return dressedGrid(creature, 'loves', gift);
+  return giftGrid(gift, creature, place, stumpLevel(yard));
+}
+
+/** A line for a gift that just arrived. */
+function giftLabelAfter(gift: Gift): string {
+  if (gift === 'upgrade') return `${UPGRADE_LABELS[STUMP_UPGRADES[stumpLevel(yard) - 1] ?? 'sign']} for the stump!`;
+  if (isWearable(gift)) return `A ${GIFT_LABELS[gift].toLowerCase()} to wear!`;
+  return `The ${GIFT_LABELS[gift].toLowerCase()} is in your yard.`;
+}
+
+async function pickGift(entry: JournalEntry, gift: Gift): Promise<void> {
+  // Today's keepsake lands in plain sight, just beside the stump; older gifts go round the edges.
+  const spot = entry.seed === puzzle.seed && guideRunning() ? clampSpot(144, 50) : defaultSpot(Object.keys(yard).length);
+  els.giftOffer.setAttribute('aria-busy', 'true');
+  for (const button of els.giftChoices.querySelectorAll('button')) button.disabled = true;
+  try {
+    const reply = await api('/gift', { method: 'POST', body: JSON.stringify({ seed: entry.seed, gift, ...spot }) });
+    const saved = isRecord(reply) && isRecord(reply.spot) ? readYard({ [entry.seed]: reply.spot })[entry.seed] : undefined;
+    yard[entry.seed] = saved ?? { gift, ...spot };
+    newGiftSeed = entry.seed;
+    const todays = entry.seed === puzzle.seed;
+    if (todays) setStatus(`${giftLabelAfter(gift)} Thank you, ${entry.nickname ?? 'friend'}!`);
+    sound.befriend();
+    haptic([10, 30, 10]);
+    renderHome(journalCache);
+    if (todays) {
+      setHomeDot(false);
+      guideMoved = true;
+      // A keepsake drops into the yard, picked up and ready to place; things to wear and upgrades are simply there.
+      if (isPlaceable(gift)) placeTodayGift(true);
+      else renderGuide(true);
+    }
+    // Bring the yard into view so the new keepsake is seen landing.
+    els.yard.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+  } catch (error) {
+    els.giftError.hidden = false;
+    els.giftError.textContent = error instanceof Error ? error.message : 'Could not keep that gift right now.';
+    for (const button of els.giftChoices.querySelectorAll('button')) button.disabled = false;
+  } finally {
+    els.giftOffer.removeAttribute('aria-busy');
+  }
+}
+
+/** Arrange: drag keepsakes around; Done saves where they stand. */
+function setArranging(on: boolean): void {
+  if (arranging === on) return;
+  arranging = on;
+  els.arrangeButton.textContent = on ? 'Done' : 'Arrange';
+  els.arrangeButton.setAttribute('aria-pressed', String(on));
+  els.yard.classList.toggle('is-arranging', on);
+  // Everything else stays exactly where it is: the gift waits, dimmed.
+  els.giftOffer.inert = on;
+  els.giftOffer.classList.toggle('is-resting', on);
+  homeScene?.setArranging(on);
+  if (!on) homeScene?.highlight(undefined);
+  els.homeCaption.textContent = on ? 'Drag a keepsake, then tap Done.' : 'Saved.';
+  if (on) els.home.focus({ preventScroll: true });
+  else {
+    void saveYard();
+    // Done after placing today's keepsake finishes that step of the guide.
+    if (currentStep(todayPlan())?.id === 'place') saveGuide(markDone(guideMemory, 'place'));
+  }
+  renderGuide();
+}
+
+async function saveYard(): Promise<void> {
+  if (movedKeepsakes.size === 0) return;
+  const moves = Object.fromEntries([...movedKeepsakes].flatMap((seed) => (yard[seed] ? [[seed, { x: yard[seed].x, y: yard[seed].y }]] : [])));
+  movedKeepsakes.clear();
+  try {
+    await api('/yard', { method: 'POST', body: JSON.stringify({ moves }) });
+  } catch {
+    els.homeCaption.textContent = 'Not saved. Tap Arrange, then Done, to retry.';
+    for (const seed of Object.keys(moves)) movedKeepsakes.add(seed);
+  }
 }
 
 /** A closer look at one journal card: big art, rarity and the day you met. */
 function aboutCard(entry: JournalEntry, creature: Creature, place: string): void {
-  const name = entry.nickname ?? creature.name;
+  const name = entry.nickname ?? capitalize(aKind(creature));
   const facts: [string, string][] = [
     [entry.befriended ? 'Befriended' : 'Spotted', `${shortDate(entry.date)}, ${place}`],
     ['Offers', entry.befriended ? `${entry.tries}/${triesFor(entry.seed)}` : `stayed hidden (${entry.tries}/${triesFor(entry.seed)})`],
     ['Nature', creature.temperament],
     ['Size', `${creature.size} cm`],
   ];
-  if (entry.nickname && entry.nickname !== creature.name) facts.push(['Field name', creature.name]);
-  if (entry.gold) facts.push(['Sub goal', '★ reached together that day']);
+  facts.unshift(['Kind', kindName(creature)]);
+  if (!entry.nickname) facts.splice(1, 0, ['Name', entry.seed === puzzle.seed ? `none yet, picked at ${arrivalLabel()}` : 'none stuck that day']);
+  if (entry.gold) facts.push(['Sub goal', 'reached together that day']);
   openDetail({
     kicker: entry.befriended ? 'FRIEND' : 'SPOTTED',
     title: name,
     rarity: creature.rarity,
-    art: gridCanvas(creatureGrid(creature, entry.befriended ? 'loves' : 'idle'), 5, name),
+    art: gridCanvas(dressedGrid(creature, entry.befriended ? 'loves' : 'idle', wornBy(entry.seed)), 5, name),
     ground: generateDay(entry.seed).place.ground,
     facts,
     lore: entry.befriended ? 'Lives in your home now. Tap it there to say hi.' : 'It peeked out, then slipped back inside. Maybe next time.',
@@ -1457,7 +3066,7 @@ function openPlace(progress: PlaceProgress, entries: readonly JournalEntry[]): v
   const friends = met.filter((entry) => entry.befriended).map((entry) => entry.nickname ?? generateDay(entry.seed).creature.name);
   const facts: [string, string][] = [
     ['Visits', String(progress.visits)],
-    ['Nooks', `${progress.nooks.length} of ${progress.place.hideouts.length}: ${progress.place.hideouts.map((nook) => `${progress.nooks.includes(nook) ? '✓' : '·'} ${NOOK_NAMES[nook]}`).join(', ')}`],
+    ['Nooks', `${progress.nooks.length} of ${progress.place.hideouts.length}: ${progress.place.hideouts.filter((nook) => progress.nooks.includes(nook)).map((nook) => NOOK_NAMES[nook]).join(', ') || 'none yet'}`],
     ['Friends', friends.length ? friends.join(', ') : 'none yet'],
   ];
   openDetail({
@@ -1508,27 +3117,49 @@ function shortDate(date: string): string {
   return name && day ? `${name} ${day}` : date;
 }
 
+/** What Home last drew, so a visit that changed nothing redraws nothing. */
+let journalDrawn = '';
+
+/**
+ * Home stays on screen while it refreshes: the last drawing stays put and
+ * the cards change only if the journal did. The very first visit shows a
+ * soft skeleton (three dashed cards) until the journal arrives.
+ */
 async function loadJournal(): Promise<void> {
-  els.journal.replaceChildren();
   els.journalBadge.hidden = true;
+  if (!journalDrawn && !els.journal.querySelector('.card-skeleton')) {
+    els.journal.replaceChildren(...[0, 1, 2].map(() => h('div', { className: 'card card-empty card-skeleton', attrs: { 'aria-hidden': 'true' } })));
+  }
+  if (journalDrawn) homeScene?.start();
   try {
     const entries = await fetchJournal();
+    const drawn = JSON.stringify([entries, welcomeEntries, yard, subGuide.length, arrivalLabel()]);
+    const fresh = drawn !== journalDrawn;
+    const first = !journalDrawn;
+    journalDrawn = drawn;
+    const cards = document.createDocumentFragment();
     const friends = entries.filter((entry) => entry.befriended).length;
-    const atlas = atlasSummary(entries);
-    els.countPlaces.textContent = `${atlas.visited}/${atlas.total} visited`;
-    els.countNooklings.textContent = entries.length ? `${friends} friends · ${entries.length - friends} spotted` : '';
+    // Welcome friends bring their places along, so a new atlas isn't empty.
+    const placed = [...entries, ...welcomeEntries.filter((entry) => !entries.some((own) => own.seed === entry.seed))];
+    const atlas = atlasSummary(placed);
+    els.countPlaces.textContent = `${atlas.visited}/${atlas.total}`;
+    els.countNooklings.textContent = friends ? String(friends) : '';
     renderRank(friends);
     renderHome(entries);
     els.atlasIntro.textContent = atlas.visited
-      ? `${atlas.explored} of ${atlas.total} fully explored. Find all 3 nooks in a place (the dots on its card) to earn its painted postcard.${atlas.visited < atlas.total ? ' Dashed cards are places you haven’t been to yet.' : ''}`
+      ? `${atlas.visited} of ${atlas.total} places visited, ${atlas.explored} explored. Find all 3 nooks in a place to turn it into a postcard.`
       : 'Each place you visit gets a postcard here.';
-    renderAtlas(els.atlas, entries, (place) => openPlace(place, entries));
-    els.journalIntro.textContent = entries.length
-      ? `${friends} befriended, ${entries.length - friends} spotted.${puzzle.streak > 1 ? ` ${puzzle.streak}-day streak.` : ''}${entries.some((entry) => entry.gold) ? ' ★ Gold cards: days the sub hit its goal together.' : ''}`
-      : 'Empty for now. Meet today’s nookling to add your first card.';
+    renderAtlas(els.atlas, placed, (place) => openPlace(place, placed));
+    renderHomeStats(friends, entries.length - friends);
+    const gold = entries.some((entry) => entry.gold);
+    els.journalIntro.hidden = entries.length > 0 && !gold;
+    els.journalIntro.classList.toggle('gold-legend', entries.length > 0);
+    els.journalIntro.replaceChildren(
+      ...(entries.length ? [goldChip(), 'Gold: the sub reached its goal together that day'] : ['Meet today’s nookling to add your first card.'])
+    );
     entries.forEach((entry, index) => {
       const { creature, place } = generateDay(entry.seed);
-      els.journal.append(
+      cards.append(
         h(
           'button',
           {
@@ -1538,30 +3169,48 @@ async function loadJournal(): Promise<void> {
             on: { click: () => aboutCard(entry, creature, place.name) },
           },
           [
-            gridCanvas(creatureGrid(creature, 'idle'), 2, entry.nickname ?? creature.name),
-            h('span', { className: 'card-name', text: entry.nickname ?? creature.name }),
+            gridCanvas(dressedGrid(creature, 'idle', wornBy(entry.seed)), 2, entry.nickname ?? creature.name),
+            h('span', { className: 'card-name', text: entry.nickname ?? capitalize(aKind(creature)) }),
             h('span', { className: 'card-meta' }, [
               h('span', { className: 'card-rarity', text: RARITY_LABELS[creature.rarity] }),
               h('span', { className: 'card-date', text: shortDate(entry.date) }),
             ]),
-            h('span', {
-              className: 'stamp',
-              text: entry.befriended ? 'FRIEND' : 'SPOTTED',
-              style: { 'animation-delay': `${Math.min(index, 8) * motion.stagger + motion.base}ms` },
-            }),
+            // Friends need no label; only a spotted card says so.
+            ...(entry.befriended
+              ? []
+              : [h('span', { className: 'stamp', text: 'SPOTTED', style: { 'animation-delay': `${Math.min(index, 8) * motion.stagger + motion.base}ms` } })]),
           ]
         )
       );
     });
-    renderGuide(entries);
+    // Welcome friends follow your own cards, stamped so they never pass for yours.
+    for (const entry of welcomeEntries) {
+      const { creature, place } = generateDay(entry.seed);
+      cards.append(
+        h('div', { className: `card card-welcome card-${creature.rarity}`, style: { '--card-ground': place.ground }, attrs: { 'data-rarity': creature.rarity } }, [
+          gridCanvas(dressedGrid(creature, 'idle', wornBy(entry.seed)), 2, creature.name),
+          h('span', { className: 'card-name', text: capitalize(aKind(creature)) }),
+          h('span', { className: 'card-meta' }, [h('span', { className: 'card-date', text: 'Welcome friend' })]),
+          h('span', { className: 'stamp', text: 'WELCOME' }),
+        ])
+      );
+    }
+    renderFieldGuide(entries);
     // One open slot says when the next card can arrive.
-    els.journal.append(
+    cards.append(
       h('div', { className: 'card card-empty' }, [
         h('span', { className: 'card-name', text: '?' }),
-        h('span', { className: 'card-meta', text: `Next nookling at ${arrivalLabel()}` }),
+        h('span', { className: 'card-meta', text: `Next nookling at ${arrivalLabel().replace(' ', '\u00a0')}` }),
       ])
     );
+    if (fresh) {
+      // Only the first drawing sticks its cards on one by one; a refresh swaps them quietly.
+      els.journal.classList.toggle('is-refresh', !first);
+      els.journal.replaceChildren(cards);
+    }
   } catch (error) {
+    journalDrawn = '';
+    els.journal.replaceChildren();
     renderHome([]);
     els.homeCaption.textContent = 'Your friends are safe. Tap Home again to call them back.';
     els.journalIntro.textContent = `${error instanceof Error ? error.message : 'Could not open your home.'} Tap Home again to retry.`;
@@ -1592,27 +3241,70 @@ function setupNoteForm(): void {
   $<HTMLButtonElement>('#note-cancel').addEventListener('click', () => toggleNoteForm(false));
   els.flairToggle.addEventListener('click', () => void toggleFlair());
 
-  els.noteForm.addEventListener('submit', async (event) => {
+  els.noteForm.addEventListener('submit', (event) => {
     event.preventDefault();
-    try {
-      const draft = readNoteDraft();
-      const reply = await api('/notes', { method: 'POST', body: JSON.stringify(draft) });
-      puzzle.noteLeft = true;
-      myTip = renderNote(draft, slots());
-      toggleNoteForm(false);
-      setStatus(
-        isRecord(reply) && reply.merged === true
-          ? 'Someone already left that tip, so you gave it a ♥. It rises for the next visitor.'
-          : isRecord(reply) && reply.inReply === true
-            ? 'Your tip is up for the next visitor. It also rides along, behind a spoiler, when you share your result.'
-            : 'Your tip is up for the next visitor.'
-      );
-      renderResult();
-    } catch (error) {
-      setStatus(error instanceof Error ? error.message : 'Could not pin that note.');
-    }
+    void postNote(readNoteDraft());
   });
+  $<HTMLButtonElement>('#note-own').addEventListener('click', () => toggleNoteForm(true));
 }
+
+/** Post a tip (a one-tap suggestion or the builder's draft) for the next visitor. */
+async function postNote(draft: NoteDraft, chip?: HTMLButtonElement): Promise<void> {
+  const chips = [...document.querySelectorAll<HTMLButtonElement>('#tip-chips button')];
+  chips.forEach((button) => (button.disabled = true));
+  chip?.classList.add('is-mine');
+  try {
+    const reply = await api('/notes', { method: 'POST', body: JSON.stringify(draft) });
+    puzzle.noteLeft = true;
+    myTip = renderNote(draft, slots());
+    toggleNoteForm(false);
+    // The step's own box takes the stamp, not a badge on the fold's corner.
+    replay($('#more-help .fold-check'), 'is-stamped');
+    setStatus(
+      isRecord(reply) && reply.merged === true
+        ? 'Someone already left that tip, so you gave it a ♥. It rises for the next player.'
+        : isRecord(reply) && reply.inReply === true
+          ? 'Your tip is up for the next player. It also rides along, behind a spoiler, when you share your result.'
+          : 'Your tip is up for the next player.'
+    );
+    renderResult();
+  } catch (error) {
+    chips.forEach((button) => (button.disabled = false));
+    chip?.classList.remove('is-mine');
+    setStatus(error instanceof Error ? error.message : 'Could not pin that note.');
+  }
+}
+
+/**
+ * Leave a tip in one tap: up to three honest tips from this player's own
+ * offers (tipSuggestions). "Write your own" opens the full builder.
+ */
+function renderTipChips(): void {
+  const building = !els.noteForm.hidden;
+  const tips = puzzle.noteLeft ? [] : tipSuggestions(game.rows, slots());
+  const offer = !puzzle.noteLeft && !building && tips.length > 0;
+  $('#tip-copy').hidden = !offer;
+  $('#tip-chips').hidden = !offer;
+  $('#note-own').hidden = !offer;
+  els.noteButton.hidden = building || offer;
+  if (!offer) return;
+  $('#tip-chips').replaceChildren(
+    ...tips.map((tip) => {
+      const text = renderNote(tip, slots());
+      const chip = h(
+        'button',
+        { className: 'name-chip tip-chip', attrs: { type: 'button', 'aria-label': `Post tip: ${text}` } },
+        [
+          ...(tip.lure ? [h('span', { className: 'tip-chip-icon', attrs: { 'aria-hidden': 'true' } }, [gridCanvas(lureGrid(tip.lure), 2, '')])] : []),
+          h('strong', { text }),
+        ]
+      );
+      chip.addEventListener('click', () => void postNote(tip, chip));
+      return chip;
+    })
+  );
+}
+
 /**
  * Tips only offer what this player saw: a lure shows up for a template only
  * if one of their own offers backs it (see noteIsBacked).
@@ -1655,6 +3347,7 @@ function updateNoteForm(): void {
 function toggleNoteForm(open: boolean): void {
   els.noteForm.hidden = !open;
   els.noteButton.hidden = open;
+  renderTipChips();
   if (open) {
     updateNoteForm();
     // Start on the most useful tip this player can honestly give.
@@ -1700,23 +3393,69 @@ async function share(): Promise<void> {
 /* Tabs and startup                                                    */
 /* ------------------------------------------------------------------ */
 
-type TabName = 'play' | 'notes' | 'journal';
-const TABS: readonly TabName[] = ['play', 'notes', 'journal'];
+type TabName = 'play' | 'journal';
+const TABS: readonly TabName[] = ['play', 'journal'];
+type ViewName = 'friends' | 'guide' | 'places';
+const VIEWS: readonly ViewName[] = ['friends', 'guide', 'places'];
+
+/** Home's three collections, one at a time. */
+function showView(name: ViewName): void {
+  for (const view of VIEWS) {
+    $(`#seg-${view}`).setAttribute('aria-selected', String(view === name));
+    $(`#view-${view}`).hidden = view !== name;
+  }
+}
+
+/** Same test as the side-by-side layout in game.css. */
+const wideLayout = window.matchMedia('(min-width: 640px) and (min-aspect-ratio: 1/1)');
+/** Where the yard sits in the Home panel, so it can go back there. */
+const homeStageSpot = document.createComment('home stage');
+
+/**
+ * Side by side, the big stage shows your home while Home is open, so the
+ * yard is large enough to decorate. Stacked, the yard stays in the panel.
+ */
+function placeHomeStage(): void {
+  const inStage = wideLayout.matches && !$('#panel-journal').hidden;
+  if (!homeStageSpot.parentNode) els.homeStage.before(homeStageSpot);
+  const stage = $('.stage');
+  if (inStage && els.homeStage.parentElement !== stage) $('#status').before(els.homeStage);
+  if (!inStage && els.homeStage.parentElement === stage) homeStageSpot.after(els.homeStage);
+  stage.classList.toggle('is-home', inStage);
+  // The meadow's own green fills the window around the yard.
+  stage.style.setProperty('--home-ground', PLACES[0]?.ground ?? 'transparent');
+  els.placeName.textContent = inStage ? 'Your home' : placeLabel;
+}
+
+let placeLabel = '';
 
 function showTab(name: TabName): void {
+  // Home is yours once you sign in.
+  if (name === 'journal' && isGuest()) {
+    signIn();
+    return;
+  }
   for (const tab of TABS) {
     $(`#tab-${tab}`).setAttribute('aria-selected', String(tab === name));
     $(`#panel-${tab}`).hidden = tab !== name;
   }
-  if (name === 'notes') void loadNotes();
-  if (name === 'journal') void loadJournal();
-  else homeScene?.stop();
+  placeHomeStage();
+  if (name === 'journal') journalReady = loadJournal();
+  else {
+    setArranging(false);
+    homeScene?.stop();
+  }
+  renderGuide(true);
+  if (name === 'journal') void journalReady.then(() => renderGuide());
 }
 
-/** Desktop shortcuts: 1-7 (1-8 on Wild Saturday) pick lures, Backspace takes the last one back, Enter offers. */
+/** Resolves once Home has drawn, so the guide can point into it. */
+let journalReady: Promise<void> = Promise.resolve();
+
+/** Desktop shortcuts: 1-8 pick lures, Backspace takes the last one back, Enter offers. */
 function onKey(event: KeyboardEvent): void {
   if (event.metaKey || event.ctrlKey || event.altKey) return;
-  if (els.intro.open || els.reveal.open || $('#panel-play').hidden) return;
+  if (els.intro.open || $('#panel-play').hidden) return;
   if (event.target instanceof HTMLSelectElement || event.target instanceof HTMLInputElement) return;
   const index = Number(event.key) - 1;
   const lure = luresFor(puzzle.seed)[index];
@@ -1750,8 +3489,57 @@ function bindControls(): void {
       // Not in an expanded Reddit view (e.g. the preview); nothing to close.
     }
   });
+  watchPageScroll();
   $('#intro-close').addEventListener('click', closeIntro);
-  $('#reveal-x').addEventListener('click', closeReveal);
+  $('#finish-x').addEventListener('click', closeFinish);
+  $('#finish-close').addEventListener('click', closeFinish);
+  $('#result-gift').addEventListener('click', () => openGift());
+  $('#finish-gift').addEventListener('click', (event) => {
+    const button = event.currentTarget as HTMLButtonElement;
+    if (isVisitor()) goVisitor(Number(button.dataset.visitor ?? 0));
+    else if (isGuest()) signIn();
+    else openGift();
+  });
+  $('#visitor-go').addEventListener('click', () => goVisitor(isVisitor() ? 2 : nextVisitor() || 1));
+  $('#home-visitor-go').addEventListener('click', () => goVisitor(nextVisitor() || 1));
+  for (const id of ['#visitor-back', '#visitor-leave']) $(id).addEventListener('click', () => goVisitor(0));
+  $('#guest-sign-in').addEventListener('click', signIn);
+  // One bubble, two guides: the first round's coach while you play, the day's guide after.
+  onBuddy({
+    go: () => {
+      if (!coaching()) goGuide();
+    },
+    later: () => (coaching() ? endCoach() : laterGuide()),
+  });
+  for (const id of ['#finale-x', '#finale-close']) $(id).addEventListener('click', closeFinale);
+  $('#finale-visitor').addEventListener('click', () => {
+    closeFinale();
+    goVisitor(nextVisitor() || 1);
+  });
+  $('#finale-home').addEventListener('click', () => {
+    closeFinale();
+    if (!$('#result-gift').hidden) {
+      openGift();
+      return;
+    }
+    showTab('journal');
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  });
+  els.finale.addEventListener('click', (event) => {
+    if (event.target === els.finale) closeFinale();
+  });
+  // The guide waits behind the end-of-day window, and starts when it closes.
+  els.finish.addEventListener('close', () => renderGuide(true));
+  // Opening or closing a step's fold changes what the guide points at.
+  for (const id of ['#fold-name', '#place-vote', '#more-help']) $(id).addEventListener('toggle', () => renderGuide());
+  $('#finish-share').addEventListener('click', () => {
+    closeFinish();
+    void share();
+  });
+  // Tap outside the window to close it, like the other dialogs.
+  els.finish.addEventListener('click', (event) => {
+    if (event.target === els.finish) closeFinish();
+  });
   const detail = $<HTMLDialogElement>('#detail');
   for (const id of ['#detail-x', '#detail-close']) $(id).addEventListener('click', () => detail.close());
   // A tap on the dimmed backdrop closes it too.
@@ -1775,12 +3563,12 @@ function bindControls(): void {
     paintSound();
     sound.tap();
   });
-  // The lures lying in the scene were left by earlier visitors; say so once if tapped.
+  // Tapping the scene does nothing by itself; say once where to start.
   let sceneHintShown = false;
   els.scene.addEventListener('click', () => {
-    if (busy || game.finished || sceneHintShown) return;
+    if (busy || game.finished || sceneHintShown || game.rows.length) return;
     sceneHintShown = true;
-    setStatus('Those lures were left by earlier visitors. Pick yours from the basket below.');
+    setStatus(`Pick ${slots()} lures below, then tap Offer.`);
   });
   // Impatient? A tap anywhere while the nookling reacts shows the rest at once.
   document.addEventListener('pointerdown', () => {
@@ -1798,6 +3586,8 @@ function bindControls(): void {
     event.preventDefault();
     void suggestName(els.nameInput.value);
   });
+  els.arrangeButton.addEventListener('click', () => setArranging(!arranging));
+  wideLayout.addEventListener('change', placeHomeStage);
   els.homeButton.addEventListener('click', () => {
     showTab('journal');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1807,12 +3597,15 @@ function bindControls(): void {
     journeys.helpOpened();
     showIntro();
   });
-  $('#intro-start').addEventListener('click', closeIntro);
+  $('#intro-start').addEventListener('click', advanceIntro);
+  $('#intro-back').addEventListener('click', () => introPage(1));
   els.intro.addEventListener('cancel', closeIntro);
-  els.revealClose.addEventListener('click', closeReveal);
-  $('#reveal-share').addEventListener('click', () => void share().then(renderRevealShare));
-  els.reveal.addEventListener('cancel', closeReveal);
   for (const tab of TABS) $(`#tab-${tab}`).addEventListener('click', () => showTab(tab));
+  for (const view of VIEWS) $(`#seg-${view}`).addEventListener('click', () => showView(view));
+  // Tips load when you open them, so a stuck player asks for help, not the other way round.
+  $<HTMLDetailsElement>('#tips').addEventListener('toggle', (event) => {
+    if (event.target instanceof HTMLDetailsElement && event.target.open) void loadNotes();
+  });
   setupNoteForm();
 }
 
@@ -1822,12 +3615,22 @@ async function start(): Promise<void> {
     if (!isPuzzle(reply)) throw new Error('The woods answered in riddles. Reload to try again.');
     puzzle = reply;
     game = reply.game;
+    document.body.classList.toggle('is-guest', isGuest());
+    document.body.classList.toggle('is-visitor', isVisitor());
+    if (!isGuest()) forgetGuest();
+    forgetAfterReset(reply.reset, reply.seed);
     today = generateDay(puzzle.seed);
     const { creature, place, hideout } = today;
     applyTheme(place, creature);
-    els.placeName.textContent = seedDate(puzzle.seed) ? place.name : `Practice · ${place.name}`;
+    placeLabel = seedDate(puzzle.seed) || puzzle.visitor ? place.name : `Practice · ${place.name}`;
+    els.placeName.textContent = placeLabel;
+    if (puzzle.visitor) {
+      $('#visitor-bar').hidden = false;
+      $('#visitor-label').textContent = `Practice ${puzzle.visitor} of ${VISITORS_PER_DAY} · just for fun`;
+      $('#tips').hidden = true;
+    }
     els.scene.setAttribute('aria-label', `A nookling hiding in ${HIDEOUT_LABELS[hideout]}, ${place.name}`);
-    scene = new Scene(els.scene, puzzle.seed, today, puzzle.hedge);
+    scene = new Scene(els.scene, puzzle.seed, today);
     scene.setReveal(game.finished ? 3 : trustLevel(), true);
     if (game.befriended) scene.setBefriended(true);
     bindControls();
@@ -1836,23 +3639,33 @@ async function start(): Promise<void> {
     renderTwist();
     renderAll();
 
-    const visitors = puzzle.stats.players;
     const twist = twistFor(puzzle.seed);
-    if (game.befriended) setStatus(`${todayName()} is your friend. A new one arrives at ${arrivalLabel()}.`);
-    else if (game.finished) setStatus(`${todayName()} is hiding again. A new one arrives at ${arrivalLabel()}.`);
-    else if (game.rows.length) setStatus(`${todayName()} is still watching you. ${maxTries() - game.rows.length} offers left.`);
+    if (puzzle.visitor && !game.finished) {
+      // A visitor skips the welcome and the coach: one plain line says what it is.
+      const rule = twist !== 'none' ? ` ${TWISTS[twist].short}` : '';
+      setStatus(game.rows.length ? `${TodayName()} is still peeking at you.` : `Practice round!${rule} Pick ${slots()} lures.`);
+    } else if (puzzle.visitor) {
+      setStatus(game.befriended ? `${TodayName()} waves hello! Visitors don't stay.` : `${TodayName()} wandered off.`);
+    } else if (game.finished) {
+      // A finished day says what's next in the one line always on screen, visitors included.
+      const done = game.befriended ? `${TodayName()} is your friend.` : `${TodayName()} is hiding again.`;
+      if ((!isGuest() && guideRunning()) || !nextVisitor()) setStatus(`${done} A new one arrives at ${arrivalLabel()}.`);
+      else {
+        setStatus(`${done} Want to play again? ${nextVisitor() === 2 ? 'One more practice round is' : 'Two practice rounds are'} waiting.`);
+        els.status.append(' ', ...visitorLink().slice(1));
+      }
+    }
+    else if (game.rows.length) setStatus(`${TodayName()} is still watching you.`);
     else {
-      // One opening line: what's special today, where the sub sent you, and
-      // what the faded lures are. Plain days also carry yesterday's name.
+      // One short line, so the scene keeps its room: what's there, then what
+      // to do. The sub's pick, visitors and yesterday's name live on the feed
+      // card and in the result instead.
       const opener = specialDay(puzzle.seed)
-        ? `A ${specialPhrase(puzzle.seed) ?? ''} is hiding today, and it's legendary.${twist !== 'none' ? ` ${TWISTS[twist].name}: ${TWISTS[twist].short}` : ''}`
+        ? `A legendary ${specialPhrase(puzzle.seed) ?? 'nookling'} is hiding!`
         : twist !== 'none'
-          ? `${TWISTS[twist].name}! ${TWISTS[twist].short}`
+          ? `${TWISTS[twist].name}: ${TWISTS[twist].short}`
           : `Something is hiding in ${HIDEOUT_LABELS[hideout]}.`;
-      const sent = pickedPlace(puzzle.seed) ? ` The sub voted you to the ${place.name.toLowerCase()}.` : '';
-      const ghosts = visitors ? ` The faded lures are what ${visitors} visitors tried.` : ' You are the first visitor today!';
-      const named = puzzle.yesterday && twist === 'none' && !specialDay(puzzle.seed) ? ` Yesterday's ${puzzle.yesterday.species} is now ${puzzle.yesterday.name}.` : '';
-      setStatus(`${opener}${sent}${ghosts}${named}`);
+      setStatus(`${opener} Pick ${slots()} lures.`);
     }
 
     // Twist days reopen the how-to once, so the changed rule is never a surprise.
@@ -1864,17 +3677,33 @@ async function start(): Promise<void> {
     } catch {
       // Private mode: the badge and status still say it.
     }
-    if ((!hasSeenIntro() || !twistSeen) && !game.finished) showIntro();
+    // A first visit opens with the two-card welcome, then the nookling coaches
+    // one round by playing. Returning players get How to play once on twist
+    // days, so the changed rule is never a surprise.
+    coachFirst = !puzzle.visitor && !hasSeenIntro() && !game.finished && game.rows.length === 0;
+    if (puzzle.visitor) twistSeen = true;
+    if (coachFirst) {
+      coachAfterIntro = true;
+      showIntro();
+    } else if (!twistSeen && !game.finished) showIntro();
     journeys.appReady();
     if (!game.finished) journeys.start();
   } catch (error) {
+    // A visitor that can't come (today's round isn't done, or the day turned):
+    // quietly go back to today's nookling instead.
+    if (visitorRound) {
+      visitorRound = 0;
+      goVisitor(0);
+      return;
+    }
     // Still show today's place behind one clear retry, not an empty game.
     document.body.classList.add('is-offline');
     try {
       const fallback = generateDay(getUtcDate());
       applyTheme(fallback.place, fallback.creature);
-      els.placeName.textContent = fallback.place.name;
-      scene = new Scene(els.scene, getUtcDate(), fallback, emptyHedge());
+      placeLabel = fallback.place.name;
+      els.placeName.textContent = placeLabel;
+      scene = new Scene(els.scene, getUtcDate(), fallback);
     } catch {
       // The retry below is enough.
     }

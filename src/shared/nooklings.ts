@@ -7,6 +7,7 @@
  *   random.ts    seeded randomness
  *   api.ts       request and response shapes
  *   atlas.ts     the places collection (visited places, nooks found)
+ *   roster.ts    the cast: fifty hand-designed nooklings
  */
 export * from './rules';
 export * from './day';
@@ -15,3 +16,5 @@ export * from './random';
 export * from './api';
 export * from './atlas';
 export * from './naming';
+export * from './gifts';
+export * from './roster';

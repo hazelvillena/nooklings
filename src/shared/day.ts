@@ -1,5 +1,7 @@
-import { BODIES, CREATURE_PALETTES, CROWNS, EYES, PATTERNS, PLACES, TAILS, type Body, type Crown, type CreaturePalette, type Eyes, type Hideout, type Pattern, type Place, type Tail } from './palettes';
+import { CREATURE_PALETTES, PLACES, type Body, type Crown, type CreaturePalette, type Eyes, type Feature, type Hideout, type Mouth, type Pattern, type Place, type Tail } from './palettes';
+import { CAST, type CastMember } from './roster';
 import { createRandom, hashString, pick, shuffled } from './random';
+import { visitorDate, visitorNumber } from './rules';
 
 /**
  * The daily content engine. A seed (the UTC date for daily posts) decides the
@@ -12,10 +14,14 @@ export type Creature = {
   crown: Crown;
   pattern: Pattern;
   eyes: Eyes;
+  mouth: Mouth;
+  features: readonly Feature[];
   tail: Tail;
   palette: CreaturePalette;
   /** Small per-creature shape variation, 0..1. */
   plumpness: number;
+  /** How big it is drawn, from 0.7 (a pebble) to 1.2 (a gentle giant). */
+  scale: number;
   name: string;
   temperament: string;
   rarity: Rarity;
@@ -35,46 +41,84 @@ export const RARITY_LABELS: Record<Rarity, string> = {
   legendary: 'Legendary',
 };
 
-function rollRarity(roll: number): Rarity {
-  if (roll < 0.03) return 'legendary';
-  if (roll < 0.15) return 'rare';
-  if (roll < 0.45) return 'uncommon';
-  return 'common';
-}
 
 export type Day = { creature: Creature; place: Place; hideout: Hideout };
 
-const NAME_STARTS = ['Pip', 'Bram', 'Moss', 'Tum', 'Fen', 'Wick', 'Dew', 'Nib', 'Clo', 'Bur', 'Grub', 'Sor', 'Thorn', 'Rok', 'Flint', 'Bog', 'Quin', 'Mur', 'Tansy', 'Loam', 'Fern', 'Hob', 'Skib', 'Wren'];
-const fieldName = (start: string, end: string): string => `${start}${end}`.replace(/(.)\1\1/g, '$1$1');
-
-/** True for any name the field guide could give a nookling, like "Bramble". */
+/** True for any name the field guide gives a nookling, like "Bramble". */
 export function isFieldName(name: string): boolean {
   const lower = name.toLowerCase();
-  return NAME_STARTS.some((start) => NAME_ENDS.some((end) => fieldName(start, end).toLowerCase() === lower));
+  return CAST.some((member) => member.name.toLowerCase() === lower);
 }
 
+/** Days since the cast's first day: 2026-12-07 is Dimple. */
+const CAST_EPOCH = Math.floor(Date.parse('2026-12-07T00:00:00Z') / 86_400_000);
+
+/** Old cast names that saved seeds may still carry. */
+const RENAMED: Readonly<Record<string, string>> = { Pipkin: 'Dimple' };
+
 /**
- * Every field name in one fixed shuffled order. Daily posts walk through it a
- * day at a time, so no name comes back until all of them have been used.
+ * The field name is a kind of nookling, not a name: "a tumble", like "a
+ * robin". The sub gives each visitor its own name in the comments.
  */
-let nameOrder: string[] | undefined;
-function dailyName(day: number): string {
-  nameOrder ??= shuffled(createRandom(hashString('field-names')), [...new Set(NAME_STARTS.flatMap((start) => NAME_ENDS.map((end) => fieldName(start, end))))]);
-  return nameOrder[((day % nameOrder.length) + nameOrder.length) % nameOrder.length] ?? 'Mossling';
+export function kindName(creature: Pick<Creature, 'name'>): string {
+  return creature.name.toLowerCase();
+}
+
+/** "a tumble", "an oakling": the kind with its article, mid-sentence. */
+export function aKind(creature: Pick<Creature, 'name'>): string {
+  const kind = kindName(creature);
+  return `${/^[aeiou]/.test(kind) ? 'an' : 'a'} ${kind}`;
+}
+
+/** "Pip the tumble" once named, otherwise "the tumble". */
+export function theNookling(creature: Pick<Creature, 'name'>, nickname?: string): string {
+  return nickname ? nickname : `the ${kindName(creature)}`;
+}
+
+/** First letter up, for the start of a sentence. */
+export function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /**
- * Special dates bring a special visitor: always legendary, and named on the
+ * Today's cast member. Daily posts walk the cast in order, one a day, so all
+ * fifty visit before anyone comes back; practice seeds pick one by hash,
+ * and a "cast:Name" seed picks that one.
+ */
+export function castMember(seed: string): CastMember {
+  // "cast:Dimple" asks for one nookling by name (the welcome friends use it).
+  // Renamed nooklings keep answering to their old seed, which yards store.
+  const wanted = seed.startsWith('cast:') ? (RENAMED[seed.slice(5)] ?? seed.slice(5)) : undefined;
+  const named = wanted ? CAST.find((member) => member.name === wanted) : undefined;
+  if (named) return named;
+  // A visitor comes from far along the cast: never today's nookling, nor one
+  // due in the next few weeks (ADR 0038).
+  const visitorDay = visitorDate(seed);
+  if (visitorDay) {
+    const base = (dayNumber(visitorDay) ?? 0) - CAST_EPOCH;
+    const offset = 20 + 9 * (visitorNumber(seed) ?? 1);
+    const length = CAST.length;
+    return CAST[(((base + offset) % length) + length) % length] ?? (CAST[0] as CastMember);
+  }
+  const day = dayNumber(seed);
+  // A second edition skips ahead in the cast, clear of tomorrow and the visitors.
+  const index = day === undefined ? hashString(`cast:${seed}`) : day - CAST_EPOCH + 13 * (seedEdition(seed) - 1);
+  const length = CAST.length;
+  return CAST[((index % length) + length) % length] ?? (CAST[0] as CastMember);
+}
+
+/**
+ * Special dates bring a holiday nookling: always legendary, and named on the
  * feed card and in the game, so holidays feel like an occasion.
  */
 export const SPECIAL_DAYS: Readonly<Record<string, string>> = {
-  '01-01': 'New Year visitor',
-  '02-14': 'Valentine visitor',
-  '04-01': 'Trickster visitor',
-  '10-31': 'Halloween visitor',
-  '12-24': 'Winter Eve visitor',
-  '12-25': 'Winter visitor',
-  '12-31': 'Last visitor of the year',
+  '01-01': 'New Year nookling',
+  '02-14': 'Valentine nookling',
+  '04-01': 'Trickster nookling',
+  '10-31': 'Halloween nookling',
+  '12-24': 'Winter Eve nookling',
+  '12-25': 'Winter nookling',
+  '12-31': 'Last nookling of the year',
 };
 
 /** Each holiday visitor's scarf: stripe color, then trim color. */
@@ -99,10 +143,10 @@ function snowedIn(place: Place): Place {
   return { ...place, ground: '#e6eef0', groundDots: '#cbd9df', path: '#f7fafb', flower: '#d23b3b', flowerCenter: '#2e6b3c', waterColor: '#bcdcea' };
 }
 
-/** "a Halloween visitor", "a winter eve visitor": the special visitor mid-sentence. */
+/** "a Halloween nookling", "a winter eve nookling": the holiday nookling mid-sentence. */
 export function specialPhrase(seed: string): string | undefined {
   const name = specialDay(seed);
-  // "Winter Eve visitor" reads "a winter eve visitor" mid-sentence.
+  // "Winter Eve nookling" reads "a winter eve nookling" mid-sentence.
   return name?.replace(/^(Winter Eve|Winter|Last)\b/, (words) => words.toLowerCase());
 }
 
@@ -112,27 +156,21 @@ export function specialDay(seed: string): string | undefined {
   return date ? SPECIAL_DAYS[date.slice(5)] : undefined;
 }
 
-const NAME_ENDS = ['wort', 'ling', 'kin', 'bun', 'pod', 'let', 'nub', 'ble', 'nook', 'puff', 'tusk', 'mop', 'snout', 'bark', 'whisk', 'tuft', 'drop', 'paw'];
-const TEMPERAMENTS = [
-  'bold and nosy',
-  'a fearless explorer',
-  'grumpy until fed',
-  'shy but greedy',
-  'very curious',
-  'sleepy',
-  'a little vain',
-  'easily startled',
-  'fond of puddles',
-  'picky',
-  'friendly once fed',
-];
-
 /**
  * Daily seeds are the date, YYYY-MM-DD. When the sub picked the place in the
  * comments, the seed carries it: YYYY-MM-DD@mossy-ruins. Practice seeds are
  * anything else.
  */
-const DAILY_SEED = /^(\d{4}-\d{2}-\d{2})(?:@([a-z-]+))?$/;
+const DAILY_SEED = /^(\d{4}-\d{2}-\d{2})(?:@([a-z-]+))?(?:~([2-9]))?$/;
+
+/**
+ * A second edition of a day ("2026-12-07~2"): a fresh nookling, place and
+ * answer on the same date. Used once, when the clock change (ADR 0034) made
+ * Dec 7 last two days. Every other seed is edition 1.
+ */
+export function seedEdition(seed: string): number {
+  return Number(DAILY_SEED.exec(seed)?.[3] ?? 1);
+}
 
 /** The date part of a daily seed; undefined for practice seeds. */
 export function seedDate(seed: string): string | undefined {
@@ -186,44 +224,62 @@ export function rotation<T>(list: readonly T[], salt: string, day: number): T {
 /** Same seed, same nookling and place, on every device and on the server. */
 export function generateDay(seed: string): Day {
   // The sub's place pick changes the place only, never the nookling.
-  const random = createRandom(hashString(`look:${seedDate(seed) ?? seed}`));
+  const edition = seedEdition(seed);
+  const random = createRandom(hashString(`look:${seedDate(seed) ?? seed}${edition > 1 ? `~${edition}` : ''}`));
   const day = dayNumber(seed);
-  const rolledBody = pick(random, BODIES);
-  const rolledCrown = pick(random, CROWNS);
+  const member = castMember(seed);
+  // The look comes from the cast now, but the same draws are still taken from
+  // the seed's stream, so every earlier day keeps its place and hiding spot.
+  const skip = (count: number): void => {
+    for (let index = 0; index < count; index += 1) random();
+  };
+  skip(4);
+  const plumpness = random();
+  skip(5);
   const creature: Creature = {
-    // Daily posts rotate body and crown so neighbors never look alike.
-    body: day === undefined ? rolledBody : rotation(BODIES, 'body', day),
-    crown: day === undefined ? rolledCrown : rotation(CROWNS, 'crown', day),
-    pattern: pick(random, PATTERNS),
-    eyes: pick(random, EYES),
-    // Tails roll on their own stream so adding parts never reshuffles the rest.
-    tail: pick(createRandom(hashString(`tail:${seedDate(seed) ?? seed}`)), TAILS),
-    palette: CREATURE_PALETTES[0] ?? fallbackPalette(),
-    plumpness: random(),
-    // Daily posts walk through every field name before any repeats.
-    name: ((rolled) => (day === undefined ? rolled : dailyName(day)))(fieldName(pick(random, NAME_STARTS), pick(random, NAME_ENDS))),
-    temperament: pick(random, TEMPERAMENTS),
-    rarity: ((rolled) => (specialDay(seed) ? 'legendary' : rolled))(rollRarity(random())),
-    size: 8 + Math.round(random() * 14),
+    body: member.body,
+    crown: member.crown,
+    pattern: member.pattern,
+    eyes: member.eyes,
+    mouth: member.mouth,
+    features: member.features,
+    tail: member.tail,
+    palette: member.palette,
+    plumpness,
+    scale: member.scale,
+    name: member.name,
+    temperament: member.nature,
+    rarity: specialDay(seed) ? 'legendary' : member.rarity,
+    size: member.size,
   };
   const rolledPlace = pick(random, PLACES);
-  const usual = pickedPlace(seed) ?? (day === undefined ? rolledPlace : rotation(PLACES, 'place', day));
+  const usual = pickedPlace(seed) ?? (day === undefined ? rolledPlace : rotation(PLACES, 'place', day + 6 * (edition - 1)));
   const place = isSnowDay(seed) ? snowedIn(usual) : usual;
   const scarf = HOLIDAY_SCARVES[seedDate(seed)?.slice(5) ?? ''];
   if (scarf) creature.scarf = scarf;
-  // Pick a body color that stands out from the hedge, so the nookling never
-  // blends in. Palettes are tried in a seeded order; the most distant wins.
+  // Each nookling keeps its own colors, unless they would blend into this
+  // place's hedge: then it borrows the body color that stands out most.
   const candidates = shuffled(random, CREATURE_PALETTES);
-  creature.palette = candidates.reduce((best, palette) =>
-    colorDistance(palette.base, place.hedge) > colorDistance(best.base, place.hedge) * 1.35 ? palette : best
-  , candidates[0] ?? fallbackPalette());
+  if (colorDistance(creature.palette.base, place.hedge) < 130) {
+    creature.palette = candidates.reduce((best, palette) =>
+      colorDistance(palette.base, place.hedge) > colorDistance(best.base, place.hedge) ? palette : best
+    , candidates[0] ?? fallbackPalette());
+  }
   const hideout = pick(random, place.hideouts);
   return { creature, place, hideout };
 }
 
-/** When the next nookling arrives: the next 00:00 UTC. */
+/**
+ * A new nookling arrives at 12:00 UTC: 7 AM in New York (8 AM in summer),
+ * 4 AM in Los Angeles, noon in London. Morning in the Americas, so people
+ * can play it with their coffee. The scheduler in devvit.json matches it.
+ */
+export const ARRIVAL_UTC_HOUR = 12;
+
+/** When the next nookling arrives: the next 12:00 UTC. */
 export function nextArrival(now = new Date()): Date {
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
+  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), ARRIVAL_UTC_HOUR);
+  return new Date(now.getTime() >= today ? today + 86_400_000 : today);
 }
 
 /** That time on the player's own clock, e.g. "7 PM" (8 PM in summer in New York). */
@@ -232,9 +288,16 @@ export function arrivalLabel(now = new Date()): string {
   return at.toLocaleTimeString([], at.getMinutes() ? { hour: 'numeric', minute: '2-digit' } : { hour: 'numeric' });
 }
 
-/** UTC calendar date, YYYY-MM-DD. One puzzle per UTC day. */
+/**
+ * The puzzle day, YYYY-MM-DD. A day starts at 12:00 UTC on that date, when
+ * its nookling arrives (7 AM in New York), and runs until the next arrival:
+ * it is the UTC date 12 hours earlier. So a post's date, its weekday twist
+ * and any holiday visitor match the local calendar in the Americas and
+ * Europe. (Before Dec 7, 2026 the day ran 12 hours ahead instead; the
+ * switch made Dec 7 last two days, once.)
+ */
 export function getUtcDate(date = new Date()): string {
-  return date.toISOString().slice(0, 10);
+  return new Date(date.getTime() - ARRIVAL_UTC_HOUR * 3_600_000).toISOString().slice(0, 10);
 }
 
 function fallbackPalette(): CreaturePalette {

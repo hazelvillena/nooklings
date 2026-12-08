@@ -8,7 +8,9 @@ Everything about how Nooklings is designed and built. Keep it current: update th
 | [game-design.md](game-design.md) | The daily loop, rules, rewards and community mechanics |
 | [architecture.md](architecture.md) | Code map, data flow, Redis keys, API |
 | [design-system.md](design-system.md) | Tokens, components, motion, pixel art rules |
-| [submission.md](submission.md) | Hackathon deliverables, judges' tips, Devpost description draft |
+| [library.md](library.md) | The art library: the cast, parts kit, palettes, lures, places, postcards, gifts and icons, as sheets drawn from the code |
+| [submission.md](submission.md) | Hackathon deliverables, judges' tips, the Devpost form ready to paste |
+| [demo-video.md](demo-video.md) | Demo video script and shot list, under 1 minute |
 | [reddit-setup.md](reddit-setup.md) | Devvit login, test subreddit, demo post |
 | [ux-audit.md](ux-audit.md) | Daily and cozy game research, what fell short, what changed |
 | [playtest.md](playtest.md) | Full playtest and stress test: every path, 8 screens, keyboard, errors, slow network, scored against the judging criteria |

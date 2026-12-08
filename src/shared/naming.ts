@@ -6,6 +6,7 @@
  */
 
 import { isFieldName } from './day';
+import { createRandom, hashString, shuffled } from './random';
 
 export type Nickname = {
   name: string;
@@ -32,7 +33,7 @@ export function parseNameSuggestion(body: string): string | undefined {
   if (!word) return undefined;
   const lower = word.toLowerCase();
   if (BLOCKED.some((blocked) => lower.includes(blocked))) return undefined;
-  // A field-guide name ("Bramble") would read as a different nookling.
+  // A kind of nookling ("Bramble") isn't a name: "a bramble named Bramble".
   if (isFieldName(lower)) return undefined;
   return lower.charAt(0).toUpperCase() + lower.slice(1);
 }
@@ -41,7 +42,7 @@ export function parseNameSuggestion(body: string): string | undefined {
 export function nameRefusal(raw: string): string {
   const word = raw.trim();
   if (!/^[A-Za-z]{2,14}$/.test(word)) return 'One word, letters only, 2 to 14 long.';
-  if (isFieldName(word.toLowerCase())) return `${word.charAt(0).toUpperCase()}${word.slice(1).toLowerCase()} is a field-guide name for another nookling. Try another.`;
+  if (isFieldName(word.toLowerCase())) return `${word.charAt(0).toUpperCase()}${word.slice(1).toLowerCase()} is a kind of nookling, not a name. Try another.`;
   return 'That name can’t be used here. Try another.';
 }
 
@@ -76,14 +77,14 @@ export function tallyNames(suggestions: readonly Suggestion[]): Omit<Nickname, '
   return best ? { name: best.name, by: best.by, votes: best.votes } : undefined;
 }
 
-/** A tip as the game posts it: "Tip for the next visitor: >!The honey goes first.!<" */
+/** A tip as the game posts it: "Tip for the next player: >!It likes sweet things.!<" */
 export function tipComment(text: string): string {
-  return `Tip for the next visitor: >!${text}!<`;
+  return `Tip for the next player: >!${text}!<`;
 }
 
 /** The tip's words from a reply the game posted, or undefined. */
 export function parseTip(body: string): string | undefined {
-  return /Tip for the next visitor:\s*>!(.+?)!</.exec(body)?.[1]?.trim() || undefined;
+  return /Tip for the next (?:visitor|player):\s*>!(.+?)!</.exec(body)?.[1]?.trim() || undefined;
 }
 
 /** "Place: Mossy ruins" -> that place's name, if it is one of the choices. */
@@ -119,6 +120,7 @@ export function winningPlace(tally: readonly NameCount[]): string | undefined {
  */
 export function quoteText(body: string, max = 140): string {
   const plain = body
+    .replace(BYLINE, '')
     .replace(/>!.*?!</gs, '[spoiler]')
     .replace(/[*_`~#>]+/g, '')
     .replace(/\s+/g, ' ')
@@ -140,6 +142,32 @@ export type RecapDay = {
   /** Link to that day's post. */
   url?: string;
 };
+
+/** Names the game gives its first few days, until the sub has named its own. */
+const STARTER_NAMES = ['Clover', 'Biscuit', 'Fennel', 'Marlo', 'Poppy', 'Sprig', 'Nutmeg', 'Maple', 'Tofu', 'Olive'];
+
+/** Below this many sub-picked names, Names opens with the game's starters. */
+export const STARTER_UNTIL = 4;
+
+/**
+ * Starter pages for a young sub's Names: the days just before today, named
+ * by the game itself (never by a made-up user), so a new player sees what
+ * the list becomes. Days the sub already named are skipped.
+ */
+export function starterNames(today: string, named: readonly string[], count = 5): { seed: string; name: string }[] {
+  if (named.length >= STARTER_UNTIL) return [];
+  const start = Date.parse(`${today}T00:00:00Z`);
+  if (Number.isNaN(start)) return [];
+  const taken = new Set(named.map((seed) => seed.slice(0, 10)));
+  const names = shuffled(createRandom(hashString(`starters:${today}`)), STARTER_NAMES).filter((name) => !isFieldName(name));
+  const pages: { seed: string; name: string }[] = [];
+  for (let days = 1; pages.length < Math.min(count, names.length) && days <= count + named.length; days += 1) {
+    const seed = new Date(start - days * 86_400_000).toISOString().slice(0, 10);
+    if (taken.has(seed)) continue;
+    pages.push({ seed, name: names[pages.length] ?? 'Pebble' });
+  }
+  return pages;
+}
 
 const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -179,11 +207,11 @@ export function weeklyRecap(days: RecapDay[], allTime: { by: string }[]): { titl
     entries.map((entry, index) => `${index + 1}. u/${entry.by}, ${entry.count} ${entry.count === 1 ? 'name' : 'names'}`).join('\n');
 
   const text = [
-    `This week the sub made **${friends}** ${friends === 1 ? 'friend' : 'friends'} across ${days.length} ${days.length === 1 ? 'visitor' : 'visitors'}, and turned **${gold}** ${gold === 1 ? 'day' : 'days'} gold.`,
-    `| Day | Visitor | Name | Friends/visitors |\n|:--|:--|:--|:--|\n${rows.join('\n')}`,
+    `This week the sub made **${friends}** ${friends === 1 ? 'friend' : 'friends'} across ${days.length} ${days.length === 1 ? 'day' : 'days'}, and turned **${gold}** ${gold === 1 ? 'day' : 'days'} gold.`,
+    `| Day | Nookling | Name | Friends/players |\n|:--|:--|:--|:--|\n${rows.join('\n')}`,
     weekNamers.length ? `**This week's namers**\n\n${list(weekNamers)}` : '',
     fame.length ? `**Hall of fame** (names that stuck, all time)\n\n${list(fame)}` : '',
-    `A new nookling arrives every day at 00:00 UTC. Reply \`Name: Something\` under its pinned comment to get on this list.`,
+    `A new nookling arrives every day at 12:00 UTC (7 AM in New York). Reply \`Name: Something\` under its pinned comment to get on this list.`,
   ].filter(Boolean);
   return { title, text: text.join('\n\n') };
 }
@@ -206,8 +234,25 @@ export function fieldRank(friends: number): { title: string; next?: { title: str
   return { title: FIELD_RANKS[index]!.title, ...(next ? { next: { title: next.title, at: next.at } } : {}) };
 }
 
-/** The flair text, e.g. "🌿 Nooklings Tracker · 9 friends". */
+/** The flair text, e.g. "Nooklings Tracker · 9 friends". */
 export function flairText(friends: number): string {
   const rank = fieldRank(friends);
-  return `🌿 Nooklings ${rank?.title ?? 'Visitor'} · ${friends} ${friends === 1 ? 'friend' : 'friends'}`;
+  return `Nooklings ${rank?.title ?? 'Visitor'} · ${friends} ${friends === 1 ? 'friend' : 'friends'}`;
+}
+
+/**
+ * Until Reddit approves the app's user actions, a reply the game posts "as
+ * the player" comes from the app's account instead. This small line says
+ * whose it is, and the tallies read it back so names, places and shares
+ * still credit the player.
+ */
+export function gameByline(user: string): string {
+  return `^(from u/${user} via the game)`;
+}
+
+const BYLINE = /\n*\^\(from u\/([A-Za-z0-9_-]{3,20}) via the game\)/;
+
+/** The player named in a game byline, if the comment has one. */
+export function bylineUser(body: string): string | undefined {
+  return BYLINE.exec(body)?.[1];
 }

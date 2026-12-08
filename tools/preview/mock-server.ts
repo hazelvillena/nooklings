@@ -14,7 +14,9 @@ import { createMockApi } from './mock-api';
 
 const root = normalize(join(process.cwd(), 'dist/client'));
 const port = Number(process.env.PORT ?? 5178);
-const api = createMockApi();
+// NEW_SUB=1 npm run preview: a sub on its first day, as a judge finds it.
+// GUEST=1 npm run preview: a logged-out visitor.
+const api = createMockApi(undefined, { newSub: process.env.NEW_SUB === '1', guest: process.env.GUEST === '1' });
 
 const types: Record<string, string> = {
   '.html': 'text/html',
@@ -34,7 +36,7 @@ async function readBody(request: IncomingMessage): Promise<unknown> {
 createServer(async (request, response) => {
   const url = new URL(request.url ?? '/', `http://localhost:${port}`);
   if (url.pathname.startsWith('/api/')) {
-    const reply = api.handle(request.method ?? 'GET', url.pathname, await readBody(request));
+    const reply = api.handle(request.method ?? 'GET', url.pathname, await readBody(request), Number(url.searchParams.get('visitor') ?? 0));
     response.writeHead(reply.status, { 'content-type': 'application/json' });
     response.end(JSON.stringify(reply.body));
     return;

@@ -9,7 +9,7 @@
 | Tokens | `src/client/design/tokens.css` | The only place raw colors, sizes and durations are written |
 | Components | `src/client/design/components.css` | Reusable classes, styled only with tokens |
 | Screens | `src/client/game.css`, `splash.css` | Layout only; never colors or effects |
-| Per-day theme | `src/client/design/theme.ts` | Sets `--place-*` and `--accent` from the day |
+| Per-day theme | `src/client/design/theme.ts` | Sets `--place-*` from the day; the accent is fixed |
 | Motion (code) | `src/client/design/motion.ts` | Canvas and sequencing timings; mirrors CSS tokens |
 | DOM helper | `src/client/design/dom.ts` | `h()` builds every dynamic element |
 | Pixel art | `src/client/pixels.ts`, `scene.ts` | Grids, outlines, sprites, the scene |
@@ -21,10 +21,10 @@
 | --- | --- |
 | Color | `--color-ink`, `--color-paper`, `--color-paper-deep`, `--color-paper-line`, `--color-highlight`, `--color-sticky`, `--color-ink-soft` |
 | Feedback | `--color-loves` (coral ♥), `--color-curious` (yellow ?), `--color-ignores` (grey z). The only feedback colors. |
-| Per day | `--place-ground`, `--place-ground-dots`, `--place-hedge`, `--place-hedge-light`, `--accent`, `--accent-ink` |
+| Per day | `--place-ground`, `--place-ground-dots`, `--place-hedge`, `--place-hedge-light` (the accent, `--accent-ink` and `--accent-text` are fixed) |
 | Rarity | `--color-rarity-common` (stone), `-uncommon` (green), `-rare` (blue), `-legendary` (gold) |
 | Overlay | `--color-scrim` (dialog backdrop), `--color-sheen` (legendary card shine) |
-| Type | `--font-display` (Pixelify Sans, OFL) for titles, tabs, buttons, names and numbers; `--font-body` (the device's rounded sans) for everything you read: status, hints, facts, tips. Sizes `--text-2xs` 11 to `--text-2xl` 26, `--weight-regular`, `--weight-bold` |
+| Type | `--font-display` (Pixelify Sans, OFL) for titles, tabs, buttons, names and numbers; `--font-body` (the device's rounded sans) for everything you read: status, hints, facts, tips. Sizes `--text-2xs` 13 to `--text-2xl` 26 (nothing smaller than 13 px, ADR 0022), `--weight-regular`, `--weight-bold` |
 | Space | `--space-1` 2px to `--space-6` 16px, on a 2px pixel grid |
 | Corners | `--radius` 0: square everywhere, no exceptions (also resets iOS rounded buttons and selects) |
 | Border, shadow | `--border` 2px ink; `--shadow-sm/md/lg` 2/3/4px hard offsets, never blurred |
@@ -50,14 +50,16 @@
 | `.icon-button` | Small square button in a titlebar (help **?**) |
 | `.hud`, `.hud-group`, `.hud-label` | Always-visible meters under the scene |
 | `.pips`, `.pip`, `.pip-heart`, `.pip-dot`, `.is-on`, `.is-new` | Count display; `is-new` pops a pip when it fills |
-| `.badge`, `.is-new` | Count on a tab ("3", "+1"); bounces when it appears |
+| `.badge`, `.is-new`, `.is-dot` | Count on a tab ("3", "+1"); bounces when it appears. `.is-dot` is a small still dot (Home while a gift waits), so the tabs always show where you are; the way there is a button |
 | `.legend-line` | Inline ♥ ? z legend that stays on screen |
 | `.button-big` | The one main action on a screen |
 | `.tile-order` | 1-2-3 badge on a picked tile |
 | `.slot.is-next` | The slot the next pick lands in; breathes |
 | `.mark.is-pending`, `.is-flipping` | A mark waits hidden until its reaction plays, then flips in |
 | `.modal`, `.modal-cta` | `<dialog>` window with a scrim and one full-width action |
-| `.steps`, `.step-icon`, `.step-marks` | Onboarding lines with an icon each; stagger in |
+| `.steps`, `.step-icon`, `.step-marks` | Onboarding lines with an icon each; stagger in. In How to play all icons share one column, so text starts on one edge |
+| `.intro-page`, `.intro-footer`, `.intro-dots` | The two pages of How to play (the rules, then Play together), page dots, Back and one main button (Next, then Let's go) |
+| `.yard-arrange` | Arrange: a small tag in the yard's top-right corner; the yard's caption sits muted and centered below |
 | `.reveal`, `.reveal-art`, `.reveal-name`, `.is-spotted` | Reward card; `is-spotted` greys it for a miss |
 | `.rarity`, `[data-rarity]` | Rarity tag; color via `--rarity-color` set by `data-rarity` |
 | `.facts` | Two-column field record (`<dl>`) |
@@ -86,10 +88,10 @@ Hierarchy, top to bottom: the world (largest, the thing you look at), then the t
 | Where | Size | Layout |
 | --- | --- | --- |
 | Feed card (inline) | Phone or desktop width; 320 to 512 px tall | Scene fills the space and crops around the hideout; the bar keeps its size. Under 360 px tall the description lines hide |
-| Game on phones | Full screen, 320 px and up | One column: world (about two thirds of the screen while you play), tabs, panel. The world fills its frame and crops off the sides (never narrower than 120 of its 200 art pixels, so every hideout shows whole); the place carries on past the crop. Seven lures in one row from 390 px; narrower phones wrap them 4 + 3. Wild Saturday's 8 lures are always 4 + 4 on phones (`.basket.is-eight`) |
-| Game in a desktop modal or wide window | 860 px and up | One centered game, never stretched: its width is capped so world plus tools keep a calm shape of about 1.9 : 1 on any window (`--tools-height` is what the tools need). The world is shown whole and the place carries on around it (more grass, river, paddies, sparser props, never a hideout). The Play tab is one toolbar row under the world, the same width: lures (8 on Wild Saturday, with smaller labels), then the 3 spots (4 on Four-spot Friday) and Offer, legend below |
+| Game on phones | Full screen, 320 px and up | While you play the screen fits the window: titlebar, world, a bar with the badge and your newest offer, the status, then the tray (tabs, clue, lures, dish). The world takes the room the tray leaves, never under `clamp(180px, 34dvh, 420px)` (140 px on short screens); the tray scrolls inside itself if it must, with the dish and Offer pinned at its bottom (ADR 0040). The lure legend hides once your first marks are in. The world fills its frame and crops off the sides (never narrower than 120 of its 200 art pixels, so every hideout shows whole). The 8 lures sit in two rows of four |
+| Game in a desktop modal or wide window | 860 px and up | One centered game, never stretched: its width is capped so world plus tools keep a calm shape of about 1.9 : 1 on any window (`--tools-height` is what the tools need). The world is shown whole and the place carries on around it (more grass, river, paddies, sparser props, never a hideout). The Play tab is one toolbar row under the world, the same width: the 8 lures, then the 3 spots (4 on Four-spot Friday) and Offer, legend below. While you play, the world runs across the window and the tray docks under it (lures left, clue and dish right), never more than about half the window; your offers sit in the world's top-left corner (ADR 0040) |
 | On Home, or once today is done | Every size | The world steps back to a banner and the open panel fills the rest of the screen. Tips is short, so the world stays big there |
-| Desktop keyboards | Any width | `1`-`7` pick, `Backspace` undo, `Enter` offer; the hint shows only with a precise pointer |
+| Desktop keyboards | Any width | `1`-`8` pick, `Backspace` undo, `Enter` offer; the hint shows only with a precise pointer |
 
 ## Motion principles
 
@@ -103,10 +105,13 @@ Hierarchy, top to bottom: the world (largest, the thing you look at), then the t
 ## Pixel art rules
 
 - Draw at 1 unit = 1 pixel. Small sprites (lures, cards) scale by whole numbers with `image-rendering: pixelated`.
+- Two pixel sizes (ADR 0039). Nooklings and UI icons are drawn on the art grid. Places, the yard, props, lures, gifts and stump upgrades are drawn `DETAIL` (2) times finer: half-thick outlines, bark grain, single leaves, pebbles and flower petals, so the world shows more craft and the nooklings stay the boldest thing on screen. A fine grid carries `detail`; `drawGrid` and `gridCanvas` read it, so positions and sizes everywhere else stay in art pixels (`artWidth`, `artHeight`).
+- Scenery is drawn fine with the helpers in `world.ts` (`rect`, `oval`, `stamp` take art pixels). String art (lures, gifts, upgrades, pumpkins) is kept at art pixels and redrawn fine by `refine()`: Scale2x smoothing, a one-fine-pixel rim of light on top and shade below, then a fine outline.
 - The scene draws at device resolution: the canvas backing store is `devicePixelRatio` x its CSS size, the art grid is scaled by a fractional factor, and every art pixel's edges are rounded to whole device pixels, so it stays sharp with no seams. Static layers (ground, rim) are cached offscreen.
 - Every shape gets one `outline()` pass in the place's outline color, so parts read as one drawing.
 - Light from the top left: `light` on the upper-left edge, `shade` on the lower-right.
-- Nooklings are 32x32, lures 12x10, the scene 200x128, props 28x32.
+- In art pixels: nooklings are 32x32, lures 12x12 (a 10x10 drawing with three tones and a glint, plus the outline; 24x24 fine), the scene 200x128 (400x256 fine), props 28x34 (56x68 fine).
+- Every hideout fits in 100 art pixels across, so the nook shows whole and centered at the closest phone zoom. Props only land on open ground: every pixel clear of the hideout, the path, water and other props, so nothing overlaps. The hideout casts a soft contact shadow, and the shared boulder pile takes each place's own accents (crystals, snow, ivy, rice shoots) in `rockAccents()`.
 - A nookling's body color must stand out from its hedge (enforced in `generateDay`, tested).
 - Pixel font only at 14 px and up (titles, buttons, tabs, names). Smaller labels use the body face: the pixel B, C and 5 read as G, O and S.
 - No AI-generated art. Postcards are painted from each place's own scene (`buildPostcard` in `world.ts`). Never use art with third-party logos or screenshots of other games.

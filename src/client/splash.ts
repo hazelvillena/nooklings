@@ -1,18 +1,22 @@
-import { requestExpandedMode, showToast } from '@devvit/web/client';
-import { emptyHedge, generateDay, getUtcDate, HIDEOUT_LABELS, LURES, arrivalLabel, pickedPlace, specialDay, specialPhrase, slotsFor, TWISTS, twistFor, type Hedge } from '../shared/nooklings';
+import { context, requestExpandedMode, showToast } from '@devvit/web/client';
+import { readPostData } from '../shared/postData';
+import { aKind, capitalize, kindName, emptyHedge, generateDay, getUtcDate, HIDEOUT_LABELS, LURES, arrivalLabel, pickedPlace, specialDay, specialPhrase, slotsFor, triesFor, TWISTS, twistFor, type Hedge } from '../shared/nooklings';
 import { Scene } from './scene';
 import { applyTheme } from './design/theme';
 
 /**
- * Feed card. Shows today's scene with the nookling peeking and the hedge
- * as full as other players have made it, then expands into the game.
+ * Feed card. Shows today's scene with the nookling peeking, then expands
+ * into the game.
  */
 const canvas = document.querySelector<HTMLCanvasElement>('#scene');
 const line = document.querySelector<HTMLParagraphElement>('#line');
-const dateLine = document.querySelector<HTMLParagraphElement>('#date');
+const hookLine = document.querySelector<HTMLHeadingElement>('#hook');
+const dateLine = document.querySelector<HTMLSpanElement>('#date');
+const twistChip = document.querySelector<HTMLSpanElement>('#twist');
 const goalLine = document.querySelector<HTMLParagraphElement>('#goal');
 const goalFill = document.querySelector<HTMLSpanElement>('#goal-fill');
 const goalText = document.querySelector<HTMLSpanElement>('#goal-text');
+const goalShort = document.querySelector<HTMLSpanElement>('#goal-short');
 const startButton = document.querySelector<HTMLButtonElement>('#start-button');
 
 startButton?.addEventListener('click', (event) => {
@@ -29,7 +33,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-type FeedState = { seed: string; date: string; hedge: Hedge; players: number; friends: number; befriended: boolean; finished: boolean; streak: number; latest: string; yesterday: string; nickname: string; goal: number; goalMet: boolean };
+/** known is false when neither the server nor the post said which day it is. */
+type FeedState = { known: boolean; subreddit: string; seed: string; date: string; hedge: Hedge; players: number; friends: number; befriended: boolean; finished: boolean; streak: number; latest: string; yesterday: string; nickname: string; goal: number; goalMet: boolean };
 
 /** "Thu, Dec 3" from "2026-12-03"; falls back to the raw seed for demo posts. */
 function formatDate(date: string): string {
@@ -38,7 +43,23 @@ function formatDate(date: string): string {
   return new Date(parsed).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
 }
 
+const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
+
+/** Ask the game's server for today's state; one retry, since a feed card can load before the server is warm. */
 async function load(): Promise<FeedState> {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    if (attempt) await wait(800);
+    const state = await fetchState();
+    if (state) return state;
+  }
+  // The post knows its own day; never guess one from the clock.
+  const own = readPostData(context?.postData);
+  const blank = { subreddit: context?.subredditName ?? '', hedge: emptyHedge(), players: 0, friends: 0, befriended: false, finished: false, streak: 0, latest: '', yesterday: '', nickname: '', goal: 0, goalMet: false };
+  if (own) return { known: true, seed: own.seed, date: own.date, ...blank };
+  return { known: false, seed: getUtcDate(), date: '', ...blank };
+}
+
+async function fetchState(): Promise<FeedState | undefined> {
   try {
     const response = await fetch('/api/puzzle');
     const body: unknown = await response.json();
@@ -58,59 +79,75 @@ async function load(): Promise<FeedState> {
       // The newest player who shared a win, for a social nudge before you play.
       const first: unknown = Array.isArray(body.friendsToday) ? body.friendsToday[0] : undefined;
       const y = body.yesterday;
-      const yesterday = isRecord(y) && typeof y.name === 'string' && typeof y.by === 'string' && typeof y.species === 'string' ? `Yesterday's ${y.species} is now ${y.name} (named by u/${y.by}).` : '';
+      const yesterday = isRecord(y) && typeof y.name === 'string' && typeof y.by === 'string' && typeof y.species === 'string' ? `Yesterday's ${y.species.toLowerCase()} is now called ${y.name} (named by u/${y.by}).` : '';
       const latest = isRecord(first) && typeof first.user === 'string' && typeof first.tries === 'number' ? `u/${first.user} made friends in ${first.tries} ${first.tries === 1 ? "offer" : "offers"}.` : '';
       const date = typeof body.date === 'string' ? body.date : body.seed;
       const nickname = isRecord(body.nickname) && typeof body.nickname.name === 'string' ? body.nickname.name : '';
       const goal = isRecord(body.goal) && typeof body.goal.target === 'number' ? body.goal.target : 0;
       const goalMet = isRecord(body.goal) && body.goal.met === true;
-      return { seed: body.seed, date, hedge, players, friends, befriended, finished, streak, latest, yesterday, nickname, goal, goalMet };
+      const subreddit = typeof body.subreddit === 'string' ? body.subreddit : '';
+      return { known: true, subreddit, seed: body.seed, date, hedge, players, friends, befriended, finished, streak, latest, yesterday, nickname, goal, goalMet };
     }
   } catch {
-    // Fall back to today's date so the card is never blank.
+    // Offline or not ready; the caller retries, then falls back.
   }
-  const today = getUtcDate();
-  return { seed: today, date: today, hedge: emptyHedge(), players: 0, friends: 0, befriended: false, finished: false, streak: 0, latest: '', yesterday: '', nickname: '', goal: 0, goalMet: false };
+  return undefined;
 }
 
 async function start(): Promise<void> {
-  const { seed, date, hedge, players, friends, befriended, finished, streak, latest, yesterday, nickname, goal, goalMet } = await load();
+  const { known, subreddit, seed, date, players, friends, befriended, finished, streak, latest, yesterday, nickname, goal, goalMet } = await load();
   const day = generateDay(seed);
   const { creature, place, hideout } = day;
   applyTheme(place, creature);
   if (canvas) {
-    const scene = new Scene(canvas, seed, day, hedge);
+    const scene = new Scene(canvas, seed, day);
     if (befriended) scene.setBefriended(true);
     // After a miss, it still peeks out at you from the nook.
     else if (finished) scene.setReveal(3, true);
   }
   const twist = twistFor(seed);
-  const tagline = document.querySelector<HTMLParagraphElement>('.feed-bar .muted');
-  if (tagline) {
-    // Twist days lead with what's different; plain days say what the game is.
-    tagline.textContent =
-      twist === 'wild'
-        ? 'The hard one: 8 lures, no field note. Offer 3, win its trust.'
-        : twist === 'none'
-          ? `A daily creature puzzle. Offer ${slotsFor(seed)} lures, win its trust.`
-          : `${TWISTS[twist].name}: ${TWISTS[twist].short.charAt(0).toLowerCase()}${TWISTS[twist].short.slice(1)}`;
+  const tries = triesFor(seed);
+  const slots = slotsFor(seed);
+  // Small and soft: when and where, plus the day's twist as one accent chip.
+  // Unknown day: no date, no twist, just the invitation.
+  if (!known) {
+    dateLine?.setAttribute('hidden', '');
+    if (hookLine) hookLine.textContent = "Who's hiding today?";
+    if (line) line.textContent = 'A shy nookling is hiding today. Tap to play.';
+    return;
   }
-  const run = streak > 1 ? ` Keep your ${streak}-day streak going!` : '';
-  if (dateLine) dateLine.textContent = `${formatDate(date)} · ${place.name}${pickedPlace(seed) ? " (the sub's pick)" : ''}${twist === 'none' ? '' : ` · ${TWISTS[twist].name}`}`;
+  if (dateLine) dateLine.textContent = `${formatDate(date)} · ${place.name}${pickedPlace(seed) ? ", the sub's pick" : ''}`;
+  if (twistChip && twist !== 'none') {
+    twistChip.hidden = false;
+    twistChip.textContent = twist === 'wild' ? `${TWISTS[twist].name} · no field note` : twist === 'whisper' ? `${TWISTS[twist].name} · hearts only` : `${TWISTS[twist].name} · ${twist === 'four' ? '4 spots' : `${tries} offers`}`;
+  }
+  // The headline is the hook: a question while it hides, the outcome after.
+  const special = specialDay(seed);
+  if (hookLine) {
+    hookLine.textContent = befriended
+      ? `You befriended ${aKind(creature)}`
+      : finished
+        ? `${capitalize(aKind(creature))} slipped away today`
+        : special
+          ? `A legendary ${specialPhrase(seed) ?? 'nookling'} is hiding!`
+          : `Who's hiding in ${HIDEOUT_LABELS[hideout]}?`;
+  }
   if (line) {
-    // One short hook (two lines on a phone), then the sub's goal as a bar.
-    const naming = nickname ? ` The sub calls it ${nickname}.` : '';
+    // One warm line (two on a phone); very short cards swap it for a few words.
     const social = yesterday || latest;
+    const run = streak > 1 ? ` Keep your ${streak}-day streak going!` : '';
+    const naming = nickname ? ` The sub's favorite name for this ${kindName(creature)} so far: ${nickname}.` : '';
     const long = befriended
-      ? `${creature.name} is your friend.${naming} Next one at ${arrivalLabel()}.`
+      ? `It's waiting in your Home.${naming} A new nookling arrives at ${arrivalLabel()}.`
       : finished
-        ? `${creature.name} stayed hidden today.${naming} Next one at ${arrivalLabel()}.`
-        : `${specialDay(seed) ? `A legendary ${specialPhrase(seed) ?? ''} is in ${HIDEOUT_LABELS[hideout]}!` : `Eyes are watching from ${HIDEOUT_LABELS[hideout]}.`}${social ? ` ${social}` : run || (players ? '' : ' Be the first visitor today.')}`;
+        ? `See what it wanted.${naming} The next one arrives at ${arrivalLabel()}.`
+        : `A shy nookling is peeking out. Offer ${slots} lures in the right order to make a friend.${run || (social ? ` ${social}` : players ? '' : ' Be the first visitor today.')}`;
+    // Phones get the one sentence that matters.
     const short = befriended
-      ? `${creature.name} is your friend${streak > 1 ? ` · ${streak}-day streak` : ''}`
+      ? `It's waiting in your Home.${streak > 1 ? ` ${streak}-day streak!` : ''}`
       : finished
-        ? `Next one at ${arrivalLabel()}`
-        : players ? `${players} visitors so far` : 'Be the first visitor';
+        ? `The next one arrives at ${arrivalLabel()}.`
+        : `Offer ${slots} lures in the right order to make a friend.`;
     line.replaceChildren(
       Object.assign(document.createElement('span'), { className: 'line-long', textContent: long }),
       Object.assign(document.createElement('span'), { className: 'line-short', textContent: short })
@@ -119,10 +156,13 @@ async function start(): Promise<void> {
   if (goalLine && goalFill && goalText && goal) {
     goalLine.hidden = false;
     goalFill.style.width = `${Math.min(100, Math.round((friends / goal) * 100))}%`;
-    goalText.textContent = goalMet ? `Sub goal reached: ${friends} friends!` : `Sub goal: ${friends}/${goal} friends`;
+    // Plain words for a first-timer: who, how many, and what it unlocks.
+    const sub = subreddit ? `r/${subreddit}` : 'The sub';
+    goalText.textContent = goalMet ? 'Goal reached! Every card is gold today.' : `${sub} made ${friends} of ${goal} friends today`;
+    if (goalShort) goalShort.textContent = goalMet ? 'Goal reached! Cards are gold.' : `${friends} of ${goal} friends today`;
     goalLine.classList.toggle('is-met', goalMet);
   }
-  if (startButton && finished) startButton.textContent = befriended ? 'Visit home' : 'See your day';
+  if (startButton && finished) startButton.textContent = befriended ? 'Visit your friend' : 'See what it wanted';
 }
 
 void start();

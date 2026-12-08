@@ -1,24 +1,21 @@
-import { createRandom, hashString, LURES, type Day, type Hedge, type Lure, type Reaction } from '../shared/nooklings';
+import { createRandom, hashString, type Day, type Lure, type Reaction } from '../shared/nooklings';
 import { CREATURE_SIZE, creatureGrid, drawGrid, emptyGrid, INK, lureGrid, outline, silhouette, type Expression, type Grid } from './pixels';
 import { buildBackdrop, buildWorld, HOLE, HOLE_BOTTOM, WORLD_HEIGHT, WORLD_WIDTH, type World } from './world';
 import { haptic, motion, wait } from './design/motion';
 
 /**
- * The animated scene: today's place, the hideout, lures other players
- * dropped, and the nookling peeking out of its hole.
+ * The animated scene: today's place, the hideout, and the nookling peeking
+ * out of its hole.
  *
  * Art is WORLD_WIDTH x WORLD_HEIGHT art pixels. The canvas is sized in real
  * device pixels and each art pixel is drawn with rounded edges, so the scene
  * fills any width and stays sharp on high-density screens. Static layers are
  * cached in offscreen canvases; only the nookling and effects redraw per frame.
  */
-const MAX_DROPPED_LURES = 9;
 /** Narrowest slice of the world a cropped (phone) scene may show, in art pixels. */
 const MIN_COLS = 120;
 /** How long the nookling's hop, wiggle or duck lasts after each reaction. */
 const JOLT_MS = 420;
-/** Half-width around the hole that dropped lures keep clear of, in art pixels. */
-const NOOK_CLEAR = 28;
 /** Warm glow for eyes watching from a dark hole. */
 const EYE_GLINT = '#ffe27a';
 /** The row a nookling's eyes sit on, in its 32x32 sprite (see drawFace). */
@@ -27,6 +24,24 @@ const EYE_ROW = 18;
 type Bubble = { reaction: Reaction; until: number };
 type Flying = { lure: Lure; start: number; duration: number };
 type Sparkle = { x: number; y: number; phase: number };
+/** Small living details that make a place feel inhabited. */
+type Critter = 'butterfly' | 'firefly' | 'leaf' | 'mote';
+type Ambient = { kind: Critter; x: number; y: number; phase: number; speed: number; color: string };
+
+const AMBIENT_BY_PLACE: Record<string, Critter> = {
+  Meadow: 'butterfly',
+  'Berry thicket': 'butterfly',
+  Riverbank: 'butterfly',
+  'Mushroom grove': 'firefly',
+  'Paddy at dusk': 'firefly',
+  'Lantern hollow': 'firefly',
+  'Crystal hollow': 'firefly',
+  'Mossy ruins': 'firefly',
+  'Autumn lane': 'leaf',
+  'Birch wood': 'leaf',
+};
+const BUTTERFLY_COLORS = ['#fffaf0', '#ffd23f', '#ff9db2', '#a9d8ff'];
+const LEAF_COLORS = ['#e8843a', '#d65a2c', '#f0b43c'];
 
 const BUBBLES: Record<Reaction, { art: string[]; color: string }> = {
   loves: { color: '#ff5a5f', art: ['.xx.xx.', 'xxxxxxx', 'xxxxxxx', '.xxxxx.', '..xxx..', '...x...'] },
@@ -60,6 +75,9 @@ function layer(width: number, height: number): [HTMLCanvasElement, CanvasRenderi
   return [canvas, ctx];
 }
 
+/** The nook in world pixels: the hole and its rim of stones, the nookling fully revealed (32 px tall above HOLE_BOTTOM) and its bubble beside the head. */
+const NOOK_AREA = { left: HOLE.x - HOLE.rx - 5, top: HOLE_BOTTOM - 32 - 9, right: HOLE.x + 26, bottom: HOLE_BOTTOM + 2 };
+
 export class Scene {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly world: World;
@@ -70,7 +88,6 @@ export class Scene {
   private groundLayer: HTMLCanvasElement | undefined;
   private rimLayer: HTMLCanvasElement | undefined;
   private backdrop: { key: string; grid: Grid; left: number; top: number } | undefined;
-  private hedge: Hedge;
   private reveal = 0;
   private skipping = false;
   /** A short body reaction to the last lure: hop, wiggle or duck. */
@@ -82,24 +99,37 @@ export class Scene {
   private bubble: Bubble | undefined;
   private flying: Flying | undefined;
   private readonly sparkles: Sparkle[] = [];
+  private readonly ambient: Ambient[] = [];
   private readonly creatureCache = new Map<Expression, Grid>();
   private readonly silhouetteCache = new Map<Expression, Grid>();
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly seed: string,
-    private readonly day: Day,
-    hedge: Hedge
+    private readonly day: Day
   ) {
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Canvas is not available.');
     this.ctx = ctx;
-    this.hedge = hedge;
     this.world = buildWorld(seed, day.place, day.hideout);
     const rare = day.creature.rarity === 'rare' || day.creature.rarity === 'legendary';
     const random = createRandom(hashString(`sparkle:${seed}`));
     for (let index = 0; index < (rare ? 7 : 0); index += 1) {
       this.sparkles.push({ x: random() * 40 - 4, y: random() * 30 - 6, phase: random() });
+    }
+    const kind = AMBIENT_BY_PLACE[day.place.name] ?? 'mote';
+    const life = createRandom(hashString(`ambient:${seed}`));
+    const count = kind === 'firefly' ? 9 : kind === 'mote' ? 7 : 4;
+    for (let index = 0; index < count; index += 1) {
+      const palette = kind === 'butterfly' ? BUTTERFLY_COLORS : kind === 'leaf' ? LEAF_COLORS : ['#fff3a8'];
+      this.ambient.push({
+        kind,
+        x: life(),
+        y: life(),
+        phase: life(),
+        speed: 0.6 + life() * 0.8,
+        color: palette[Math.floor(life() * palette.length)] ?? '#fffaf0',
+      });
     }
     this.resize();
     new ResizeObserver(() => this.resize()).observe(canvas);
@@ -127,7 +157,11 @@ export class Scene {
       // Cover crops the sides to fill a tall frame, but never below MIN_COLS
       // across; any height left over shows more of the place above and below.
       const cover = Math.min(Math.max(width / WORLD_WIDTH, height / WORLD_HEIGHT), width / MIN_COLS);
-      this.scale = fit === 'cover' ? Math.max(contain, cover) : contain;
+      // `--scene-zoom` brings the camera closer to the nook, so the nookling
+      // is the biggest thing on screen; it never shows fewer than
+      // MIN_COLS / zoom art pixels across.
+      const zoom = Math.max(1, Number.parseFloat(getComputedStyle(this.canvas).getPropertyValue('--scene-zoom')) || 1);
+      this.scale = fit === 'cover' ? Math.min(Math.max(contain, cover) * zoom, (width * zoom) / MIN_COLS) : contain;
     } else {
       this.scale = width / WORLD_WIDTH;
       height = Math.round(WORLD_HEIGHT * this.scale);
@@ -140,9 +174,17 @@ export class Scene {
     this.paintStatic();
   }
 
-  setHedge(hedge: Hedge): void {
-    this.hedge = hedge;
-    this.paintStatic();
+  /**
+   * Where the nook and the hiding nookling are, in CSS pixels from the
+   * canvas's top left: the hole, the nookling at its most revealed, and its
+   * reaction bubble. Boxes laid over the scene keep out of it.
+   */
+  nookRect(): { left: number; top: number; right: number; bottom: number } {
+    const ratio = this.canvas.clientWidth ? this.canvas.width / this.canvas.clientWidth : 1;
+    const at = (x: number, y: number): [number, number] => [(this.offsetX + x * this.scale) / ratio, (this.offsetY + y * this.scale) / ratio];
+    const [left, top] = at(NOOK_AREA.left, NOOK_AREA.top);
+    const [right, bottom] = at(NOOK_AREA.right, NOOK_AREA.bottom);
+    return { left, top, right, bottom };
   }
 
   /** 0 = a shadow with shining eyes, 3 = almost fully out. */
@@ -196,7 +238,6 @@ export class Scene {
     this.paintSides(groundCtx);
     groundCtx.translate(this.offsetX, this.offsetY);
     drawGrid(groundCtx, this.world.ground, 0, 0, { scale: this.scale });
-    this.paintDroppedLures(groundCtx);
     const [rim, rimCtx] = layer(this.canvas.width, this.canvas.height);
     rimCtx.translate(this.offsetX, this.offsetY);
     drawGrid(rimCtx, this.world.rim, 0, 0, { scale: this.scale });
@@ -218,35 +259,6 @@ export class Scene {
     ctx.save();
     ctx.translate(this.offsetX, this.offsetY);
     drawGrid(ctx, this.backdrop.grid, left, top, { scale: this.scale });
-    ctx.restore();
-  }
-
-  /** The more players miss, the more lures lie around the hideout. */
-  private paintDroppedLures(ctx: CanvasRenderingContext2D): void {
-    const total = LURES.reduce((sum, lure) => sum + this.hedge[lure], 0);
-    if (total === 0) return;
-    const shown = Math.min(total, MAX_DROPPED_LURES);
-    let drawn = 0;
-    // Faded, so they read as what earlier visitors left behind, not as buttons.
-    ctx.save();
-    ctx.globalAlpha = 0.45;
-    for (const lure of LURES) {
-      const share = Math.round((this.hedge[lure] / total) * shown);
-      for (let index = 0; index < share && drawn < shown; index += 1) {
-        const random = createRandom(hashString(`${this.seed}:${lure}:${index}`));
-        const angle = random() * Math.PI * 2;
-        const distance = 34 + random() * 26;
-        let x = Math.round(HOLE.x + Math.cos(angle) * distance * 1.5 - 6);
-        const y = Math.round(HOLE.y + 8 + Math.sin(angle) * distance * 0.6);
-        // Never over the nook or the nookling's head: slide out to the side.
-        const overNook = x + 12 > HOLE.x - NOOK_CLEAR && x < HOLE.x + NOOK_CLEAR && y + 12 > HOLE.y - 36 && y < HOLE_BOTTOM + 6;
-        if (overNook) x = x + 6 < HOLE.x ? HOLE.x - NOOK_CLEAR - 12 : HOLE.x + NOOK_CLEAR;
-        drawGrid(ctx, lureGrid(lure), Math.max(2, Math.min(WORLD_WIDTH - 14, x)), Math.max(14, Math.min(WORLD_HEIGHT - 12, y)), {
-          scale: this.scale,
-        });
-        drawn += 1;
-      }
-    }
     ctx.restore();
   }
 
@@ -321,6 +333,8 @@ export class Scene {
       headTop = top;
     }
 
+    this.paintAmbient(time);
+
     // Rare nooklings twinkle once you can see their colors.
     if (this.sparkles.length && (this.befriended || this.reveal >= 0.5)) {
       ctx.fillStyle = this.day.creature.rarity === 'legendary' ? '#ffd23f' : '#fffaf0';
@@ -360,6 +374,71 @@ export class Scene {
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     requestAnimationFrame((next) => this.frame(next));
+  }
+
+  /**
+   * Butterflies, fireflies, falling leaves or drifting motes, in the part
+   * of the place that is on screen, kept clear of the nook.
+   */
+  private paintAmbient(time: number): void {
+    if (motion.reduced || !this.ambient.length) return;
+    const ctx = this.ctx;
+    const s = this.scale;
+    const x0 = -this.offsetX / s;
+    const y0 = -this.offsetY / s;
+    const w = this.canvas.width / s;
+    const h = this.canvas.height / s;
+    const px = (x: number, y: number) => ctx.fillRect(Math.round(x) * s, Math.round(y) * s, Math.ceil(s), Math.ceil(s));
+    for (const critter of this.ambient) {
+      const t = time / 1000;
+      let x: number;
+      let y: number;
+      if (critter.kind === 'leaf') {
+        const fall = (t * 0.06 * critter.speed + critter.phase) % 1;
+        x = x0 + critter.x * w + Math.sin(t * 1.3 + critter.phase * 9) * 6;
+        y = y0 - 4 + fall * (h + 8);
+      } else {
+        const drift = critter.kind === 'mote' ? 0.02 : 0.035;
+        x = x0 + (((critter.x + t * drift * critter.speed) % 1) + 1) % 1 * w;
+        y = y0 + critter.y * h * 0.9 + Math.sin(t * (critter.kind === 'butterfly' ? 2.2 : 0.9) * critter.speed + critter.phase * 7) * 6;
+      }
+      // Never over the nook, where the nookling's reactions play.
+      if (Math.abs(x - HOLE.x) < 30 && y > HOLE.y - 40 && y < HOLE_BOTTOM + 10) continue;
+      if (critter.kind === 'firefly') {
+        const glow = (Math.sin(t * 2 * critter.speed + critter.phase * 6) + 1) / 2;
+        if (glow < 0.35) continue;
+        ctx.globalAlpha = glow;
+        ctx.fillStyle = critter.color;
+        px(x, y);
+        ctx.globalAlpha = glow * 0.35;
+        for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) px(x + dx, y + dy);
+        ctx.globalAlpha = 1;
+      } else if (critter.kind === 'butterfly') {
+        const open = Math.floor(time / 140 + critter.phase * 10) % 2 === 0;
+        ctx.fillStyle = INK;
+        px(x, y);
+        ctx.fillStyle = critter.color;
+        if (open) {
+          px(x - 1, y - 1);
+          px(x + 1, y - 1);
+          px(x - 1, y);
+          px(x + 1, y);
+        } else {
+          px(x - 1, y - 1);
+          px(x + 1, y - 1);
+        }
+      } else if (critter.kind === 'leaf') {
+        ctx.fillStyle = critter.color;
+        px(x, y);
+        px(x + 1, y);
+        px(x + (Math.floor(time / 300 + critter.phase * 5) % 2), y + 1);
+      } else {
+        ctx.globalAlpha = 0.55;
+        ctx.fillStyle = critter.color;
+        px(x, y);
+        ctx.globalAlpha = 1;
+      }
+    }
   }
 
   /** Hop up for a heart, wiggle for a wrong spot, duck down for not wanted. */

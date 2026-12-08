@@ -1,7 +1,9 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { context, reddit } from '@devvit/web/server';
 import { redis } from '@devvit/web/server';
 import {
+  aKind,
+  capitalize,
   evaluateOffer,
   generateDay,
   isValidNote,
@@ -22,13 +24,28 @@ import {
   flairText,
   inBasket,
   nameRefusal,
+  starterNames,
+  getUtcDate,
+  type GuideEntry,
+  visitorSeed,
+  VISITORS_PER_DAY,
+  LURES,
+  type DayStats,
+  type Hedge,
 } from '../../shared/nooklings';
 import { getAnswer, getClue } from '../core/puzzle';
-import { getPostDate, getPostSeed, getRootCommentId, isDemoPost, previousDailySeed } from '../core/post';
+import { welcomeFor } from '../../shared/welcome';
+import { loadAnswerSalt } from '../core/secret';
+import { readPostData } from '../../shared/postData';
+import { gameByline } from '../../shared/nooklings';
+import { getPostDate, getPostSeed, getRootCommentId, isDemoPost, lastReset, playablePostId, previousDailySeed } from '../core/post';
 import { finalNames, namesFor, namingUrl, refreshNames, TALLY_MARK, updateTally } from '../core/naming';
 import {
   addNote,
   addToJournal,
+  chooseGift,
+  getYard,
+  moveGifts,
   bumpStreak,
   dropIntoHedge,
   getGame,
@@ -57,10 +74,136 @@ import {
 export const api = new Hono();
 
 
-function requireIds(): { postId: string; userId: string } | undefined {
+/** Who is asking, and which post's day they play (the evergreen post plays today's daily post). */
+async function requireIds(): Promise<{ postId: string; userId: string } | undefined> {
   const { postId, userId } = context;
   if (!postId || !userId) return undefined;
-  return { postId, userId };
+  return { postId: await playablePostId(postId), userId };
+}
+
+/** A logged-out visitor's own id, made on their device and sent as ?g= (ADR 0037). */
+function guestIdFrom(c: Context): string | undefined {
+  const raw = c.req.query('g') ?? '';
+  return /^[a-z0-9]{12,40}$/.test(raw) ? raw : undefined;
+}
+
+/**
+ * Who plays today's round: a signed-in player, or a logged-out guest. Guests
+ * play the whole round, but nothing they do touches the sub's shared stats,
+ * hedge, goal or comments; signing in keeps their round (see claimGuestGame).
+ * Without a guest id, a logged-out visitor can still look (the feed card).
+ */
+async function requirePlayer(
+  c: Context,
+  needsId: boolean
+): Promise<{ postId: string; userId: string; guest: boolean; guestId?: string } | undefined> {
+  const { postId, userId } = context;
+  if (!postId) return undefined;
+  const playable = await playablePostId(postId);
+  const guestId = guestIdFrom(c);
+  if (userId) return { postId: playable, userId, guest: false, ...(guestId ? { guestId } : {}) };
+  if (!guestId) return needsId ? undefined : { postId: playable, userId: 'guest:none', guest: true };
+  return { postId: playable, userId: `guest:${guestId}`, guest: true, guestId };
+}
+
+/** Which visitor (1 or 2) a request is for, from ?visitor=, else 0: today's nookling. */
+function visitorFrom(c: Context): number {
+  const raw = Number(c.req.query('visitor'));
+  return Number.isInteger(raw) && raw >= 1 && raw <= VISITORS_PER_DAY ? raw : 0;
+}
+
+/** A visitor's round lives beside today's, never in it. */
+const visitorPost = (postId: string, visitor: number) => `${postId}:visitor${visitor}`;
+
+const EMPTY_STATS = (tries: number): DayStats => ({ players: 0, befriended: 0, distribution: Array.from({ length: tries }, () => 0) });
+const EMPTY_HEDGE = (): Hedge => Object.fromEntries(LURES.map((lure) => [lure, 0])) as Hedge;
+
+/**
+ * A visitor's round (ADR 0038): opens once today's round is done, plays with
+ * its twist, and counts toward nothing: no stats, hedge, goal, journal,
+ * streak, tips or names. Kept 2 days.
+ */
+async function visitorPuzzle(c: Context, ids: { postId: string; userId: string; guest: boolean }, visitor: number) {
+  const date = await getPostDate(ids.postId);
+  const today = await getGame(ids.postId, ids.userId);
+  if (!today.finished) return c.json({ error: "Visitors come by once you've met today's nookling." }, 409);
+  const seed = visitorSeed(date, visitor);
+  const game = await getGame(visitorPost(ids.postId, visitor), ids.userId);
+  const streak = ids.guest ? 0 : await getStreak(ids.userId, date);
+  const response: PuzzleResponse = {
+    date,
+    seed,
+    game,
+    stats: EMPTY_STATS(triesFor(seed)),
+    hedge: EMPTY_HEDGE(),
+    streak,
+    noteLeft: true,
+    subreddit: context.subredditName ?? '',
+    joined: true,
+    nickname: null,
+    namingUrl: '',
+    topNames: [],
+    myName: null,
+    goal: { target: 0, met: false },
+    friendsToday: [],
+    clue: getClue(seed),
+    placeVote: null,
+    shared: true,
+    ...(game.finished && !game.befriended ? { answer: getAnswer(seed) } : {}),
+    ...(ids.guest ? { guest: true } : {}),
+    visitor,
+  };
+  return c.json(response);
+}
+
+async function visitorOffer(c: Context, ids: { postId: string; userId: string }, visitor: number, offer: unknown) {
+  const date = await getPostDate(ids.postId);
+  const seed = visitorSeed(date, visitor);
+  const key = visitorPost(ids.postId, visitor);
+  const game = await getGame(key, ids.userId);
+  if (!isValidOffer(offer, slotsFor(seed))) return c.json({ error: `Offer ${slotsFor(seed)} different lures.` }, 400);
+  if (!inBasket(offer, seed)) return c.json({ error: 'That lure isn’t in the basket.' }, 400);
+  if (game.finished) return c.json({ error: 'This visitor already said goodbye.' }, 409);
+  if (game.rows.some((row) => row.offer.every((lure, index) => lure === offer[index]))) {
+    return c.json({ error: 'You already tried exactly that. Change one lure or its spot.' }, 409);
+  }
+  const result = evaluateOffer(offer, getAnswer(seed), twistFor(seed));
+  const tries = game.rows.length + 1;
+  const updated: PlayerGame = { rows: [...game.rows, result], befriended: result.befriended, finished: result.befriended || tries >= triesFor(seed) };
+  await saveGame(key, ids.userId, updated);
+  await redis.expire(keys.game(key, ids.userId), 2 * 24 * 60 * 60);
+  const answer = updated.finished && !updated.befriended ? getAnswer(seed) : undefined;
+  return c.json({ result, game: updated, stats: EMPTY_STATS(triesFor(seed)), hedge: EMPTY_HEDGE(), streak: 0, goal: { target: 0, met: false }, ...(answer ? { answer } : {}) });
+}
+
+/** Guest games are kept a few days, long enough to sign in and keep the round. */
+const GUEST_GAME_TTL_SECONDS = 3 * 24 * 60 * 60;
+
+/** A finished round counts for the player: the sub's stats, the goal, their journal, streak and flair. */
+async function settleFinish(postId: string, seed: string, date: string, userId: string, game: PlayerGame): Promise<number> {
+  const tries = game.rows.length;
+  const reachedGoal = await recordFinish(postId, seed, game.befriended, tries);
+  if (reachedGoal) await announceGoal(postId, await reddit.getCurrentUsername().catch(() => undefined));
+  // Misses still go in the journal as "spotted", so every day adds a page.
+  await addToJournal(userId, { seed, date, tries, befriended: game.befriended });
+  let streak = await getStreak(userId, date);
+  if (game.befriended && !(await isDemoPost(postId))) streak = await bumpStreak(userId, date);
+  if (game.befriended) await refreshFlair(userId);
+  return streak;
+}
+
+/**
+ * Just signed in after playing as a guest: the round moves to the account,
+ * unless the account already played this post. A finished round then counts
+ * as if it had been played signed in.
+ */
+async function claimGuestGame(postId: string, userId: string, guestId: string, date: string, seed: string): Promise<void> {
+  const [mine, theirs] = await Promise.all([getGame(postId, userId), getGame(postId, `guest:${guestId}`)]);
+  if (mine.rows.length > 0 || theirs.rows.length === 0) return;
+  await saveGame(postId, userId, theirs);
+  await redis.del(keys.game(postId, `guest:${guestId}`));
+  for (const row of theirs.rows) await dropIntoHedge(postId, row);
+  if (theirs.finished) await settleFinish(postId, seed, date, userId, theirs);
 }
 
 function isDailySeed(seed: string): boolean {
@@ -77,20 +220,39 @@ function isCommentId(id: string): id is `t1_${string}` {
   return id.startsWith('t1_');
 }
 
+/** Give an older post its date and seed, so its feed card can always show the right day. */
+async function backfillPostData(postId: string, date: string, seed: string): Promise<void> {
+  try {
+    const post = await reddit.getPostById(postId as `t3_${string}`);
+    await post.setPostData({ date, seed });
+  } catch (error) {
+    console.warn('Could not save post data:', error);
+  }
+}
+
 api.get('/puzzle', async (c) => {
-  const ids = requireIds();
-  if (!ids) return c.json({ error: 'Sign in and open Nooklings from its post to play.' }, 401);
-  const { postId, userId } = ids;
+  const ids = await requirePlayer(c, false);
+  if (!ids) return c.json({ error: 'Open Nooklings from its post to play.' }, 401);
+  if (!(await loadAnswerSalt())) return c.json({ error: 'Nooklings is still being set up here. Try again in a few minutes.' }, 503);
+  const { postId, userId, guest } = ids;
+  const visitor = visitorFrom(c);
+  if (visitor) return visitorPuzzle(c, ids, visitor);
 
   const seed = await getPostSeed(postId);
-  const [date, game, stats, hedge, noteLeft] = await Promise.all([
-    getPostDate(postId),
+  const date = await getPostDate(postId);
+  if (!guest && ids.guestId) await claimGuestGame(postId, userId, ids.guestId, date, seed);
+  const [game, stats, hedge, noteLeft] = await Promise.all([
     getGame(postId, userId),
     getStats(postId, triesFor(seed)),
     getHedge(postId),
     hasLeftNote(postId, userId),
   ]);
   const goal = await getGoal(postId, seed);
+  // A reset from the mod menu: the device forgets this post's day, or everything.
+  const lastRun = guest ? undefined : await lastReset(userId);
+  const reset = lastRun && (lastRun.all || lastRun.postId === postId) ? lastRun : undefined;
+  // Posts made before post data existed get theirs on the first visit.
+  if (postId === context.postId && !readPostData(context.postData)) void backfillPostData(postId, date, seed);
   const subreddit = context.subredditName ?? '';
   const [streak, joined, names, url, shared, myName, myPlace, myNameBacked] = await Promise.all([
     getStreak(userId, date),
@@ -131,17 +293,22 @@ api.get('/puzzle', async (c) => {
     shared: Boolean(shared),
     sharedUrl: shared && shared.startsWith('t1_') ? commentUrl(postId, shared, subreddit) : '',
     ...(game.finished && !game.befriended ? { answer: getAnswer(seed) } : {}),
+    ...(guest ? { guest: true } : {}),
+    ...(reset ? { reset: { at: reset.at, all: reset.all } } : {}),
   };
   return c.json(response);
 });
 
 api.post('/offer', async (c) => {
-  const ids = requireIds();
-  if (!ids) return c.json({ error: 'Sign in to play.' }, 401);
-  const { postId, userId } = ids;
+  const ids = await requirePlayer(c, true);
+  if (!ids) return c.json({ error: 'Open Nooklings from its post to play.' }, 401);
+  if (!(await loadAnswerSalt())) return c.json({ error: 'Nooklings is still being set up here. Try again in a few minutes.' }, 503);
+  const { postId, userId, guest } = ids;
 
   const body: unknown = await c.req.json();
   const offer: unknown = typeof body === 'object' && body !== null ? Reflect.get(body, 'offer') : undefined;
+  const visitor = visitorFrom(c);
+  if (visitor) return visitorOffer(c, ids, visitor, offer);
   const [seed, date, game] = await Promise.all([getPostSeed(postId), getPostDate(postId), getGame(postId, userId)]);
   if (!isValidOffer(offer, slotsFor(seed))) return c.json({ error: `Offer ${slotsFor(seed)} different lures.` }, 400);
   if (!inBasket(offer, seed)) return c.json({ error: 'That lure isn’t in today’s basket.' }, 400);
@@ -158,17 +325,15 @@ api.post('/offer', async (c) => {
     finished: result.befriended || tries >= triesFor(seed),
   };
   await saveGame(postId, userId, updated);
-  await dropIntoHedge(postId, result);
-
-  let streak = await getStreak(userId, date);
-  if (updated.finished) {
-    const reachedGoal = await recordFinish(postId, seed, updated.befriended, tries);
-    if (reachedGoal) await announceGoal(postId, await reddit.getCurrentUsername().catch(() => undefined));
-    // Misses still go in the journal as "spotted", so every day adds a page.
-    await addToJournal(userId, { seed, date, tries, befriended: updated.befriended });
-    if (updated.befriended && !(await isDemoPost(postId))) streak = await bumpStreak(userId, date);
-    if (updated.befriended) await refreshFlair(userId);
+  // A guest's round is theirs alone until they sign in and keep it.
+  if (guest) {
+    await redis.expire(keys.game(postId, userId), GUEST_GAME_TTL_SECONDS);
+  } else {
+    await dropIntoHedge(postId, result);
   }
+
+  let streak = guest ? 0 : await getStreak(userId, date);
+  if (updated.finished && !guest) streak = await settleFinish(postId, seed, date, userId, updated);
 
   const [stats, hedge, goal] = await Promise.all([getStats(postId, triesFor(seed)), getHedge(postId), getGoal(postId, seed)]);
   // Once it's over without a friend, say what it wanted: no sour ending.
@@ -179,8 +344,10 @@ api.post('/offer', async (c) => {
 });
 
 api.get('/notes', async (c) => {
-  const ids = requireIds();
-  if (!ids) return c.json({ error: 'Sign in to read notes.' }, 401);
+  const ids = await requirePlayer(c, false);
+  if (!ids) return c.json({ error: 'Open Nooklings from its post to read tips.' }, 401);
+  // Visitors come without tips.
+  if (visitorFrom(c)) return c.json({ locked: false, notes: [] });
   const game = await getGame(ids.postId, ids.userId);
   // Tips help the stuck, not the fresh: they unlock with 2 offers to go.
   const seed = await getPostSeed(ids.postId);
@@ -197,7 +364,7 @@ api.get('/notes', async (c) => {
 });
 
 api.post('/notes', async (c) => {
-  const ids = requireIds();
+  const ids = await requireIds();
   if (!ids) return c.json({ error: 'Sign in to leave a note.' }, 401);
   const game = await getGame(ids.postId, ids.userId);
   if (!game.finished) return c.json({ error: 'Finish today first, then leave a note.' }, 400);
@@ -216,7 +383,7 @@ api.post('/notes', async (c) => {
 });
 
 api.post('/notes/:id/like', async (c) => {
-  const ids = requireIds();
+  const ids = await requireIds();
   if (!ids) return c.json({ error: 'Sign in to like notes.' }, 401);
   const likes = await likeNote(ids.postId, ids.userId, c.req.param('id'));
   if (likes === undefined) return c.json({ error: 'That note is gone.' }, 404);
@@ -224,7 +391,7 @@ api.post('/notes/:id/like', async (c) => {
 });
 
 api.delete('/notes/:id/like', async (c) => {
-  const ids = requireIds();
+  const ids = await requireIds();
   if (!ids) return c.json({ error: 'Sign in to like notes.' }, 401);
   const likes = await unlikeNote(ids.postId, ids.userId, c.req.param('id'));
   if (likes === undefined) return c.json({ error: 'That note is gone.' }, 404);
@@ -291,12 +458,41 @@ api.post('/flair', async (c) => {
 /** Field guide pages sent with the journal; older names stay in Redis. */
 const GUIDE_LIMIT = 60;
 
+/**
+ * The sub's field guide: every nookling the community has named, newest
+ * first. A young sub's guide also shows the game's own starter names.
+ */
+function fieldGuide(names: Record<string, { name: string; by: string; votes: number }>, gold: Record<string, unknown>): GuideEntry[] {
+  const picked: GuideEntry[] = Object.entries(names).map(([seed, nickname]) => ({
+    seed,
+    name: nickname.name,
+    by: nickname.by,
+    votes: nickname.votes,
+    ...(gold[seed] ? { gold: true } : {}),
+  }));
+  const starters: GuideEntry[] = starterNames(getUtcDate(), Object.keys(names)).map((page) => ({ ...page, by: '', votes: 0, starter: true }));
+  return [...picked, ...starters].sort((a, b) => b.seed.localeCompare(a.seed)).slice(0, GUIDE_LIMIT);
+}
+
 api.get('/journal', async (c) => {
   const userId = context.userId;
   if (!userId) return c.json({ error: 'Sign in to see your journal.' }, 401);
-  const [entries, names, gold, flair] = await Promise.all([getJournal(userId), finalNames(), goldDays(), redis.get(keys.flair(userId))]);
+  const [entries, names, gold, flair, yard] = await Promise.all([
+    getJournal(userId),
+    finalNames(),
+    goldDays(),
+    redis.get(keys.flair(userId)),
+    getYard(userId),
+  ]);
+  // A player with few friends finds welcome friends at home (welcome.ts).
+  // Where they were arranged to is kept in the yard; the rest come from here.
+  const welcome = welcomeFor(entries.filter((entry) => entry.befriended).length, getUtcDate());
+  // Keepsakes of welcome friends who left (or were swapped out) leave with them.
+  const kept = Object.fromEntries(Object.entries(yard).filter(([seed]) => !seed.startsWith('cast:') || seed in welcome.yard));
   return c.json({
     flair: Boolean(flair),
+    yard: { ...welcome.yard, ...kept },
+    welcome: welcome.entries,
     entries: entries.map((entry) => {
       const nickname = names[entry.seed];
       return {
@@ -305,12 +501,43 @@ api.get('/journal', async (c) => {
         ...(gold[entry.seed] ? { gold: true } : {}),
       };
     }),
-    // The sub's field guide: every nookling the community has named, newest first.
-    guide: Object.entries(names)
-      .map(([seed, nickname]) => ({ seed, name: nickname.name, by: nickname.by, votes: nickname.votes, ...(gold[seed] ? { gold: true } : {}) }))
-      .sort((a, b) => b.seed.localeCompare(a.seed))
-      .slice(0, GUIDE_LIMIT),
+    guide: fieldGuide(names, gold),
   });
+});
+
+function field(body: unknown, name: string): unknown {
+  return typeof body === 'object' && body !== null ? Reflect.get(body, name) : undefined;
+}
+
+/** Keep one of the two gifts a new friend brought, at a spot in your yard. */
+api.post('/gift', async (c) => {
+  const userId = context.userId;
+  if (!userId) return c.json({ error: 'Sign in to keep a gift.' }, 401);
+  const body: unknown = await c.req.json().catch(() => ({}));
+  const seed = field(body, 'seed');
+  if (typeof seed !== 'string' || seed.length > 64) return c.json({ error: 'Which friend?' }, 400);
+  const result = await chooseGift(userId, seed, field(body, 'gift'), field(body, 'x'), field(body, 'y'));
+  if ('error' in result) return c.json({ error: result.error }, result.status);
+  return c.json({ spot: result.spot });
+});
+
+/** Save where your keepsakes stand after arranging the yard. */
+api.post('/yard', async (c) => {
+  const userId = context.userId;
+  if (!userId) return c.json({ error: 'Sign in to arrange your yard.' }, 401);
+  const body: unknown = await c.req.json().catch(() => ({}));
+  const raw = field(body, 'moves');
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return c.json({ error: 'Nothing to move.' }, 400);
+  const moves: Record<string, { x: number; y: number }> = {};
+  for (const [seed, move] of Object.entries(raw).slice(0, 200)) {
+    const x = Number(field(move, 'x'));
+    const y = Number(field(move, 'y'));
+    if (Number.isFinite(x) && Number.isFinite(y)) moves[seed] = { x, y };
+  }
+  // Welcome friends' keepsakes can be arranged too, while they're home.
+  const journal = await getJournal(userId);
+  const welcome = welcomeFor(journal.filter((entry) => entry.befriended).length, getUtcDate());
+  return c.json({ yard: await moveGifts(userId, moves, welcome.yard) });
 });
 
 /** Say so on the pinned comment when the sub reaches today's goal. Best effort. */
@@ -335,7 +562,7 @@ async function announceGoal(postId: string, username: string | undefined): Promi
  * upvotes decide. One per player per day, only after an explicit tap.
  */
 api.post('/name', async (c) => {
-  const ids = requireIds();
+  const ids = await requireIds();
   if (!ids) return c.json({ error: 'Sign in to suggest a name.' }, 401);
   const { postId, userId } = ids;
   const body: unknown = await c.req.json().catch(() => null);
@@ -364,7 +591,7 @@ api.post('/name', async (c) => {
   // comment, so the pinned thread doesn't fill with copies.
   const backing = top.some((entry) => entry.name === name);
   if (backing) await redis.hIncrBy(keys.nameBacks(postId), name, 1);
-  else await reddit.submitComment({ id: rootId, text: `Name: ${name}`, runAs: 'USER' });
+  else await replyAsPlayer(rootId, `Name: ${name}`);
   // Moving a backing takes it off the old name.
   if (already && wasBacking && (await redis.hIncrBy(keys.nameBacks(postId), already, -1)) < 0) {
     await redis.hSet(keys.nameBacks(postId), { [already]: '0' });
@@ -379,7 +606,7 @@ api.post('/name', async (c) => {
 
 /** Vote for tomorrow's place: posts "Place: X" as the player's reply, once a day. */
 api.post('/place', async (c) => {
-  const ids = requireIds();
+  const ids = await requireIds();
   if (!ids) return c.json({ error: 'Sign in to pick a place.' }, 401);
   const { postId, userId } = ids;
   const body: unknown = await c.req.json().catch(() => null);
@@ -406,11 +633,29 @@ api.post('/place', async (c) => {
 });
 
 /**
+ * Reply under the pinned comment as the player. Until Reddit approves the
+ * app's user actions, the reply comes from the app's account, so it gets a
+ * small byline naming the player (the tallies read it back).
+ */
+async function replyAsPlayer(id: Parameters<typeof reddit.submitComment>[0]['id'], text: string) {
+  const comment = await reddit.submitComment({ id, text, runAs: 'USER' });
+  const username = await reddit.getCurrentUsername().catch(() => undefined);
+  if (username && comment.authorName !== username) {
+    try {
+      await comment.edit({ text: `${text}\n\n${gameByline(username)}` });
+    } catch (error) {
+      console.error('Could not add the player byline:', error);
+    }
+  }
+  return comment;
+}
+
+/**
  * Post the player's spoiler-free result as THEIR reply under the pinned
  * comment. Only ever called after an explicit button press.
  */
 api.post('/share-score', async (c) => {
-  const ids = requireIds();
+  const ids = await requireIds();
   if (!ids) return c.json({ error: 'Sign in to share.' }, 401);
   const { postId, userId } = ids;
 
@@ -425,15 +670,14 @@ api.post('/share-score', async (c) => {
   const [seed, date] = await Promise.all([getPostSeed(postId), getPostDate(postId)]);
   const { creature, hideout } = generateDay(seed);
   const headline = game.befriended
-    ? `Befriended ${creature.name} in ${game.rows.length}/${triesFor(seed)}`
-    : `${creature.name} stayed hidden in ${HIDEOUT_LABELS[hideout]} (X/${triesFor(seed)})`;
+    ? `Befriended ${aKind(creature)} in ${game.rows.length}/${triesFor(seed)}`
+    : `${capitalize(aKind(creature))} stayed hidden in ${HIDEOUT_LABELS[hideout]} (X/${triesFor(seed)})`;
 
   const tip = await myNoteText(postId, userId);
-  const comment = await reddit.submitComment({
-    id: rootId,
-    text: `Nooklings ${date}: ${headline}\n\n${shareGrid(game.rows).split('\n').join('  \n')}${tip ? `\n\n${tipComment(tip)}` : ''}`,
-    runAs: 'USER',
-  });
+  const comment = await replyAsPlayer(
+    rootId,
+    `Nooklings ${date}: ${headline}\n\n${shareGrid(game.rows).split('\n').join('  \n')}${tip ? `\n\n${tipComment(tip)}` : ''}`
+  );
   await redis.set(keys.shared(postId, userId), comment.id);
   return c.json({ ok: true, alreadyShared: false, url: commentUrl(postId, comment.id, context.subredditName ?? '') });
 });

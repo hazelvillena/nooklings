@@ -1,6 +1,6 @@
 {
   "private": true,
-  "name": "nooklings",
+  "name": "nooklings-game",
   "version": "0.0.0",
   "license": "BSD-3-Clause",
   "type": "module",
@@ -14,7 +14,7 @@
     "login": "devvit login",
     "prettier": "prettier --write .",
     "test:types": "tsc --build",
-    "test:unit": "rolldown src/server/core/puzzle.test.ts --platform node --format esm --file dist/tests/puzzle.test.mjs && node --test dist/tests/puzzle.test.mjs",
+    "test:unit": "rolldown src/server/core/puzzle.test.ts --platform node --format esm --file dist/tests/puzzle.test.mjs && rolldown src/server/core/guide.test.ts --platform node --format esm --file dist/tests/guide.test.mjs && rolldown src/server/core/coach.test.ts --platform node --format esm --file dist/tests/coach.test.mjs && node --test dist/tests/puzzle.test.mjs dist/tests/guide.test.mjs dist/tests/coach.test.mjs",
     "preview": "rolldown tools/preview/mock-server.ts --platform node --format esm --file dist/preview/server.mjs && node dist/preview/server.mjs",
     "test": "npm run test:unit",
     "build:preview": "npm run build && node tools/preview/build-web.mjs"

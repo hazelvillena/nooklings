@@ -8,8 +8,8 @@ It plays every path on a phone (390 x 844) and a desktop window (1280 x 800), st
 | Area | What was tested | Result |
 | --- | --- | --- |
 | Win path | Intro, pick, undo a pick, 3 offers, Tips mid-game, reward card, Home, Places, result, share, tip, join | Works on phone and desktop. No console or page errors |
-| Miss path | 5 offers without the answer, "Spotted" card, result | Works. Home tab gets the +1 badge |
-| Return visit | Reload after finishing; feed card after finishing | Lands on the result; feed card says "Visit home" |
+| Miss path | 5 offers without the answer, "Spotted" card, result | Works. Summary window leads with Share; no Home dot (no gift on a miss) |
+| Return visit | Reload after finishing; feed card after finishing | Lands on the result; feed card says "Visit your friend" |
 | Screens | 320 x 568, 360 x 640, 430 x 932, 768 x 1024, 1024 x 768, 1280 x 640, 1920 x 1080, 2560 x 1080 | No sideways scrolling, no buttons off screen. Every screen is full with no empty space under the toolbar. Only the 320 px phone scrolls, by about 70 px (seven lures wrap to two rows) |
 | Feed card | Short, regular and tall heights at each width | Never scrolls |
 | Keyboard | 1-6 to pick, Enter to offer, Tab in the reward card | Wins with keys only; focus lands on "Help name it" |

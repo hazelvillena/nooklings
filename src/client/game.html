@@ -8,7 +8,8 @@
   </head>
   <body class="ground">
     <main class="shell" aria-labelledby="title">
-      <section class="window scene-window">
+      <!-- The stage: today's place and the nookling. It leads on every screen. -->
+      <section class="window stage">
         <header class="window-titlebar">
           <button class="window-close" id="exit-button" type="button" aria-label="Close the game"></button>
           <h1 class="window-title" id="title">NOOKLINGS</h1>
@@ -18,185 +19,344 @@
         </header>
         <div class="scene-frame">
           <canvas id="scene" class="pixel" role="img" aria-label="A nookling hiding"></canvas>
-        </div>
-        <div class="hud" aria-live="polite">
-          <span class="twist-badge" id="twist-badge" hidden></span>
-          <div class="hud-group">
+          <div class="hud" aria-live="polite">
+            <span class="twist-badge" id="twist-badge" hidden></span>
             <span class="hud-label">Offers left</span>
             <span class="pips" id="offers-left" aria-label="Offers left"></span>
+            <span class="hud-count" id="offers-count" aria-hidden="true"></span>
+          </div>
+          <!-- Every offer, in the scene's corner on wide screens, so the nookling's answers stay beside it.
+               When the box would reach the nook, the rows wrap in the bar under the scene instead. -->
+          <div class="offers-box" id="offers-box">
+            <ol class="history" id="history" aria-label="Your offers so far"></ol>
           </div>
         </div>
+        <!-- Short screens: when the badge or your offers would cover the nook, they sit here instead, under the scene. -->
+        <div class="scene-bar" id="scene-bar" hidden></div>
         <p class="status" id="status" role="status" aria-live="polite">Something is rustling...</p>
+        <!-- A first visit: the hidden nookling coaches the first round from here. -->
+        <div class="status status-coach" id="status-coach" aria-live="polite" hidden></div>
       </section>
 
-      <nav class="tabs" role="tablist" aria-label="Game sections">
-        <button class="tab" role="tab" id="tab-play" aria-selected="true" aria-controls="panel-play">Play</button>
-        <button class="tab" role="tab" id="tab-notes" aria-selected="false" aria-controls="panel-notes">
-          Tips <span class="badge" id="notes-badge" hidden></span>
-        </button>
-        <button class="tab" role="tab" id="tab-journal" aria-selected="false" aria-controls="panel-journal">
-          Home <span class="badge" id="journal-badge" hidden></span>
-        </button>
-      </nav>
+      <!-- The board: what you do. Two tabs, one scroll. -->
+      <section class="window board">
+        <nav class="tabs" role="tablist" aria-label="Game sections">
+          <button class="tab" role="tab" id="tab-play" aria-selected="true" aria-controls="panel-play">Play</button>
+          <button class="tab" role="tab" id="tab-journal" aria-selected="false" aria-controls="panel-journal">
+            Home <span class="badge" id="journal-badge" hidden></span>
+          </button>
+        </nav>
 
-      <section class="window panel" role="tabpanel" id="panel-play" aria-labelledby="tab-play">
-        <div id="play-area">
-          <p class="field-note" id="field-note" hidden></p>
-          <div class="basket" id="basket" aria-label="Lures. Tap 3, in order."></div>
-          <div class="dish-row">
-            <div class="dish" id="dish" aria-label="Your offering, in order"></div>
-            <button class="button button-primary button-big" id="offer-button" type="button" disabled>Offer</button>
-          </div>
-          <p class="legend-line" id="legend">
-            <span class="legend-item"><span class="mark mark-loves">♥</span> right spot</span>
-            <span class="legend-item"><span class="mark mark-curious">?</span> wrong spot</span>
-            <span class="legend-item"><span class="mark mark-ignores">z</span> not wanted</span>
-          </p>
-        </div>
-        <ol class="history" id="history" aria-label="Your offers so far"></ol>
-        <div class="result" id="result" hidden>
-          <div class="result-main">
-          <h2 id="result-title"></h2>
-          <p id="result-copy"></p>
-          <p class="answer-line" id="answer-line" hidden></p>
-          <div class="share-box">
-            <button class="button button-primary button-big share-main" id="share-button" type="button">Share to comments</button>
-            <p class="share-preview" id="share-preview" aria-label="What your comment will show"></p>
-            <button class="link-button share-link" id="share-link" type="button" hidden>See your reply in the comments</button>
-          </div>
-          <div class="sub-goal" id="sub-goal">
-            <p class="sub-goal-copy" id="sub-goal-copy"></p>
-            <div class="meter-track sub-goal-track"><div class="meter-fill" id="sub-goal-fill"></div></div>
-          </div>
-          <p class="friends-today" id="friends-today" hidden></p>
-          <section class="thread-quotes" id="thread-quotes" aria-labelledby="thread-quotes-title" hidden>
-            <h3 class="thread-quotes-title" id="thread-quotes-title">From the comments</h3>
-            <ul class="quotes" id="quotes"></ul>
-          </section>
-          <details class="everyone" id="everyone">
-            <summary>How everyone did today</summary>
-            <div class="meters" id="bars" aria-label="How many offers everyone needed today"></div>
-          </details>
-          </div>
-          <div class="result-side">
-          <section class="naming" id="naming" aria-labelledby="help-title">
-            <h3 class="help-title" id="help-title">Help the sub</h3>
-            <h4 class="naming-title" id="naming-title"><span class="step-no">1</span> Name it</h4>
-            <p class="naming-copy" id="naming-copy"></p>
-            <div class="name-chips" id="name-chips"></div>
-            <form class="name-form" id="name-form">
-              <input class="name-input" id="name-input" type="text" maxlength="24" autocomplete="off" spellcheck="false" placeholder="Your idea" aria-label="Your name idea, one word" />
-              <button class="button" type="submit">Suggest</button>
-            </form>
-            <p class="name-error" id="name-error" role="alert" hidden></p>
-            <div class="place-vote" id="place-vote" hidden>
-              <h4 class="naming-title"><span class="step-no">2</span> Pick tomorrow's place</h4>
-              <p class="naming-copy" id="place-copy"></p>
-              <div class="name-chips" id="place-chips"></div>
-              <p class="name-error" id="place-error" role="alert" hidden></p>
+        <div class="panel" role="tabpanel" id="panel-play" aria-labelledby="tab-play">
+          <div id="play-area">
+            <p class="visitor-bar" id="visitor-bar" hidden><span id="visitor-label"></span> <button class="link-button" id="visitor-leave" type="button">Back to today</button></p>
+            <p class="field-note" id="field-note" hidden></p>
+            <div class="basket" id="basket" aria-label="Lures. Tap 3, in order."></div>
+            <div class="dish-row">
+              <div class="dish" id="dish" aria-label="Your offering, in order"></div>
+              <button class="button button-primary button-big" id="offer-button" type="button" disabled>Offer</button>
             </div>
-            <div class="tip-step">
-              <h4 class="naming-title"><span class="step-no">3</span> Leave a tip for the next visitor</h4>
-              <button class="button" id="note-button" type="button">Write a tip</button>
-            <form class="note-form" id="note-form" hidden>
-              <label class="sr-only" for="note-template">Your tip</label>
-              <select class="select" id="note-template"></select>
-              <select class="select" id="note-lure" hidden></select>
-              <select class="select" id="note-slot" hidden></select>
-              <p class="note-preview" id="note-preview"></p>
-              <p class="note-hint">Only what you saw today: every lure here got that reaction from you.</p>
-              <div class="note-actions">
-                <button class="button button-primary" id="note-submit" type="submit">Post tip</button>
-                <button class="link-button" id="note-cancel" type="button">Cancel</button>
+            <p class="legend-line" id="legend">
+              <span class="legend-item"><span class="mark mark-loves">♥</span> right spot</span>
+              <span class="legend-item"><span class="mark mark-curious">?</span> wrong spot</span>
+              <span class="legend-item"><span class="mark mark-ignores">z</span> not wanted</span>
+            </p>
+            <details class="tips" id="tips">
+              <summary class="tips-summary">Tips from earlier players <span class="badge" id="notes-badge" hidden></span></summary>
+              <p class="hint" id="notes-intro"></p>
+              <ul class="notes" id="notes"></ul>
+            </details>
+          </div>
+
+          <div class="result" id="result" hidden>
+            <!-- Today's friend brought a gift: it leads the end screen until it's opened, so it can't be missed. -->
+            <button class="result-gift" id="result-gift" type="button" hidden>
+              <span class="result-gift-art" id="result-gift-art" aria-hidden="true"></span>
+              <span class="result-gift-text">
+                <span class="result-gift-kicker">A gift for you</span>
+                <span class="result-gift-title" id="result-gift-title"></span>
+              </span>
+              <span class="result-gift-go" aria-hidden="true">Open</span>
+            </button>
+
+            <!-- The one end screen: the reward card (a new friend, or a spotted one after a miss) leads. -->
+            <section class="reveal reward" id="reveal" aria-labelledby="reveal-title">
+              <div class="reveal-art" id="reveal-art"></div>
+              <div class="reward-body">
+                <p class="reward-kicker" id="reveal-kicker">NEW FRIEND!</p>
+                <h3 class="reveal-name" id="reveal-title"></h3>
+                <p class="rarity" id="reveal-rarity"></p>
+                <ul class="ribbons" id="reveal-ribbons" aria-label="New in your collection"></ul>
               </div>
-            </form>
-            </div>
-            <button class="link-button" id="name-button" type="button">See every suggestion in the comments</button>
+              <span class="stamp stamp-big" id="reveal-stamp">FRIEND</span>
+              <dl class="field-facts" id="reveal-facts"></dl>
+              <p class="field-note-card" id="reveal-note" hidden></p>
+            </section>
+
+            <!-- Your day: how it went, then Share. -->
+            <section class="result-today" aria-labelledby="result-title">
+              <h2 class="result-title" id="result-title"></h2>
+              <p class="result-copy" id="result-copy"></p>
+              <p class="answer-line" id="answer-line" hidden></p>
+              <div class="share-box">
+                <p class="share-preview" id="share-preview" aria-label="What your comment will show"></p>
+                <button class="button button-primary button-big share-main" id="share-button" type="button">Share to comments</button>
+                <button class="link-button share-link" id="share-link" type="button" hidden>See your reply in the comments</button>
+              </div>
+              <div class="guest-keep" id="guest-keep" hidden>
+                <p class="help-copy" id="guest-copy"></p>
+                <button class="button button-primary button-big" id="guest-sign-in" type="button">Sign in to keep it</button>
+              </div>
+              <!-- After today's round: two passing visitors, just for fun (ADR 0038). -->
+              <div class="visitor-invite" id="visitor-invite" hidden>
+                <p class="help-copy" id="visitor-copy">Want to play again? Two visitors are around for practice rounds, just for fun.</p>
+                <button class="button" id="visitor-go" type="button">Play a practice round</button>
+                <button class="link-button" id="visitor-back" type="button" hidden>Back to today's nookling</button>
+              </div>
+            </section>
+
+            <!-- Together: the sub's goal, then everything else folded, each row showing where it stands. -->
+            <section class="naming together" id="naming" aria-labelledby="help-title">
+              <div class="together-head">
+                <h3 class="section-label" id="help-title">Join the sub</h3>
+              </div>
+              <div class="sub-goal" id="sub-goal">
+                <p class="sub-goal-copy" id="sub-goal-copy"></p>
+                <div class="meter-track sub-goal-track"><div class="meter-fill" id="sub-goal-fill"></div></div>
+              </div>
+              <div class="folds">
+                <details class="fold" id="fold-name">
+                  <summary><span class="fold-check" aria-hidden="true"></span><span class="fold-title">Give it a name</span><span class="fold-state" id="name-state"></span></summary>
+                  <div class="fold-body">
+                    <p class="help-copy" id="naming-copy"></p>
+                    <div class="name-chips" id="name-chips"></div>
+                    <form class="name-form" id="name-form">
+                      <input class="name-input" id="name-input" type="text" maxlength="24" autocomplete="off" spellcheck="false" placeholder="Your idea" aria-label="Your name idea, one word" />
+                      <button class="button" type="submit">Suggest</button>
+                    </form>
+                    <p class="name-error" id="name-error" role="alert" hidden></p>
+                    <button class="link-button" id="name-button" type="button">See every suggestion in the comments</button>
+                  </div>
+                </details>
+                <details class="fold place-vote" id="place-vote" hidden>
+                  <summary><span class="fold-check" aria-hidden="true"></span><span class="fold-title">Tomorrow's place</span><span class="fold-state" id="place-state"></span></summary>
+                  <div class="fold-body">
+                    <p class="help-copy" id="place-copy"></p>
+                    <div class="name-chips" id="place-chips"></div>
+                    <p class="name-error" id="place-error" role="alert" hidden></p>
+                  </div>
+                </details>
+                <details class="fold more-help" id="more-help">
+                  <summary><span class="fold-check" aria-hidden="true"></span><span class="fold-title">Leave a tip</span><span class="fold-state" id="tip-state">For the next player</span></summary>
+                  <div class="fold-body tip-step">
+                    <p class="help-copy" id="tip-copy" hidden>Tap one to leave it for the next player. Each is something you saw today.</p>
+                    <div class="name-chips tip-chips" id="tip-chips" hidden></div>
+                    <button class="link-button" id="note-own" type="button" hidden>Write your own</button>
+                    <button class="button" id="note-button" type="button">Write a tip</button>
+                    <form class="note-form" id="note-form" hidden>
+                      <label class="sr-only" for="note-template">Your tip</label>
+                      <select class="select" id="note-template"></select>
+                      <select class="select" id="note-lure" hidden></select>
+                      <select class="select" id="note-slot" hidden></select>
+                      <p class="note-preview" id="note-preview"></p>
+                      <p class="note-hint">Only what you saw today: every lure here got that reaction from you.</p>
+                      <div class="note-actions">
+                        <button class="button button-primary" id="note-submit" type="submit">Post tip</button>
+                        <button class="link-button" id="note-cancel" type="button">Cancel</button>
+                      </div>
+                    </form>
+                  </div>
+                </details>
+                <details class="fold everyone" id="everyone">
+                  <summary><span class="fold-title">How everyone did</span><span class="fold-state" id="everyone-state"></span></summary>
+                  <div class="fold-body">
+                    <p class="friends-today" id="friends-today" hidden></p>
+                    <div class="meters" id="bars" aria-label="How many offers everyone needed today"></div>
+                    <section class="thread-quotes" id="thread-quotes" aria-labelledby="thread-quotes-title" hidden>
+                      <h4 class="help-row-title" id="thread-quotes-title">From the comments</h4>
+                      <ul class="quotes" id="quotes"></ul>
+                    </section>
+                  </div>
+                </details>
+              </div>
+            </section>
+
+            <footer class="result-footer">
+              <p class="tomorrow" id="tomorrow">A new nookling arrives every morning.</p>
+              <div class="actions">
+                <button class="button" id="join-button" type="button" hidden>Join for tomorrow's</button>
+                <button class="link-button" id="home-button" type="button">Visit your home</button>
+              </div>
+            </footer>
+          </div>
+        </div>
+
+        <div class="panel" role="tabpanel" id="panel-journal" aria-labelledby="tab-journal" hidden>
+          <!-- A new friend brought a gift: pick one of two for the yard. -->
+          <section class="gift-offer" id="gift-offer" aria-labelledby="gift-title" hidden>
+            <p class="gift-kicker"><span class="gift-ping" aria-hidden="true"></span>A gift for you</p>
+            <h3 class="gift-title" id="gift-title"></h3>
+            <div class="gift-choices" id="gift-choices"></div>
+            <p class="gift-more" id="gift-more" hidden></p>
+            <p class="error" id="gift-error" hidden></p>
           </section>
-          <div class="actions actions-compact">
-            <button class="button" id="join-button" type="button" hidden>Join for tomorrow's</button>
-            <button class="button" id="home-button" type="button">Visit your home</button>
+
+          <!-- The yard. On wide screens it moves into the stage while Home is open. -->
+          <div class="home-stage" id="home-stage">
+            <div class="frame yard" id="yard">
+              <canvas id="home" class="pixel" role="img" aria-label="Your home, where your nookling friends live"></canvas>
+              <!-- Arrange: a small button in the yard's corner, out of the way. -->
+              <button class="yard-arrange" id="arrange-button" type="button" aria-pressed="false" hidden>Arrange</button>
+            </div>
+            <div class="yard-row">
+              <p class="caption" id="home-caption" aria-live="polite"></p>
+            </div>
           </div>
-          <p class="tomorrow" id="tomorrow">A new nookling arrives every evening.</p>
+
+          <!-- After today's round, Home offers the practice rounds too, so they're never lost (ADR 0038). -->
+          <div class="visitor-invite home-visitor" id="home-visitor" hidden>
+            <p class="help-copy" id="home-visitor-copy"></p>
+            <button class="button" id="home-visitor-go" type="button">Play a practice round</button>
           </div>
+
+          <div class="segments" role="tablist" aria-label="Your collections">
+            <button class="segment" role="tab" id="seg-friends" aria-selected="true" aria-controls="view-friends">Friends <span class="count" id="count-nooklings"></span></button>
+            <button class="segment" role="tab" id="seg-guide" aria-selected="false" aria-controls="view-guide">Names <span class="count" id="count-guide"></span></button>
+            <button class="segment" role="tab" id="seg-places" aria-selected="false" aria-controls="view-places">Places <span class="count" id="count-places"></span></button>
+          </div>
+
+          <section class="view" id="view-friends" role="tabpanel" aria-labelledby="seg-friends">
+            <!-- Your collection at a glance: three numbers, then your rank. -->
+            <!-- Your rank on one line: badge, title, a bar to the next rank, and the flair button. -->
+            <div class="rank" id="rank" hidden>
+              <span class="rank-badge" id="rank-badge"></span>
+              <strong class="rank-title" id="rank-flair"></strong>
+              <span class="meter-track rank-track"><span class="meter-fill" id="rank-fill"></span></span>
+              <button class="button rank-flair-button" id="flair-toggle" type="button" aria-pressed="false">Wear as flair</button>
+              <span class="rank-next" id="rank-next"></span>
+            </div>
+            <dl class="home-stats" id="home-stats" hidden></dl>
+            <p class="hint" id="journal-intro"></p>
+            <div class="journal" id="journal"></div>
+          </section>
+          <section class="view" id="view-guide" role="tabpanel" aria-labelledby="seg-guide" hidden>
+            <p class="hint guide-intro" id="guide-intro"></p>
+            <p class="guide-namers" id="guide-namers" hidden></p>
+            <ol class="guide" id="guide"></ol>
+          </section>
+          <section class="view" id="view-places" role="tabpanel" aria-labelledby="seg-places" hidden>
+            <p class="hint" id="atlas-intro"></p>
+            <div class="atlas" id="atlas"></div>
+          </section>
         </div>
-      </section>
-
-      <section class="window panel" role="tabpanel" id="panel-notes" aria-labelledby="tab-notes" hidden>
-        <h2>Tips from today's visitors</h2>
-        <p class="hint" id="notes-intro"></p>
-        <ul class="notes" id="notes"></ul>
-      </section>
-
-      <section class="window panel" role="tabpanel" id="panel-journal" aria-labelledby="tab-journal" hidden>
-        <div class="frame">
-          <canvas id="home" class="pixel" role="img" aria-label="Your home, where your nookling friends live"></canvas>
-        </div>
-        <p class="caption" id="home-caption" aria-live="polite"></p>
-
-        <h2 class="section-title">Journal <span class="count" id="count-nooklings"></span></h2>
-        <p class="hint" id="journal-intro"></p>
-        <div class="rank" id="rank" hidden>
-          <span class="rank-flair" id="rank-flair"></span>
-          <span class="rank-next" id="rank-next"></span>
-          <button class="chip-toggle" id="flair-toggle" type="button" aria-pressed="false">Wear it as flair</button>
-        </div>
-        <div class="journal" id="journal"></div>
-
-        <h2 class="section-title">The sub's field guide <span class="count" id="count-guide"></span></h2>
-        <p class="hint" id="guide-intro"></p>
-        <ol class="guide" id="guide"></ol>
-
-        <h2 class="section-title">Places <span class="count" id="count-places"></span></h2>
-        <p class="hint" id="atlas-intro"></p>
-        <div class="atlas" id="atlas"></div>
       </section>
     </main>
 
-    <!-- First-visit onboarding: one card, three lines, one button. -->
+    <!-- First-visit onboarding: two short pages. How to play, then how the sub plays together. -->
     <dialog class="window modal" id="intro" aria-labelledby="intro-title">
       <header class="window-titlebar">
         <button class="window-close" id="intro-close" type="button" aria-label="Close"></button>
         <h2 class="window-title" id="intro-title">HOW TO PLAY</h2>
       </header>
-      <ol class="steps">
-        <li><span class="step-icon" id="intro-creature"></span><span><b>A nookling is hiding.</b> <span id="intro-hiding">A new one every day, with a field note about what it likes.</span></span></li>
-        <li><span class="step-icon step-row" id="intro-lures"></span><span><b>Order matters.</b> <span id="intro-order">It wants a secret 3 lures, each in its own spot: 1st, 2nd and 3rd.</span></span></li>
-        <li>
-          <span class="step-icon step-row" id="intro-example"></span>
-          <span>
-            <b>Read each reaction</b> and try again:
-            <span class="intro-key">
-              <span><span class="mark mark-loves">♥</span> right lure, right spot</span>
-              <span><span class="mark mark-curious">?</span> right lure, wrong spot</span>
-              <span><span class="mark mark-ignores">z</span> not wanted</span>
+      <div class="intro-page" id="intro-page-1">
+        <!-- Special days lead the dialog: a weekly twist or a holiday visitor. -->
+        <section class="intro-twist" id="intro-twist" aria-labelledby="intro-twist-name" hidden>
+          <p class="intro-twist-kicker">Today only</p>
+          <h3 class="intro-twist-name" id="intro-twist-name"></h3>
+          <p class="intro-twist-rule" id="intro-twist-rule"></p>
+          <p class="intro-twist-tip" id="intro-twist-tip" hidden></p>
+        </section>
+        <ol class="steps">
+          <li><span class="step-icon" id="intro-creature"></span><span><b>A nookling is hiding.</b> <span id="intro-hiding">Its field note hints at what it likes.</span></span></li>
+          <li><span class="step-icon step-row" id="intro-lures"></span><span><b id="intro-order-title">Offer 3 lures, in order.</b> <span id="intro-order">One per spot.</span></span></li>
+          <li>
+            <span class="step-icon step-row" id="intro-example"></span>
+            <span>
+              <b>Read how it reacts.</b>
+              <span class="intro-key">
+                <span><span class="mark mark-loves">♥</span> right lure, right spot</span>
+                <span><span class="mark mark-curious">?</span> right lure, wrong spot</span>
+                <span><span class="mark mark-ignores">z</span> not wanted</span>
+              </span>
+              <span id="intro-tries">5</span> offers to win it over.
             </span>
-            <span id="intro-tries">5</span> offers to win its trust.
-          </span>
-        </li>
-      </ol>
-      <p class="modal-note intro-twist" id="intro-twist" hidden></p>
-      <p class="keys-hint modal-note">On a keyboard: <kbd class="key">1</kbd>-<kbd class="key" id="intro-last-key">7</kbd> to pick, <kbd class="key">Enter</kbd> to offer.</p>
-      <button class="button button-primary button-big modal-cta" id="intro-start" type="button">Let's go</button>
+          </li>
+        </ol>
+        <p class="keys-hint modal-note">On a keyboard: <kbd class="key">1</kbd>-<kbd class="key" id="intro-last-key">8</kbd> to pick, <kbd class="key">Enter</kbd> to offer.</p>
+      </div>
+      <div class="intro-page" id="intro-page-2" hidden>
+        <ul class="steps intro-together">
+          <li><span class="step-icon" data-icon="tip"></span><span><b>Stuck? Ask the sub.</b> Tips open after your <span id="intro-tips-after">3rd</span> offer. Leave one when you're done.</span></li>
+          <li><span class="step-icon" data-icon="name"></span><span><b>Give it a name.</b> Each nookling is a kind, like a robin. Suggest or back a name for today’s; the favorite sticks.</span></li>
+          <li><span class="step-icon" data-icon="goal"></span><span><b>Every friend counts.</b> Reach the sub's goal and every card turns gold.</span></li>
+          <li><span class="step-icon" data-icon="gift"></span><span><b>Friends move into your Home</b> and each brings a gift.</span></li>
+          <li><span class="step-icon" data-icon="moon"></span><span><b>A new nookling every day</b> at <span id="intro-arrival">noon UTC</span>.</span></li>
+        </ul>
+      </div>
+      <footer class="intro-footer">
+        <span class="intro-dots" aria-hidden="true"><span class="is-on"></span><span></span></span>
+        <button class="button intro-back" id="intro-back" type="button" hidden>Back</button>
+        <button class="button button-primary button-big modal-cta" id="intro-start" type="button" autofocus>Next</button>
+      </footer>
     </dialog>
 
-    <!-- Reward card: shown after a befriend, or a "spotted" card after a miss. -->
-    <dialog class="window modal reveal" id="reveal" aria-labelledby="reveal-title">
+    <!-- The end of the day, once: how you did next to everyone else. Closing it shows your card. -->
+    <dialog class="window modal finish" id="finish" aria-labelledby="finish-title">
       <header class="window-titlebar">
-        <button class="window-close" id="reveal-x" type="button" aria-label="Close"></button>
-        <h2 class="window-title" id="reveal-kicker">NEW FRIEND!</h2>
+        <button class="window-close" id="finish-x" type="button" aria-label="Close"></button>
+        <h2 class="window-title" id="finish-kicker">NEW FRIEND</h2>
       </header>
-      <div class="reveal-art" id="reveal-art"></div>
-      <h3 class="reveal-name" id="reveal-title"></h3>
-      <p class="rarity" id="reveal-rarity"></p>
-      <ul class="ribbons" id="reveal-ribbons" aria-label="New in your collection"></ul>
-      <dl class="facts" id="reveal-facts"></dl>
-      <span class="stamp stamp-big" id="reveal-stamp">FRIEND</span>
-      <div class="reveal-actions">
-        <button class="button button-primary button-big" id="reveal-share" type="button">Share to comments</button>
-        <button class="button button-big" id="reveal-close" type="button">Help name it</button>
+      <div class="finish-art" id="finish-art"></div>
+      <h3 class="finish-title" id="finish-title"></h3>
+      <p class="finish-sub" id="finish-sub"></p>
+      <dl class="finish-stats" id="finish-stats"></dl>
+      <p class="finish-goal" id="finish-goal" hidden></p>
+      <div class="finish-actions">
+        <button class="button button-primary button-big finish-gift" id="finish-gift" type="button" hidden></button>
+        <button class="button button-big" id="finish-share" type="button">Share to comments</button>
+        <button class="link-button" id="finish-close" type="button">See your card</button>
       </div>
     </dialog>
+
+    <!-- Today's guide, finished: everything done or left for later, and when to come back. -->
+    <dialog class="window modal finale" id="finale" aria-labelledby="finale-title">
+      <header class="window-titlebar">
+        <button class="window-close" id="finale-x" type="button" aria-label="Close"></button>
+        <h2 class="window-title" id="finale-window-title">ALL DONE</h2>
+      </header>
+      <div class="finale-stage" id="finale-stage">
+        <div class="finale-art" id="finale-art"></div>
+        <div class="finale-burst" id="finale-burst" aria-hidden="true"></div>
+      </div>
+      <h3 class="finale-title" id="finale-title"></h3>
+      <p class="finale-milestone" id="finale-milestone" hidden></p>
+      <ul class="finale-recap" id="finale-recap" aria-label="Today"></ul>
+      <p class="finale-next" id="finale-next"></p>
+      <div class="finish-actions">
+        <button class="button button-primary button-big" id="finale-home" type="button">Explore your home</button>
+        <button class="button" id="finale-visitor" type="button">Play a practice round</button>
+        <button class="link-button" id="finale-close" type="button">Close</button>
+      </div>
+    </dialog>
+
+    <!-- Today's guide: today's nookling, one step at a time. It never covers a tap. -->
+    <aside class="buddy" id="buddy" aria-label="Today's steps" hidden>
+      <div class="buddy-card" id="buddy-card">
+        <div class="buddy-row">
+          <div class="buddy-art" id="buddy-art" aria-hidden="true"></div>
+          <div class="buddy-bubble">
+            <ol class="buddy-pips" id="buddy-pips" role="img"></ol>
+            <p class="buddy-say" id="buddy-say"></p>
+            <div class="buddy-actions">
+              <button class="button button-primary buddy-go" id="buddy-go" type="button"></button>
+            </div>
+          </div>
+          <button class="buddy-later" id="buddy-later" type="button" aria-label="Skip this step for now" title="Skip this step for now">×</button>
+        </div>
+      </div>
+      <p class="sr-only" id="buddy-live" aria-live="polite"></p>
+    </aside>
+    <div class="buddy-paw" id="buddy-paw" aria-hidden="true"></div>
 
     <!-- Home: a closer look at a journal card or a place. -->
     <dialog class="window modal reveal detail" id="detail" aria-labelledby="detail-title">
@@ -211,6 +371,8 @@
       <dl class="facts" id="detail-facts"></dl>
       <button class="button button-primary button-big modal-cta" id="detail-close" type="button">Close</button>
     </dialog>
+
+    <div class="page-more" id="page-more" aria-hidden="true"><span class="page-more-tab">↓</span></div>
 
     <script type="module" src="game.ts"></script>
   </body>

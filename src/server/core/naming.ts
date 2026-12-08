@@ -1,5 +1,5 @@
 import { context, reddit, redis } from '@devvit/web/server';
-import { parseTip, quoteText, rankNames, tallyPlaces, type FriendReply, type NameCount, type Nickname, type ThreadQuote } from '../../shared/nooklings';
+import { bylineUser, parseTip, quoteText, rankNames, tallyPlaces, type FriendReply, type NameCount, type Nickname, type ThreadQuote } from '../../shared/nooklings';
 import { getPostSeed, getRootCommentId } from './post';
 import { getPlaceChoices, keys } from './store';
 
@@ -42,19 +42,23 @@ async function countSuggestions(postId: string): Promise<Running> {
   if (!rootId || !isCommentId(rootId) || !isPostId(postId)) return { leader: undefined, top: [], ranked: [] };
   const comments = await reddit.getComments({ postId, commentId: rootId, depth: 1, limit: 500, pageSize: 100, sort: 'old' }).all();
   const replies = comments.filter((comment) => comment.parentId === rootId && !comment.removed);
+  // Replies the game posted from the app's account credit the player named in their byline.
+  const appUser = (await reddit.getAppUser().catch(() => undefined))?.username;
+  const authorOf = (comment: { authorName: string; body?: string | undefined }): string =>
+    (appUser && comment.authorName === appUser ? bylineUser(comment.body ?? '') : undefined) ?? comment.authorName;
   // Names an earlier nookling already has can't win, so they don't lead either.
   const used = new Set(Object.values(await finalNames()).map((nickname) => nickname.name.toLowerCase()));
   // Players who back a name from the game count like an upvote on it.
   const backs = await redis.hGetAll(keys.nameBacks(postId));
-  const ranked = rankNames(replies.map((comment) => ({ body: comment.body ?? '', author: comment.authorName, score: comment.score })))
+  const ranked = rankNames(replies.map((comment) => ({ body: comment.body ?? '', author: authorOf(comment), score: comment.score })))
     .filter((entry) => !used.has(entry.name.toLowerCase()))
     .map((entry) => ({ ...entry, votes: entry.votes + Number(backs[entry.name] ?? 0) }))
     .sort((a, b) => b.votes - a.votes || a.order - b.order);
-  // Shared results read "Befriended X in 3/5": the newest few name real players.
+  // Shared results read "Befriended a tumble in 3/5" (older ones "Befriended Tumble in 3/5"): the newest few name real players.
   const friends: FriendReply[] = [];
   for (const comment of [...replies].reverse()) {
-    const match = /Befriended \S+ in (\d)\/\d/.exec(comment.body ?? '');
-    if (match && comment.authorName && friends.length < 3) friends.push({ user: comment.authorName, tries: Number(match[1]) });
+    const match = /Befriended (?:an? )?\S+ in (\d)\/\d/.exec(comment.body ?? '');
+    if (match && comment.authorName && friends.length < 3) friends.push({ user: authorOf(comment), tries: Number(match[1]) });
   }
   // Tips are spoiler-tagged replies; their upvotes rank them in the Tips tab.
   const tips: Record<string, number> = {};
@@ -65,7 +69,7 @@ async function countSuggestions(postId: string): Promise<Running> {
   // "Place: X" replies vote for where tomorrow's nookling hides.
   const placeBacks = await redis.hGetAll(keys.placeBacks(postId));
   const places = tallyPlaces(
-    replies.map((comment) => ({ body: comment.body ?? '', author: comment.authorName, score: comment.score })),
+    replies.map((comment) => ({ body: comment.body ?? '', author: authorOf(comment), score: comment.score })),
     await getPlaceChoices(postId)
   ).map((entry) => ({ ...entry, votes: entry.votes + Number(placeBacks[entry.name] ?? 0) }));
   // The thread's best comments, for the result screen: replies under the
@@ -78,7 +82,7 @@ async function countSuggestions(postId: string): Promise<Running> {
     .filter((comment) => comment.authorName && (comment.body ?? '').trim())
     .sort((a, b) => b.score - a.score)
     .slice(0, QUOTES)
-    .map((comment) => ({ user: comment.authorName, text: quoteText(comment.body ?? ''), score: comment.score, url: comment.url }));
+    .map((comment) => ({ user: authorOf(comment), text: quoteText(comment.body ?? ''), score: comment.score, url: comment.url }));
   const best = ranked[0];
   return {
     quotes,

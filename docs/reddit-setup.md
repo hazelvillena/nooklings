@@ -38,15 +38,27 @@ It prints a link to the test subreddit. Open it, then use the subreddit's **...*
 - **Nooklings: new practice post** creates a random-seed post that never touches streaks.
 - **Nooklings: post the week's recap** posts the last seven days' names, namers and gold days now. Sundays post it on their own when the new nookling arrives.
 - **Nooklings: reset my progress** clears your own game on a post, for testing.
+- **Nooklings: start over as a new player** (on a post) also clears your own Home: friends, journal, yard, streak and flair setting. You see the game as a judge does, welcome yard included. Sub-wide data and other players are never touched. Flair you already wear stays on Reddit until you take it off.
 
 To use a different small subreddit you moderate, run `npx devvit playtest <subreddit>`, or set `"dev": { "subreddit": "<name>" }` in `devvit.json`.
 
-## 5. For judging
+## 5. Set the answer key (once)
 
-The rules ask for a demo post that judges can open:
+Each day's answer is salted with a secret app setting, not with anything in the code (ADR 0029). Until it is set, the game answers 503.
 
-- Submit the private test subreddit the CLI created; the organizers confirmed Reddit's admins can open it. The official rules also mention installing [devvit-dev-bot](https://developers.reddit.com/apps/devvit-dev-bot) in a private subreddit so admins can join automatically, so install it too. (A public subreddit under 200 members also works.)
-- Create a daily post there and play it once so the hedge, tips and pinned comment aren't empty. Seed a few days of posts before submitting.
+```bash
+npx devvit settings set answerSalt   # paste a long random value, e.g. from: openssl rand -hex 32
+```
+
+It is global to the app, so every subreddit it's installed in uses it. Never commit or share the value.
+
+## 6. For judging
+
+Our subreddits: **r/nooklings** (public, the demo) and **r/nooklings_game_dev2** (private, the CLI's test sub).
+
+- Install a new build in the demo sub with `npx devvit install nooklings`. Installing creates today's post at once; the menu's **Nooklings: open today's post** finds or creates it later.
+- Also install [devvit-dev-bot](https://developers.reddit.com/apps/devvit-dev-bot) there so admins can always join, and keep it under 200 members.
+- Play the post once so the hedge, tips and pinned comment aren't empty, and keep a few days of posts before submitting.
 - Run `npx devvit upload` again before submitting so the listing has the final build. **Don't publish**: apps stay unpublished during the hackathon.
 
 ## Troubleshooting
@@ -56,4 +68,5 @@ The rules ask for a demo post that judges can open:
 | `devvit: not logged in` | `npm run login` again |
 | App name taken on upload | Change `name` in `devvit.json` (e.g. `nooklings-game`) |
 | `Playtest can only be used in a small test subreddit` | Use the test subreddit the CLI made, or another small one |
-| The daily post didn't appear at 00:00 UTC | The scheduler runs only on installed, uploaded builds; use the menu action meanwhile |
+| The game says it's still being set up (503) | Set `answerSalt` (step 5) |
+| The daily post didn't appear at 12:00 UTC | The scheduler runs only on installed, uploaded builds; use the menu action meanwhile |

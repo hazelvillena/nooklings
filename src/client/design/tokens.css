@@ -3,9 +3,8 @@
  * borders and motion. Components and screens use these variables only;
  * no raw hex values or durations elsewhere in CSS.
  *
- * Per-day colors (--place-*, --accent) are overwritten at runtime from the
- * day's Place and Creature (see design/theme.ts), so every day re-skins the
- * whole UI without new CSS.
+ * Per-day place colors (--place-*) are overwritten at runtime from the day's
+ * Place (see design/theme.ts). The accent stays one fixed orange-red.
  */
 @import '@fontsource/pixelify-sans/latin-400.css';
 @import '@fontsource/pixelify-sans/latin-600.css';
@@ -18,6 +17,7 @@
   --color-paper-line: #d9cba0;
   --color-highlight: #fffaf0;
   --color-sticky: #fff7c2;
+  --color-card: #fff;
   --color-ink-soft: rgb(29 26 36 / 0.65);
 
   /* Reactions: the game's only "feedback colors". */
@@ -40,17 +40,20 @@
   --place-ground-dots: #8cbf4a;
   --place-hedge: #4f9a3a;
   --place-hedge-light: #7fc04a;
-  --accent: #e8443a;
+  /* One fixed orange-red for buttons, banners and highlights: never the day's
+     creature color, so text on it and in it always reads (4.5:1 on cream). */
+  --accent: #cc4420;
   --accent-ink: #fffaf0;
+  --accent-text: #c43d1c;
 
   /* Type: one pixel family, a small fixed scale. */
   /* Two families: pixel for display (titles, buttons, names, numbers),
      a clean rounded sans for reading (status, hints, facts, tips). */
   --font-display: 'Pixelify Sans', ui-monospace, monospace;
   --font-body: ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --text-2xs: 11px;
-  --text-xs: 12px;
-  --text-sm: 13px;
+  --text-2xs: 13px;
+  --text-xs: 13px;
+  --text-sm: 14px;
   --text-md: 15px;
   --text-lg: 18px;
   --text-xl: 21px;
@@ -85,10 +88,18 @@
   --duration-fast: 140ms;
   --duration-base: 240ms;
   --duration-slow: 420ms;
+  --duration-ring: 700ms; /* one ring, e.g. the offers box on a new offer */
   --stagger: 90ms;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
   --ease-step: steps(3, end);
+  /* Today's guide: pixel-stepped moves, a soft dim, a warm ring. */
+  --ease-pixel: steps(5, end);
+  --duration-hop: 320ms;
+  --guide-dim: rgb(29 26 36 / 0.18);
+  /* The guide's cherry: fixed, never the day's creature color (which can be tan). */
+  --guide-ring: #e8443a;
+  --tap-comfy: 44px; /* phone taps in the guide */
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -97,6 +108,8 @@
     --duration-fast: 0ms;
     --duration-base: 0ms;
     --duration-slow: 0ms;
+    --duration-ring: 0ms;
     --stagger: 0ms;
+    --duration-hop: 0ms;
   }
 }

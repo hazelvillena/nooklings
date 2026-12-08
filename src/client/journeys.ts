@@ -79,6 +79,11 @@ export const journeys = {
     void telemetry.interaction({ action: 'help_opened' });
   },
 
+  /** Record that a logged-out player asked to sign in to keep their round. */
+  signInAsked(): void {
+    void telemetry.interaction({ action: 'sign_in_asked' });
+  },
+
   /** Record that the player joined the subreddit from the end screen. */
   joined(): void {
     void telemetry.interaction({ action: 'joined_subreddit' });

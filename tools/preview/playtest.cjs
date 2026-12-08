@@ -15,7 +15,11 @@ const fs = require('node:fs');
 const base = 'http://localhost:5178';
 const out = process.argv[2] ?? '/tmp/playtest';
 fs.mkdirSync(out, { recursive: true });
-const LURES = ['berry', 'acorn', 'bell', 'feather', 'honey', 'lamp', 'ribbon'];
+const LURES = ['berry', 'acorn', 'bell', 'feather', 'honey', 'lamp', 'ribbon', 'pinecone'];
+// The basket is in a new order each day, so tiles are found by name.
+const tile = (page, lure) => page.locator(`#basket button[aria-label^="${lure[0].toUpperCase()}${lure.slice(1)}"]`);
+const basketIndex = (page, lure) =>
+  page.evaluate((name) => [...document.querySelectorAll('#basket button')].findIndex((el) => el.getAttribute('aria-label').toLowerCase().startsWith(name)), lure);
 const report = [];
 const note = (line) => {
   report.push(line);
@@ -58,7 +62,7 @@ async function openGame(page, seed, { skipIntro = true } = {}) {
   await page.waitForSelector('#basket button');
   await sleep(page, 500);
   if (skipIntro) {
-    await page.evaluate(() => document.querySelector('#intro-start')?.click());
+    await page.evaluate(() => { for (let i = 0; i < 3 && document.querySelector('#intro')?.open; i++) document.querySelector('#intro-start')?.click(); });
     await sleep(page, 400);
   }
 }
@@ -74,10 +78,7 @@ async function clearDish(page) {
 
 async function pick(page, lures) {
   for (const lure of lures) {
-    await page
-      .locator('#basket button')
-      .nth(LURES.indexOf(lure))
-      .dispatchEvent('pointerdown');
+    await tile(page, lure).dispatchEvent('pointerdown');
     await sleep(page, 120);
   }
 }
@@ -155,7 +156,7 @@ async function winPath(browser, device) {
   await openGame(p, seed, { skipIntro: false });
   await sleep(p, 600);
   await shot(p, `${device}-01-intro`);
-  await p.evaluate(() => document.querySelector('#intro-start')?.click());
+  await p.evaluate(() => { for (let i = 0; i < 3 && document.querySelector('#intro')?.open; i++) document.querySelector('#intro-start')?.click(); });
   await sleep(p, 500);
   await shot(p, `${device}-02-start`);
   await layoutCheck(p, 'start');
@@ -164,10 +165,7 @@ async function winPath(browser, device) {
   const wrong = LURES.filter((l) => !right.includes(l));
   await pick(p, [wrong[0], right[1]]);
   await shot(p, `${device}-03-two-picked`);
-  await p
-    .locator('#basket button')
-    .nth(LURES.indexOf(right[1]))
-    .dispatchEvent('pointerdown'); // tap again: undo
+  await tile(p, right[1]).dispatchEvent('pointerdown'); // tap again: undo
   await sleep(p, 200);
   const afterUndo = await p.evaluate(
     () =>
@@ -184,24 +182,28 @@ async function winPath(browser, device) {
   await shot(p, `${device}-06-after-offer-2`);
   await layoutCheck(p, 'after 2 offers');
 
-  await p.click('#tab-notes');
+  await p.click('#tips summary');
   await sleep(p, 700);
   await shot(p, `${device}-07-tips`);
-  await p.click('#tab-play');
+  await p.click('#tips summary');
   await sleep(p, 300);
 
   await offer(p, right);
   await sleep(p, 1200);
   await shot(p, `${device}-08-reveal`);
   await layoutCheck(p, 'reveal');
-  await p.click('#reveal-close');
   await sleep(p, 1200);
-  await shot(p, `${device}-09a-help-the-sub`);
+  await shot(p, `${device}-09a-finish-modal`);
+  note(`  end modal open: ${await p.locator('#finish').evaluate((d) => d.open)}`);
+  await p.click('#finish-close');
+  await sleep(p, 400);
+  await shot(p, `${device}-09b-card`);
   await p.click('#tab-journal');
   await sleep(p, 1600);
   await shot(p, `${device}-09-home-arrival`);
   await layoutCheck(p, 'home');
-  await p.evaluate(() => document.querySelector('#atlas')?.scrollIntoView());
+  await p.click('#seg-places');
+  await sleep(p, 300);
   await sleep(p, 600);
   await shot(p, `${device}-10-places`);
 
@@ -220,7 +222,12 @@ async function winPath(browser, device) {
   await sleep(p, 800);
   const shareText = await p.locator('#share-button').textContent();
   note(`  share -> button reads "${shareText.trim()}"`);
-  await p.click('#note-button');
+  // The tip sits in its own folded row under "With the sub".
+  await p.evaluate(() => { document.querySelector('#more-help').open = true; });
+  // One-tap tips first; the builder sits behind "Write your own".
+  await shot(p, `${device}-13a-tip-chips`);
+  note(`  tip chips offered: ${await p.locator('#tip-chips button').count()}`);
+  await p.click((await p.locator('#note-own').isVisible()) ? '#note-own' : '#note-button');
   await sleep(p, 500);
   await shot(p, `${device}-13-tip-form`);
   await p.evaluate(() => {
@@ -295,7 +302,6 @@ async function losePath(browser, device) {
   }
   await sleep(p, 1200);
   await shot(p, `${device}-21-lost-reveal`);
-  await p.evaluate(() => document.querySelector('#reveal-close')?.click());
   await sleep(p, 1200);
   await shot(p, `${device}-22-lost-result`);
   await layoutCheck(p, 'lost');
@@ -357,12 +363,12 @@ async function stressScreensAndInput(browser) {
     await openGame(p, '2026-12-08');
     const right = await answer();
     for (const lure of right)
-      await p.keyboard.press(String(LURES.indexOf(lure) + 1));
+      await p.keyboard.press(String((await basketIndex(p, lure)) + 1));
     await shot(p, 'stress-keyboard-picked');
     await p.keyboard.press('Enter');
     await sleep(p, 6000);
     note(
-      `  keys 1-6 + Enter win: reveal open = ${(await p.locator('#reveal[open], dialog[open]').count()) > 0}`
+      `  keys 1-6 + Enter win: reward card shown = ${await p.locator('#reveal').isVisible()}`
     );
     await p.keyboard.press('Tab');
     const focus = await p.evaluate(
@@ -370,9 +376,8 @@ async function stressScreensAndInput(browser) {
         document.activeElement?.id ||
         document.activeElement?.textContent?.trim().slice(0, 20)
     );
-    note(`  first Tab in the reveal lands on: ${focus}`);
-    await p.keyboard.press('Escape');
-    await sleep(p, 500);
+    note(`  first Tab after the win lands on: ${focus}`);
+    await sleep(p, 300);
     flush(p, 'keyboard');
     await p.context().close();
   }
@@ -415,7 +420,7 @@ async function stressScreensAndInput(browser) {
     const started = Date.now();
     await pick(p, right);
     await p.click('#offer-button');
-    await p.waitForSelector('dialog[open]', { timeout: 10000 }).catch(() => {});
+    await p.waitForSelector('#reveal', { state: 'visible', timeout: 10000 }).catch(() => {});
     note(
       `  win to reward card: ${Date.now() - started} ms with reduced motion`
     );
@@ -443,7 +448,7 @@ async function stressNetwork(browser) {
     );
     await p.goto(`${base}/game.html?seed=2026-12-12`);
     await sleep(p, 1500);
-    await p.evaluate(() => document.querySelector('#intro-start')?.click());
+    await p.evaluate(() => { for (let i = 0; i < 3 && document.querySelector('#intro')?.open; i++) document.querySelector('#intro-start')?.click(); });
     await sleep(p, 300);
     if (label === 'offer 500') {
       await pick(p, ['berry', 'acorn', 'bell']);
@@ -455,7 +460,7 @@ async function stressNetwork(browser) {
       await sleep(p, 800);
     }
     if (label === 'notes 500') {
-      await p.click('#tab-notes').catch(() => {});
+      await p.click('#tips summary').catch(() => {});
       await sleep(p, 800);
     }
     const seen = await p.evaluate(() =>

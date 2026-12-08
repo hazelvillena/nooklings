@@ -28,10 +28,13 @@ export type JournalEntry = {
   nicknameBy?: string;
   /** The sub reached that day's goal, so everyone's card for it is gold. */
   gold?: boolean;
+  /** A welcome friend from the game, not one you made (see welcome.ts). */
+  welcome?: boolean;
 };
 
 /** One page of the sub's field guide: a nookling the community named. */
-export type GuideEntry = { seed: string; name: string; by: string; votes: number; gold?: boolean };
+/** One named nookling. starter: named by the game while the sub is new. */
+export type GuideEntry = { seed: string; name: string; by: string; votes: number; gold?: boolean; starter?: boolean };
 
 /** A top comment from today's thread, shown on the result with a link back. */
 export type ThreadQuote = { user: string; text: string; score: number; url: string };
@@ -91,6 +94,12 @@ export type PuzzleResponse = {
   placeVote: PlaceVote | null;
   /** The thread's top comments right now, once you've finished; spoilers hidden. */
   quotes?: ThreadQuote[];
+  /** Logged out: the round plays, and signing in keeps it (ADR 0037). */
+  guest?: boolean;
+  /** A visitor's round (1 or 2): just for fun, counts toward nothing (ADR 0038). */
+  visitor?: number;
+  /** The player reset from the mod menu: the device forgets this day (or, with all, everything) once. */
+  reset?: { at: number; all: boolean };
 };
 
 /** Tomorrow's place, picked by "Place: X" replies under the pinned comment. */

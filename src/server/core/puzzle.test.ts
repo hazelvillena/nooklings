@@ -1,7 +1,33 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { getAnswer, getClue } from './puzzle';
+import { getAnswer, getClue, useAnswerSalt } from './puzzle';
+
+// Tests use their own key; the real one is a secret setting on Reddit.
+useAnswerSalt('test-salt-not-the-real-one');
 import {
+  aKind,
+  kindName,
+  theNookling,
+  seedDate,
+  seedEdition,
+  visitorSeed,
+  visitorNumber,
+  visitorDate,
+  VISITORS_PER_DAY,
+  castMember,
+  starterNames,
+  CAST,
+  isFieldName,
+  clampSpot,
+  defaultSpot,
+  giftChoices,
+  isPlaceable,
+  isWearable,
+  nextUpgrade,
+  stumpLevel,
+  STUMP_UPGRADES,
+  GIFT_AREA,
+  isGift,
   colorDistance,
   evaluateOffer,
   atlasProgress,
@@ -17,6 +43,9 @@ import {
   luresFor,
   BASKET,
   getUtcDate as utcDate,
+  nextArrival,
+  gameByline,
+  bylineUser,
   fieldRank,
   flairText,
   weeklyRecap,
@@ -28,9 +57,11 @@ import {
   LURES,
   PLACES,
   renderNote,
+  NOTE_TEMPLATES,
   shareGrid,
   triesFor,
   noteIsBacked,
+  tipSuggestions,
   cluesFor,
   clueHolds,
   parsePlaceVote,
@@ -129,11 +160,14 @@ void describe('field notes', () => {
   void it('only accepts complete fixed phrases', () => {
     assert.equal(isValidNote({ template: 0, lure: 'bell' }), true);
     assert.equal(isValidNote({ template: 0 }), false);
-    assert.equal(isValidNote({ template: 2, lure: 'bell', slot: 1 }), true);
-    assert.equal(isValidNote({ template: 2, lure: 'bell', slot: 7 }), false);
+    assert.equal(isValidNote({ template: 2, lure: 'bell' }), true);
+    assert.equal(isValidNote({ template: 2, lure: 'bell', slot: 1 }), false);
     assert.equal(isValidNote({ template: 4, lure: 'bell' }), false);
     assert.equal(isValidNote({ template: 99 }), false);
-    assert.equal(renderNote({ template: 2, lure: 'honey', slot: 0 }), 'The honey goes first.');
+    assert.equal(renderNote({ template: 2, lure: 'honey' }), 'It really loves sweet things.');
+    assert.equal(renderNote({ template: 0, lure: 'lamp' }), 'It likes shiny things.');
+    // No tip ever names a spot.
+    assert.ok(NOTE_TEMPLATES.every((template) => !template.includes('{slot}')));
   });
 });
 
@@ -243,6 +277,32 @@ void describe('sub goal', () => {
   });
 });
 
+void describe('the cast', () => {
+  void it('has fifty nooklings with their own names and looks', () => {
+    assert.equal(CAST.length, 50);
+    assert.equal(new Set(CAST.map((member) => member.name)).size, CAST.length);
+    const looks = CAST.map((member) => [member.body, member.crown, member.pattern, member.eyes, member.mouth, member.tail, member.features.join('+'), member.palette.base].join('|'));
+    assert.equal(new Set(looks).size, CAST.length);
+  });
+
+  void it('never puts two nooklings with the same body or crown side by side, even across the wrap', () => {
+    CAST.forEach((member, index) => {
+      const next = CAST[(index + 1) % CAST.length];
+      assert.notEqual(member.body, next?.body, `${member.name} and ${next?.name} share a body`);
+      assert.notEqual(member.crown, next?.crown, `${member.name} and ${next?.name} share a crown`);
+    });
+  });
+
+  void it('starts with Dimple on 2026-12-07, and a cast seed asks for one by name', () => {
+    assert.equal(generateDay('2026-12-07').creature.name, 'Dimple');
+    // Renamed: the old seed still finds it.
+    assert.equal(generateDay('cast:Pipkin').creature.name, 'Dimple');
+    assert.equal(generateDay(`2026-12-07`).creature.name, generateDay('2027-01-26').creature.name);
+    assert.equal(generateDay('cast:Mopsy').creature.name, 'Mopsy');
+    assert.ok(isFieldName('mopsy'));
+  });
+});
+
 void describe('daily rotation', () => {
   void it('never repeats a place or a look two days running, and visits every place each cycle', () => {
     const dates = Array.from({ length: 700 }, (_, index) => new Date(Date.UTC(2026, 0, 1 + index)).toISOString().slice(0, 10));
@@ -253,9 +313,9 @@ void describe('daily rotation', () => {
       assert.notEqual(today.creature.crown, yesterday?.creature.crown);
       assert.notEqual(today.creature.body, yesterday?.creature.body);
     });
-    // Field names never repeat within 400 days, so shares and cards don't collide.
-    const names = days.slice(0, 400).map((day) => day.creature.name);
-    assert.equal(new Set(names).size, names.length);
+    // The whole cast visits once before anyone comes back.
+    const names = days.slice(0, CAST.length).map((day) => day.creature.name);
+    assert.equal(new Set(names).size, CAST.length);
     assert.equal(generateDay('2026-12-25').creature.rarity, 'legendary');
     // Every full cycle (one day per place) visits every place once.
     const epochDay = Math.floor(Date.parse('2026-01-01T00:00:00Z') / 86_400_000);
@@ -323,9 +383,10 @@ void describe('weekly twists', () => {
       }
       return wins / all.length;
     };
-    assert.ok(winRate('stumper', TWISTS.stumper.tries) >= 0.85);
-    assert.ok(winRate('whisper', TWISTS.whisper.tries) >= 0.85);
-    assert.ok(winRate('none', MAX_TRIES) >= 0.95);
+    // Without a field note (the note only makes it easier): 79%, 94% and 95%.
+    assert.ok(winRate('stumper', TWISTS.stumper.tries) >= 0.75);
+    assert.ok(winRate('whisper', TWISTS.whisper.tries) >= 0.9);
+    assert.ok(winRate('none', MAX_TRIES) >= 0.9);
   });
 });
 
@@ -372,11 +433,31 @@ void describe('the sub picks tomorrow\'s place', () => {
 });
 
 void describe('honest tips', () => {
+  void it('suggests up to three backed tips, sure bets first, one per lure', () => {
+    // berry: heart in slot 0; acorn: z; bell: ? in slot 2.
+    const rows = [evaluateOffer(['berry', 'acorn', 'bell'], ['berry', 'bell', 'honey'])];
+    const tips = tipSuggestions(rows);
+    assert.deepEqual(tips, [
+      { template: 2, lure: 'berry' },
+      { template: 3, lure: 'bell' },
+      { template: 1, lure: 'acorn' },
+    ]);
+    assert.ok(tips.every((tip) => noteIsBacked(tip, rows)));
+    assert.deepEqual(tipSuggestions([]), [{ template: 4 }]);
+    // Two hearts read differently: "really loves", then "likes".
+    const twoHearts = [evaluateOffer(['berry', 'acorn', 'bell'], ['berry', 'acorn', 'honey'])];
+    const worded = tipSuggestions(twoHearts).map((tip) => tip.template);
+    assert.deepEqual(worded.slice(0, 2), [2, 1]);
+    // Whisper days only back hearts.
+    const hushed = [evaluateOffer(['berry', 'acorn', 'bell'], ['berry', 'bell', 'honey'], 'whisper')];
+    assert.deepEqual(tipSuggestions(hushed), [{ template: 2, lure: 'berry' }]);
+  });
+
   void it('only allows tips backed by what the writer saw', () => {
     const rows = [evaluateOffer(['berry', 'acorn', 'bell'], ['berry', 'bell', 'honey'])];
     // berry: loves in slot 0; acorn: ignores; bell: curious.
-    assert.equal(noteIsBacked({ template: 2, lure: 'berry', slot: 0 }, rows), true);
-    assert.equal(noteIsBacked({ template: 2, lure: 'berry', slot: 1 }, rows), false);
+    assert.equal(noteIsBacked({ template: 2, lure: 'berry' }, rows), true);
+    assert.equal(noteIsBacked({ template: 2, lure: 'bell' }, rows), false);
     assert.equal(noteIsBacked({ template: 1, lure: 'acorn' }, rows), true);
     assert.equal(noteIsBacked({ template: 1, lure: 'berry' }, rows), false);
     assert.equal(noteIsBacked({ template: 3, lure: 'bell' }, rows), true);
@@ -414,10 +495,10 @@ void describe('Four-spot Friday', () => {
     assert.ok(!isValidOffer(['berry', 'acorn', 'bell', 'lamp']));
   });
 
-  void it('names 4 spots in tips', () => {
-    assert.ok(isValidNote({ template: 2, lure: 'bell', slot: 3 }, 4));
-    assert.ok(!isValidNote({ template: 2, lure: 'bell', slot: 3 }));
-    assert.equal(renderNote({ template: 2, lure: 'bell', slot: 1 }, 4), 'The bell goes second.');
+  void it('tips on 4-spot days never name a spot either', () => {
+    assert.ok(isValidNote({ template: 2, lure: 'bell' }, 4));
+    assert.ok(!isValidNote({ template: 2, lure: 'bell', slot: 3 }, 4));
+    assert.equal(renderNote({ template: 2, lure: 'bell' }, 4), 'It really loves shiny things.');
   });
 
   void it('stays winnable in 5 offers for a careful player', () => {
@@ -490,7 +571,7 @@ void describe('weekly recap', () => {
   void it('lists every day with its name, friends and gold, then the namers', () => {
     const { title, text } = weeklyRecap(days, [{ by: 'birch' }, { by: 'birch' }, { by: 'alder' }]);
     assert.equal(title, 'Nooklings week in the field: 2 named, 1 gold day (2026-12-06 to 2026-12-08)');
-    assert.match(text, /\*\*18\*\* friends across 3 visitors/);
+    assert.match(text, /\*\*18\*\* friends across 3 days/);
     assert.match(text, /\| Sun 12-06 \| \[Visitor 0\]\(https:\/\/www\.reddit\.com\/r\/nooklings\/comments\/abc\/\) \| \*\*Pip\*\*, named by u\/alder \| 6\/10 \|/);
     assert.match(text, /\| Mon 12-07 \| Visitor 1 \| \*\*Moss\*\*, named by u\/birch \| 6\/10 ★ gold \|/);
     assert.match(text, /\| Tue 12-08 \| Visitor 2 \| \*no name yet\* \|/);
@@ -507,35 +588,36 @@ void describe('field rank flair', () => {
   });
 
   void it('fits in a flair', () => {
-    assert.equal(flairText(1), '🌿 Nooklings Seedling · 1 friend');
-    assert.equal(flairText(9), '🌿 Nooklings Tracker · 9 friends');
+    assert.equal(flairText(1), 'Nooklings Seedling · 1 friend');
+    assert.equal(flairText(9), 'Nooklings Tracker · 9 friends');
     assert.ok(flairText(999).length <= 64);
   });
 });
 
 void describe('Wild Saturday', () => {
-  void it('adds the pinecone and drops the field note on Saturdays only', () => {
+  void it('drops the field note on Saturdays only; every day has the same 8 lures', () => {
     assert.equal(twistFor('2026-12-12'), 'wild');
     assert.equal(luresFor('2026-12-12').length, 8);
-    assert.deepEqual(luresFor('2026-12-10'), BASKET);
+    assert.deepEqual([...luresFor('2026-12-10')].sort(), [...BASKET].sort());
+    assert.equal(BASKET.length, 8);
+    // A new order each day, the same all day.
+    assert.notDeepEqual(luresFor('2026-12-10'), luresFor('2026-12-11'));
+    assert.deepEqual(luresFor('2026-12-10'), luresFor('2026-12-10'));
     assert.equal(getClue('2026-12-12'), '');
     assert.notEqual(getClue('2026-12-10'), '');
     assert.equal(triesFor('2026-12-12'), 5);
   });
 
-  void it('never asks for the pinecone on other days', () => {
+  void it('asks for any of the 8 lures, the pinecone included, on any day', () => {
     const start = Date.parse('2026-01-01T00:00:00Z');
-    let pinecones = 0;
+    const pineconeDays = new Set<string>();
     for (let day = 0; day < 365; day++) {
       const seed = utcDate(new Date(start + day * 86_400_000));
       const answer = getAnswer(seed);
       assert.ok(answer.every((lure) => luresFor(seed).includes(lure)));
-      if (answer.includes('pinecone')) {
-        pinecones++;
-        assert.equal(twistFor(seed), 'wild');
-      }
+      if (answer.includes('pinecone')) pineconeDays.add(twistFor(seed));
     }
-    assert.ok(pinecones > 0);
+    assert.ok(pineconeDays.has('none'));
   });
 
   void it('is harder but a careful player still usually wins in 5', () => {
@@ -571,13 +653,146 @@ void describe('Wild Saturday', () => {
 void describe('name refusals and holiday wording', () => {
   void it('says why a name was refused', () => {
     assert.equal(nameRefusal('two words'), 'One word, letters only, 2 to 14 long.');
-    assert.match(nameRefusal('bramble'), /^Bramble is a field-guide name/);
+    assert.match(nameRefusal('bramble'), /^Bramble is a kind of nookling/);
     assert.equal(nameRefusal('Pip'), 'That name can’t be used here. Try another.');
   });
 
   void it('reads naturally mid-sentence', () => {
-    assert.equal(specialPhrase('2026-12-24'), 'winter eve visitor');
-    assert.equal(specialPhrase('2026-12-31'), 'last visitor of the year');
-    assert.equal(specialPhrase('2026-10-31'), 'Halloween visitor');
+    assert.equal(specialPhrase('2026-12-24'), 'winter eve nookling');
+    assert.equal(specialPhrase('2026-12-31'), 'last nookling of the year');
+    assert.equal(specialPhrase('2026-10-31'), 'Halloween nookling');
+  });
+});
+
+void describe('gifts', () => {
+  void it('offers two different gifts, the first from the place, the same for everyone', () => {
+    for (let day = 1; day <= 60; day += 1) {
+      const seed = `2026-10-${String((day % 28) + 1).padStart(2, '0')}`;
+      const [first, second] = giftChoices(seed);
+      assert.ok(isGift(first) && isGift(second));
+      assert.notEqual(first, second);
+      assert.deepEqual(giftChoices(seed), [first, second]);
+    }
+  });
+
+  void it('has a place gift for every place', () => {
+    for (const place of PLACES) {
+      const seed = Array.from({ length: 400 }, (_, index) => `2026-${String((index % 12) + 1).padStart(2, '0')}-${String((index % 28) + 1).padStart(2, '0')}`).find((candidate) => generateDay(candidate).place.name === place.name);
+      if (seed) assert.ok(isGift(giftChoices(seed)[0]));
+    }
+  });
+
+  void it('lets friends bring keepsakes, accessories and stump upgrades', () => {
+    const kinds = { keepsake: 0, wear: 0, upgrade: 0 };
+    for (let index = 0; index < 300; index += 1) {
+      const seed = `2026-${String((index % 12) + 1).padStart(2, '0')}-${String((index % 28) + 1).padStart(2, '0')}`;
+      const [first, second] = giftChoices(seed);
+      assert.ok(isPlaceable(first), 'the place gift always stands in the yard');
+      if (second === 'upgrade') kinds.upgrade += 1;
+      else if (isWearable(second)) kinds.wear += 1;
+      else kinds.keepsake += 1;
+    }
+    for (const count of Object.values(kinds)) assert.ok(count > 40, JSON.stringify(kinds));
+  });
+
+  void it('grows the stump one step per upgrade, in order', () => {
+    const yard = { a: { gift: 'upgrade' as const, x: 0, y: 0 }, b: { gift: 'bow' as const, x: 0, y: 0 }, c: { gift: 'upgrade' as const, x: 0, y: 0 } };
+    assert.equal(stumpLevel(yard), 2);
+    assert.equal(nextUpgrade(0), STUMP_UPGRADES[0]);
+    assert.equal(nextUpgrade(STUMP_UPGRADES.length), undefined);
+  });
+
+  void it('keeps every spot inside the yard', () => {
+    assert.deepEqual(clampSpot(-50, 999), { x: GIFT_AREA.left, y: GIFT_AREA.bottom - 8 });
+    assert.deepEqual(clampSpot(Number.NaN, Number.NaN), { x: GIFT_AREA.left, y: GIFT_AREA.top });
+    for (let index = 0; index < 40; index += 1) {
+      const spot = defaultSpot(index);
+      assert.deepEqual(clampSpot(spot.x, spot.y), spot);
+    }
+  });
+});
+
+void describe('the puzzle day', () => {
+  void it('turns over at 12:00 UTC, 7 AM in New York', () => {
+    // Sunday Dec 6 in New York, from 7 AM to 7 AM, is the Dec 6 puzzle.
+    assert.equal(utcDate(new Date('2026-12-06T05:20:00Z')), '2026-12-05');
+    assert.equal(utcDate(new Date('2026-12-06T11:59:59Z')), '2026-12-05');
+    assert.equal(utcDate(new Date('2026-12-06T12:00:00Z')), '2026-12-06');
+    assert.equal(utcDate(new Date('2026-12-07T03:00:00Z')), '2026-12-06');
+  });
+
+  void it('names the next arrival', () => {
+    assert.equal(nextArrival(new Date('2026-12-06T05:20:00Z')).toISOString(), '2026-12-06T12:00:00.000Z');
+    assert.equal(nextArrival(new Date('2026-12-06T12:00:00Z')).toISOString(), '2026-12-07T12:00:00.000Z');
+  });
+});
+
+void describe('replies the game posts for a player', () => {
+  void it('reads the player back from the byline and keeps it out of quotes', () => {
+    const body = `Name: Thimble\n\n${gameByline('Brilliant-Gate-8516')}`;
+    assert.equal(bylineUser(body), 'Brilliant-Gate-8516');
+    assert.equal(bylineUser('Name: Thimble'), undefined);
+    assert.equal(quoteText(body), 'Name: Thimble');
+  });
+});
+
+void describe('starter names for a new sub', () => {
+  void it('names the days before today, and steps aside once the sub names its own', () => {
+    const pages = starterNames('2027-03-10', []);
+    assert.equal(pages.length, 5);
+    assert.deepEqual(pages.map((page) => page.seed), ['2027-03-09', '2027-03-08', '2027-03-07', '2027-03-06', '2027-03-05']);
+    assert.equal(new Set(pages.map((page) => page.name)).size, 5);
+    assert.ok(!starterNames('2027-03-10', ['2027-03-09']).some((page) => page.seed === '2027-03-09'));
+    assert.deepEqual(starterNames('2027-03-10', ['a', 'b', 'c', 'd']), []);
+  });
+});
+
+void describe('visitors (ADR 0038)', () => {
+  void it('gives two passing visitors a day, each its own seed', () => {
+    assert.equal(VISITORS_PER_DAY, 2);
+    const one = visitorSeed('2026-12-08', 1);
+    const two = visitorSeed('2026-12-08', 2);
+    assert.notEqual(one, two);
+    assert.equal(visitorNumber(one), 1);
+    assert.equal(visitorDate(two), '2026-12-08');
+    assert.equal(twistFor(one), 'four');
+    assert.equal(twistFor(two), 'whisper');
+    // Neither visitor is today's nookling, nor each other.
+    for (let day = 1; day <= 28; day += 1) {
+      const date = `2026-02-${String(day).padStart(2, '0')}`;
+      const names = [castMember(date), castMember(visitorSeed(date, 1)), castMember(visitorSeed(date, 2))].map((member) => member.name);
+      assert.equal(new Set(names).size, 3, `${date}: ${names.join(', ')}`);
+    }
+  });
+
+  void it('gives a visitor its own answer', () => {
+    assert.notDeepEqual(getAnswer('visitor-2026-12-08-1'), getAnswer('2026-12-08'));
+  });
+});
+
+void describe('a second edition of a day', () => {
+  void it('is a fresh nookling, place and answer on the same date', () => {
+    const first = generateDay('2026-12-07');
+    const second = generateDay('2026-12-07~2');
+    const tomorrow = generateDay('2026-12-08');
+    assert.equal(seedDate('2026-12-07~2'), '2026-12-07');
+    assert.equal(seedEdition('2026-12-07~2'), 2);
+    assert.equal(seedEdition('2026-12-07'), 1);
+    assert.notEqual(second.creature.name, first.creature.name);
+    assert.notEqual(second.creature.name, tomorrow.creature.name);
+    assert.notEqual(second.place.name, first.place.name);
+    assert.notDeepEqual(getAnswer('2026-12-07~2'), getAnswer('2026-12-07'));
+    assert.equal(twistFor('2026-12-07~2'), twistFor('2026-12-07'));
+    console.log('edition 2:', second.creature.name, 'in', second.place.name, '| first:', first.creature.name, 'in', first.place.name);
+  });
+});
+
+void describe('field names are kinds, not names', () => {
+  void it('reads as a kind of nookling until the sub names it', () => {
+    assert.equal(kindName({ name: 'Tumble' }), 'tumble');
+    assert.equal(aKind({ name: 'Tumble' }), 'a tumble');
+    assert.equal(aKind({ name: 'Oakling' }), 'an oakling');
+    assert.equal(theNookling({ name: 'Tumble' }), 'the tumble');
+    assert.equal(theNookling({ name: 'Tumble' }, 'Pip'), 'Pip');
   });
 });

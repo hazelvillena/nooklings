@@ -4,6 +4,11 @@
  * NOT shipped to Reddit: Devvit only bundles src/.
  */
 import {
+  clampSpot,
+  defaultSpot,
+  giftChoices,
+  isGift,
+  type Yard,
   createRandom,
   emptyHedge,
   evaluateOffer,
@@ -23,6 +28,7 @@ import {
   luresFor,
   inBasket,
   cluesFor,
+  starterNames,
   seedDate,
   shuffled,
   slotsFor,
@@ -32,15 +38,17 @@ import {
   type PlayerGame,
   type PublicNote,
 } from '../../src/shared/nooklings';
+import { welcomeFor } from '../../src/shared/welcome';
+import { visitorSeed } from '../../src/shared/rules';
 
 export type MockReply = { status: number; body: unknown };
 
 /** Names the preview sub "chose", one per calendar day, never two alike in a row of 12. */
-const GUIDE_NAMES = ['Pebble', 'Nutmeg', 'Clover', 'Biscuit', 'Juniper', 'Mochi', 'Fig', 'Marble', 'Sprout', 'Toffee', 'Puddle', 'Wisp'];
+const GUIDE_NAMES = ['Nutmeg', 'Clover', 'Biscuit', 'Mochi', 'Fig', 'Marble', 'Sprout', 'Toffee', 'Wisp', 'Olive', 'Pudding', 'Bean'];
 const GUIDE_USERS = ['mosslight', 'quiet_fern', 'kettle_kip', 'burrowbean', 'lanternmoth'];
 function sampleName(date: string): { name: string; by: string; votes: number } {
   const day = Math.floor(Date.parse(`${date}T00:00:00Z`) / 86_400_000);
-  return { name: GUIDE_NAMES[day % GUIDE_NAMES.length] ?? 'Pebble', by: GUIDE_USERS[day % GUIDE_USERS.length] ?? 'mosslight', votes: 6 + (day % 11) };
+  return { name: GUIDE_NAMES[day % GUIDE_NAMES.length] ?? 'Nutmeg', by: GUIDE_USERS[day % GUIDE_USERS.length] ?? 'mosslight', votes: 6 + (day % 11) };
 }
 
 /** The sub's field guide for the preview: the last 10 days, named. */
@@ -86,12 +94,14 @@ function sampleJournal(today: string): JournalEntry[] {
   return entries;
 }
 
-export function createMockApi(initialSeed = getUtcDate()) {
+/** newSub: a sub on its first day, as judges find it: no history, the game's starter names. */
+/** guest: a logged-out visitor, who plays the round and is asked to sign in for the rest. */
+export function createMockApi(initialSeed = getUtcDate(), options: { newSub?: boolean; guest?: boolean } = {}) {
   let seed = initialSeed;
   let game: PlayerGame = { rows: [], finished: false, befriended: false };
   let noteLeft = false;
   let joined = false;
-  let streak = 4;
+  let streak = options.newSub || options.guest ? 0 : 4;
   let shared = false;
   const stats = { players: 41, befriended: 29, distribution: [1, 4, 11, 9, 4, 0] };
   const hedge = { ...emptyHedge(), berry: 7, acorn: 3, bell: 5, feather: 2, honey: 4, lamp: 6, ribbon: 3 };
@@ -100,12 +110,26 @@ export function createMockApi(initialSeed = getUtcDate()) {
     { id: 'b', text: 'Be patient. It is shy.', likes: 5, likedByMe: false },
     { id: 'c', text: "Don't bother with the acorn.", likes: 3, likedByMe: false },
   ];
-  let journal = sampleJournal(initialSeed);
+  let journal = options.newSub ? [] : sampleJournal(initialSeed);
+  /** Older friends already brought their gifts; the newest one is still waiting. */
+  const sampleYard = (entries: JournalEntry[]): Yard => {
+    const yard: Yard = {};
+    entries
+      .filter((entry) => entry.befriended)
+      .slice(1)
+      .forEach((entry, index) => {
+        yard[entry.seed] = { gift: giftChoices(entry.seed)[index % 2], ...defaultSpot(index) };
+      });
+    return yard;
+  };
+  let yard = sampleYard(journal);
+  const guideFor = (today: string): GuideEntry[] =>
+    options.newSub ? starterNames(today, []).map((page) => ({ ...page, by: '', votes: 0, starter: true })) : sampleGuide(today);
   let myName: string | null = null;
   let myNameBacked = false;
   let flair = false;
   /** A plausible naming race for the day, different per seed. */
-  const IDEAS = ['Bracken', 'Pip', 'Sorrel', 'Tansy', 'Quince', 'Dumpling', 'Kipper', 'Lumen', 'Bun', 'Thimble', 'Saffron', 'Mallow'];
+  const IDEAS = ['Bracken', 'Pip', 'Fig', 'Rosemary', 'Quince', 'Dumpling', 'Kipper', 'Saffron', 'Bun', 'Walnut', 'Waffle', 'Plum'];
   const raceFor = (day: string) => {
     const picks = shuffled(createRandom(hashString(`preview-names:${day}`)), IDEAS).slice(0, 3);
     return picks.map((name, index) => ({ name, votes: [14, 9, 4][index] ?? 1 }));
@@ -134,7 +158,7 @@ export function createMockApi(initialSeed = getUtcDate()) {
   const quotesFor = (day: string) => {
     const species = generateDay(day).creature.name;
     return [
-      { user: 'quiet_fern', text: `${species} looked me dead in the eye and took the bell. 10/10 would offer again.`, score: 24, url: 'https://www.reddit.com/r/nooklings/' },
+      { user: 'quiet_fern', text: `The ${species.toLowerCase()} looked me dead in the eye and took the bell. 10/10 would offer again.`, score: 24, url: 'https://www.reddit.com/r/nooklings/' },
       { user: 'mosslight', text: 'Name: Sir Crumbs', score: 17, url: 'https://www.reddit.com/r/nooklings/' },
       { user: 'kettle_kip', text: 'Befriended it in 3/5 ❤️🤍💛 ❤️💛❤️ ❤️❤️❤️ the field note saved me', score: 9, url: 'https://www.reddit.com/r/nooklings/' },
     ];
@@ -148,6 +172,33 @@ export function createMockApi(initialSeed = getUtcDate()) {
   const ok = (body: unknown): MockReply => ({ status: 200, body });
   const fail = (status: number, error: string): MockReply => ({ status, body: { error } });
 
+  /** Two passing visitors after today's round (ADR 0038): just for fun, nothing counts. */
+  const visitorGames = new Map<number, PlayerGame>();
+  const visitorAnswer = (vseed: string) => shuffled(createRandom(hashString(`preview-answer:${vseed}`)), luresFor(vseed)).slice(0, slotsFor(vseed));
+  const visitorReply = (method: string, path: string, input: unknown, visitor: number): MockReply | undefined => {
+    const vseed = visitorSeed(seedDate(seed) ?? getUtcDate(), visitor);
+    const vgame = visitorGames.get(visitor) ?? { rows: [], finished: false, befriended: false };
+    const empty = { stats: { players: 0, befriended: 0, distribution: Array(triesFor(vseed)).fill(0) }, hedge: emptyHedge(), streak: 0, goal: { target: 0, met: false } };
+    if (path === '/api/puzzle') {
+      if (!game.finished) return fail(409, "Visitors come by once you've met today's nookling.");
+      const answerPart = vgame.finished && !vgame.befriended ? { answer: visitorAnswer(vseed) } : {};
+      return ok({ ...(options.guest ? { guest: true } : {}), date: seedDate(seed) ?? seed, seed: vseed, game: vgame, ...empty, noteLeft: true, subreddit: 'nooklings', joined: true, nickname: null, namingUrl: '', topNames: [], myName: null, friendsToday: [], clue: twistFor(vseed) === 'wild' ? '' : clueText(cluesFor(visitorAnswer(vseed))[0] ?? { type: 'fond', kind: 'sweet' }), placeVote: null, shared: true, visitor, ...answerPart });
+    }
+    if (path === '/api/offer' && method === 'POST') {
+      const offer = typeof input === 'object' && input !== null ? Reflect.get(input, 'offer') : undefined;
+      if (!isValidOffer(offer, slotsFor(vseed))) return fail(400, `Offer ${slotsFor(vseed)} different lures.`);
+      if (!inBasket(offer, vseed)) return fail(400, 'That lure isn’t in the basket.');
+      if (vgame.finished) return fail(409, 'This visitor already said goodbye.');
+      const result = evaluateOffer(offer, visitorAnswer(vseed), twistFor(vseed));
+      const next: PlayerGame = { rows: [...vgame.rows, result], befriended: result.befriended, finished: result.befriended || vgame.rows.length + 1 >= triesFor(vseed) };
+      visitorGames.set(visitor, next);
+      return ok({ result, game: next, ...empty, ...(next.finished && !next.befriended ? { answer: visitorAnswer(vseed) } : {}) });
+    }
+    if (path === '/api/notes' && method === 'GET') return ok({ locked: false, notes: [] });
+    if (path === '/api/answer') return ok({ answer: visitorAnswer(vseed) });
+    return undefined;
+  };
+
   return {
     get seed() {
       return seed;
@@ -156,19 +207,29 @@ export function createMockApi(initialSeed = getUtcDate()) {
     setSeed(next: string) {
       seed = next;
       game = { rows: [], finished: false, befriended: false };
+      visitorGames.clear();
       noteLeft = false;
       shared = false;
-      streak = 4;
+      streak = options.newSub || options.guest ? 0 : 4;
       myName = null;
       myNameBacked = false;
       topNames = raceFor(next);
       placeVote = placeVoteFor(next);
-      journal = sampleJournal(seedDate(next) ?? getUtcDate());
+      journal = options.newSub ? [] : sampleJournal(seedDate(next) ?? getUtcDate());
+      yard = sampleYard(journal);
     },
     answer,
-    handle(method: string, path: string, input: unknown): MockReply {
+    handle(method: string, path: string, input: unknown, visitor = 0): MockReply {
       if (path.startsWith('/api/telemetry')) return ok({});
-      if (path === '/api/puzzle') return ok({ date: seedDate(seed) ?? seed, seed, placeVote, yesterday: yesterdayFor(seed), clue: twistFor(seed) === 'wild' ? '' : clueText(cluesFor(answer())[Math.abs(hashString(seed)) % Math.max(1, cluesFor(answer()).length)] ?? { type: 'fond', kind: 'sweet' }), game, stats: dayStats(), hedge, streak, noteLeft, subreddit: 'nooklings', joined, nickname: topNames[0] ? { ...topNames[0], by: 'quiet_fern', final: false } : null, namingUrl: 'https://www.reddit.com/r/nooklings/', topNames, myName, ...(myName && myNameBacked ? { myNameBacked: true } : {}), shared, goal: goal(), friendsToday: [{ user: 'quiet_fern', tries: 2 }, { user: 'mosslight', tries: 3 }, { user: 'kettle_kip', tries: 4 }], ...(game.finished ? { quotes: quotesFor(seed) } : {}), ...(game.finished && !game.befriended ? { answer: answer() } : {}) });
+      if (visitor === 1 || visitor === 2) {
+        const reply = visitorReply(method, path, input, visitor);
+        if (reply) return reply;
+      }
+      const GUEST_OK = ['/api/puzzle', '/api/offer', '/api/notes', '/api/answer'];
+      if (options.guest && !path.startsWith('/api/telemetry') && !(GUEST_OK.includes(path) && (method === 'GET' || path === '/api/offer'))) {
+        return { status: 401, body: { error: 'Sign in to do that.' } };
+      }
+      if (path === '/api/puzzle') return ok({ ...(options.guest ? { guest: true } : {}), date: seedDate(seed) ?? seed, seed, placeVote, yesterday: yesterdayFor(seed), clue: twistFor(seed) === 'wild' ? '' : clueText(cluesFor(answer())[Math.abs(hashString(seed)) % Math.max(1, cluesFor(answer()).length)] ?? { type: 'fond', kind: 'sweet' }), game, stats: dayStats(), hedge, streak, noteLeft, subreddit: 'nooklings', joined, nickname: topNames[0] ? { ...topNames[0], by: 'quiet_fern', final: false } : null, namingUrl: 'https://www.reddit.com/r/nooklings/', topNames, myName, ...(myName && myNameBacked ? { myNameBacked: true } : {}), shared, goal: goal(), friendsToday: [{ user: 'quiet_fern', tries: 2 }, { user: 'mosslight', tries: 3 }, { user: 'kettle_kip', tries: 4 }], ...(game.finished ? { quotes: quotesFor(seed) } : {}), ...(game.finished && !game.befriended ? { answer: answer() } : {}) });
       if (path === '/api/offer' && method === 'POST') {
         const offer = typeof input === 'object' && input !== null ? Reflect.get(input, 'offer') : undefined;
         if (!isValidOffer(offer, slotsFor(seed))) return fail(400, `Offer ${slotsFor(seed)} different lures.`);
@@ -225,7 +286,30 @@ export function createMockApi(initialSeed = getUtcDate()) {
         }
         return ok({ likes: note.likes });
       }
-      if (path === '/api/journal') return ok({ entries: journal, guide: sampleGuide(seedDate(seed) ?? getUtcDate()), flair });
+      if (path === '/api/journal') {
+        const welcome = welcomeFor(journal.filter((entry) => entry.befriended).length, seedDate(seed) ?? getUtcDate());
+        return ok({ entries: journal, welcome: welcome.entries, guide: guideFor(seedDate(seed) ?? getUtcDate()), flair, yard: { ...welcome.yard, ...yard } });
+      }
+      if (path === '/api/gift' && method === 'POST') {
+        const get = (name: string): unknown => (typeof input === 'object' && input !== null ? Reflect.get(input, name) : undefined);
+        const friend = get('seed');
+        const gift = get('gift');
+        if (typeof friend !== 'string' || !isGift(gift) || !giftChoices(friend).includes(gift)) return fail(400, 'That gift is not one this friend brought.');
+        if (!journal.some((entry) => entry.seed === friend && entry.befriended)) return fail(404, 'Only friends bring gifts.');
+        if (yard[friend]) return fail(409, 'You already picked this friend’s gift.');
+        yard[friend] = { gift, ...clampSpot(Number(get('x')), Number(get('y'))) };
+        return ok({ spot: yard[friend] });
+      }
+      if (path === '/api/yard' && method === 'POST') {
+        const moves = typeof input === 'object' && input !== null ? Reflect.get(input, 'moves') : undefined;
+        if (typeof moves !== 'object' || moves === null) return fail(400, 'Nothing to move.');
+        for (const [friend, move] of Object.entries(moves)) {
+          const current = yard[friend] ?? welcomeFor(journal.filter((entry) => entry.befriended).length, getUtcDate()).yard[friend];
+          if (!current || typeof move !== 'object' || move === null) continue;
+          yard[friend] = { gift: current.gift, ...clampSpot(Number(Reflect.get(move, 'x')), Number(Reflect.get(move, 'y'))) };
+        }
+        return ok({ yard });
+      }
       if (path === '/api/flair' && method === 'POST') {
         flair = typeof input === 'object' && input !== null && Reflect.get(input, 'on') === true;
         return ok({ flair });

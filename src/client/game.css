@@ -1,66 +1,52 @@
-/* Game screen layout. Looks come from design/components.css. */
+/*
+ * Game screen layout. Looks come from design/components.css.
+ *
+ * Two windows on every screen: the stage (today's place and the nookling)
+ * and the board (what you do: Play and Home). While you play, the screen
+ * fits the window: the stage fills it and the board is a tray along the
+ * bottom (lures, clue, dish), so the nookling never scrolls away; your
+ * offers sit in the scene's corner (ADR 0040). Before and after a round,
+ * phones stack the two and wide windows put them side by side.
+ */
 @import './design/components.css';
 
+/* ------------------------------------------------------------------ */
+/* Shell                                                               */
+/* ------------------------------------------------------------------ */
+
 .shell {
-  /* Smallest the world gets while playing; the banner height off Play. */
-  --frame-min: calc(100cqw * 128 / 200);
-  --frame-banner: calc(100cqw * 128 / 200);
-  max-width: 520px;
+  --gap: var(--space-6);
+  --pad: var(--space-6);
+  --stage-height: clamp(260px, 50dvh, 540px);
+  max-width: 560px;
   min-height: 100dvh;
   margin: 0 auto;
-  padding: var(--space-6);
+  padding: var(--pad);
   display: flex;
   flex-direction: column;
-  gap: var(--space-6);
-  container-type: inline-size;
+  gap: var(--gap);
 }
 
-/* The screen is always full: while playing, the world takes whatever height
-   the toolbar and your offers don't need, on any phone or window. The status
-   line and the trust/offers meters float on the world like a game's overlay,
-   so the world gets that room too. */
-.scene-window {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto 1fr;
-  flex: 1 0 auto;
+/* ------------------------------------------------------------------ */
+/* Stage: title bar, the scene, and one status line under it           */
+/* ------------------------------------------------------------------ */
+
+.stage {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 
 .scene-frame {
-  grid-area: 2 / 1;
   position: relative;
-  min-height: var(--frame-min);
+  height: var(--stage-height);
   background: var(--place-ground);
   overflow: hidden;
 }
 
-.scene-window .hud,
-.scene-window .status {
-  grid-area: 2 / 1;
-  z-index: 1;
-  margin: var(--space-4);
-  background: var(--color-paper);
-  border: var(--border);
-  box-shadow: var(--shadow-sm);
-}
-
-.scene-window .hud {
-  align-self: start;
-  justify-self: end;
-  gap: var(--space-5);
-  padding: var(--space-2) var(--space-4);
-}
-
-.scene-window .status {
-  align-self: end;
-  justify-self: start;
-  max-width: min(36em, calc(100% - 2 * var(--space-4)));
-  min-height: 0;
-  padding: var(--space-3) var(--space-4);
-}
-
 #scene {
   --scene-fit: cover;
+  --scene-zoom: 1.15;
   position: absolute;
   inset: 0;
   display: block;
@@ -68,55 +54,216 @@
   height: 100%;
 }
 
-/* On Home, or on Play once today is done, the world steps back to a banner
-   and that panel fills the rest of the screen instead. Tips is short, so the
-   world stays big there. */
-.shell:has(#panel-journal:not([hidden])) .scene-window,
-.shell:has(#panel-play:not([hidden]) #result:not([hidden])) .scene-window {
-  flex: none;
+.stage .hud {
+  position: absolute;
+  top: var(--space-5);
+  right: var(--space-5);
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-paper);
+  border: var(--border);
+  box-shadow: var(--shadow-sm);
 }
 
-.shell:has(#panel-journal:not([hidden])) .scene-frame,
-.shell:has(#panel-play:not([hidden]) #result:not([hidden])) .scene-frame {
-  height: var(--frame-banner);
-  min-height: 0;
-}
-
-/* Once today is done, offers left is history: the caption moves to the top
-   so the nookling (out on the path, or hiding) is never covered. */
-.shell:has(#result:not([hidden])) .scene-window .hud {
-  display: none;
-}
-
-.shell:has(#result:not([hidden])) .scene-window .status {
-  align-self: start;
-}
-
-/* Home has its own scene, so today's world steps aside entirely there and
-   the yard and collection get the screen. */
-.shell:has(#panel-journal:not([hidden])) .scene-frame,
-.shell:has(#panel-journal:not([hidden])) .status,
-.shell:has(#panel-journal:not([hidden])) .hud {
-  display: none;
-}
-
-.shell:has(#panel-journal:not([hidden])) #panel-journal,
-.shell:has(#panel-play:not([hidden]) #result:not([hidden])) #panel-play {
-  flex: 1 0 auto;
+.hud-label {
+  font-size: var(--text-xs);
+  white-space: nowrap;
 }
 
 .status {
   margin: 0;
-  padding: var(--space-3) var(--space-5);
-  min-height: 2.4em;
+  padding: var(--space-5) var(--space-6);
+  min-height: calc(2 * 1.4em + 2 * var(--space-5));
+  font-size: var(--text-md);
+  line-height: 1.4;
+  border-top: var(--border);
 }
 
 .status.is-new {
   animation: rise var(--duration-base) var(--ease-out);
 }
 
+.status .button {
+  margin-top: var(--space-4);
+}
+
+/* A first visit: the coach speaks from the status bar, in its footprint,
+   so the scene stays in full view: the hidden nookling, one line and a quiet ×. */
+.status-coach {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  background: var(--color-highlight);
+}
+
+.status-coach[hidden] {
+  display: none;
+}
+
+/* The step count is for screen readers only, like the guide's: on screen the
+   coach is the hidden nookling and one line. */
+.coach-pips {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.coach-pip canvas {
+  width: 10px;
+  height: 10px;
+  image-rendering: pixelated;
+  filter: grayscale(1) brightness(1.5);
+  opacity: 0.6;
+}
+
+.coach-pip.is-done canvas {
+  filter: none;
+  opacity: 1;
+}
+
+.coach-face {
+  flex: none;
+  line-height: 0;
+}
+
+.coach-face canvas {
+  width: 28px;
+  height: 28px;
+  image-rendering: pixelated;
+}
+
+.coach-text {
+  flex: 1;
+  min-width: 0;
+  font-size: inherit;
+  line-height: 1.4;
+}
+
+/* The marks inside a coach line sit on the text, the size of a capital. */
+.coach-text .mark {
+  width: 1.25em;
+  height: 1.25em;
+  margin: 0 0.1em;
+  vertical-align: -0.25em;
+  font-size: 0.9em;
+  line-height: 1;
+}
+
+/* Close the coach: a quiet ×, with a full tap target around it. */
+.status-coach .coach-close {
+  flex: none;
+  align-self: center;
+  display: inline-grid;
+  place-items: center;
+  width: var(--tap-target);
+  height: var(--tap-target);
+  margin: calc((var(--tap-target) - 24px) / -2) calc((var(--tap-target) - 24px) / -2) calc((var(--tap-target) - 24px) / -2) 0;
+  padding: 0;
+  font: inherit;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--color-ink-soft);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.status-coach .coach-close:hover,
+.status-coach .coach-close:focus-visible {
+  color: var(--color-ink);
+}
+
+#place-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.twist-badge {
+  padding: 0 var(--space-3);
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  background: var(--color-curious);
+  border: var(--border);
+  white-space: nowrap;
+}
+
+.twist-tag {
+  display: none;
+}
+
+/* Once today is done, offers left is history. */
+.shell:has(#result:not([hidden])) .stage .hud {
+  display: none;
+}
+
+/* ------------------------------------------------------------------ */
+/* Board: two tabs, then the panel                                      */
+/* ------------------------------------------------------------------ */
+
+.board {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  container-type: inline-size;
+}
+
+/* A narrow board: the reward card's picture steps down so its name and
+   ribbons keep their room. */
+@container (max-width: 400px) {
+  .reward {
+    gap: 0 var(--space-5);
+    padding: var(--space-5);
+  }
+
+  .reward .reveal-art {
+    width: 80px;
+    height: 80px;
+  }
+
+  .reward .reveal-art canvas {
+    width: 72px;
+    height: auto;
+  }
+}
+
+.board .tabs {
+  margin: 0;
+  padding: 0;
+  gap: 0;
+  border-bottom: var(--border);
+  background: var(--color-paper-deep);
+}
+
+.board .tab {
+  flex: 1;
+  padding: var(--space-4) var(--space-6);
+  border: 0;
+  background: transparent;
+  font-size: var(--text-md);
+  letter-spacing: 1px;
+}
+
+.board .tab + .tab {
+  border-left: var(--border);
+}
+
+.board .tab[aria-selected='true'] {
+  padding-bottom: var(--space-4);
+  background: var(--color-paper);
+  box-shadow: inset 0 -4px 0 var(--accent);
+}
+
 .panel {
-  padding: var(--space-5);
+  padding: var(--space-7) var(--space-6);
+  /* Tilted stamps and postcards never push the page sideways. */
+  overflow-x: clip;
 }
 
 .panel[hidden] {
@@ -127,58 +274,153 @@
   animation: rise var(--duration-base) var(--ease-out);
 }
 
-.panel h2:not(.section-title) {
-  margin: 0 0 var(--space-3);
-  font-size: var(--text-lg);
+.hint {
+  margin: 0 0 var(--space-6);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  color: var(--color-ink-soft);
 }
 
-.hint {
-  margin: 0 0 var(--space-4);
+.section-label {
+  margin: 0 0 var(--space-5);
+  font-size: var(--text-md);
+  letter-spacing: 1px;
+}
+
+/* ------------------------------------------------------------------ */
+/* Play                                                                */
+/* ------------------------------------------------------------------ */
+
+/* The clue in a clean white card, so it stands out from the panel. It sits
+   above the guide's brief dim: what you're asked to read is never dimmed. */
+.field-note {
+  position: relative;
+  z-index: 1;
+  margin: 0 0 var(--space-6);
+  padding: var(--space-2) var(--space-3);
   font-size: var(--text-sm);
-  color: var(--color-ink-soft);
+  line-height: 1.4;
+  color: var(--color-ink);
+  background: var(--color-card);
+  border: var(--border);
+  box-shadow: var(--shadow-sm);
+}
+
+.field-note-label {
+  margin-right: var(--space-2);
+  font-family: var(--font-display);
+  color: var(--color-ink);
+}
+
+.field-note.is-torn {
+  font-style: italic;
 }
 
 .basket {
   container-type: inline-size;
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  /* Eight lures in two rows of four: big enough to tap, names in full. */
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-3);
 }
 
 .dish-row {
   display: flex;
   align-items: stretch;
-  gap: var(--space-4);
-  margin-top: var(--space-5);
+  gap: var(--space-5);
+  margin-top: var(--space-6);
 }
 
 .dish {
   flex: 1;
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-columns: minmax(44px, 1fr);
   gap: var(--space-3);
+}
+
+/* Four spots (Fridays): every spot stays a full 44 px tap, so the spots
+   sit closer and Offer gives up some padding. */
+.dish:has(.slot:nth-child(4)) {
+  gap: var(--space-2);
+}
+
+.dish-row:has(.slot:nth-child(4)) {
+  gap: var(--space-3);
+}
+
+.dish-row:has(.slot:nth-child(4)) #offer-button {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding-inline: var(--space-2);
+}
+
+.slot {
+  position: relative;
+}
+
+.slot-kept {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  font-size: var(--text-2xs);
+  pointer-events: none;
+}
+
+.slot.is-nudge {
+  animation: nudge var(--duration-slow) var(--ease-pop);
+}
+
+.slot.is-filled canvas {
+  animation: drop-in-quick var(--duration-fast) var(--ease-pop);
+}
+
+@keyframes drop-in-quick {
+  from {
+    opacity: 0.6;
+    transform: translateY(-4px) scale(0.9);
+  }
+}
+
+.tile .tile-known {
+  top: 2px;
+  left: 2px;
+}
+
+.tile .tile-order {
+  top: 2px;
+  right: 2px;
+}
+
+#play-area .legend-line {
+  margin-top: var(--space-5);
 }
 
 .history {
   list-style: none;
-  margin: var(--space-5) 0 0;
+  margin: var(--space-6) 0 0;
   padding: 0;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
 }
 
+.history:empty {
+  display: none;
+}
+
 .history li {
   display: flex;
   align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-1) var(--space-3);
+  gap: var(--space-5);
+  padding: var(--space-2) 0;
   border-top: 1px dashed var(--color-paper-line);
 }
 
 .history .try {
-  width: 22px;
+  width: 18px;
   font-size: var(--text-sm);
   color: var(--color-ink-soft);
 }
@@ -189,182 +431,960 @@
   gap: var(--space-1);
 }
 
-.result {
-  margin-top: var(--space-5);
-  padding-top: var(--space-5);
-  border-top: var(--border);
-  animation: rise var(--duration-slow) var(--ease-out);
-}
-
-/* Once today is done the outcome leads and the offer log follows it. */
-#panel-play:not([hidden]):has(#result:not([hidden])) {
+/* Your offers, in the scene's top-left corner. game.ts measures it: below
+   the badge if they'd touch, older rows folded until it clears the nook. */
+.offers-box {
+  position: absolute;
+  top: var(--space-5);
+  left: var(--space-5);
+  z-index: 1;
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  max-width: calc(100% - 2 * var(--space-5));
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-paper);
+  border: var(--border);
+  box-shadow: var(--shadow-sm);
 }
 
-#panel-play:has(#result:not([hidden])) .result {
-  margin-top: 0;
-  padding-top: 0;
+.offers-box[hidden],
+.offers-box:has(.history:empty) {
+  display: none;
+}
+
+.offers-box .history {
+  margin: 0;
+  gap: 0;
+}
+
+/* Each offer is a row of small cells, read left to right like the dish.
+   A cell wears its mark's color with the mark in its corner, so color is
+   never the only clue. On a Whisper day "not a heart" is a plain cell with
+   a dashed edge, the lure at full strength. */
+.offers-box .history {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 1), var(--row-w));
+  gap: 6px 10px;
+}
+
+.offers-box .history li {
+  width: var(--row-w);
+  gap: 2px;
+  padding: 0;
   border-top: 0;
 }
 
-#panel-play:has(#result:not([hidden])) .history::before {
-  content: 'Your offers';
+.offers-box .history .try {
+  flex: none;
+  width: 10px;
+  margin-right: 1px;
   font-size: var(--text-xs);
-  color: var(--color-ink-soft);
+  text-align: right;
 }
 
-#panel-play:has(#result:not([hidden])) .history {
-  order: 1;
-  margin-top: var(--space-5);
+.offers-box .history .cell {
+  position: relative;
+  flex: none;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  box-sizing: border-box;
+  border: 1px solid var(--color-ink);
+  background: var(--color-paper);
+}
+
+.offers-box .history .cell canvas {
+  width: 18px;
+  height: 18px;
+}
+
+.offers-box .history .cell:has(.mark-loves:not(.is-pending)) {
+  background: var(--color-loves);
+}
+
+.offers-box .history .cell:has(.mark-curious:not(.is-pending)) {
+  background: var(--color-curious);
+}
+
+.offers-box .history .cell:has(.mark-ignores:not(.is-pending)) {
+  background: var(--color-ignores);
+}
+
+.offers-box .history .cell:has(.mark-hush:not(.is-pending)) {
+  border-style: dashed;
+}
+
+.offers-box .history .cell .mark {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 8px;
+  height: 8px;
+  border: 0;
+  background: var(--color-ink);
+  color: var(--color-paper);
+  font-size: 7px;
+  line-height: 1;
+}
+
+.offers-box .history .cell .mark-hush {
+  display: none;
+}
+
+/* The newest offer keeps an outline. */
+.offers-box .history li:last-child {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* Wide scenes: the box can take the top right corner instead. */
+.offers-box.is-right {
+  left: auto;
+  right: var(--space-5);
+}
+
+/* A new offer: its row hops in and the box rings once, then sits still. */
+.offers-box .history li.is-new {
+  animation: offer-hop var(--duration-slow) var(--ease-pop);
+}
+
+.offers-box.is-ringing {
+  animation: offers-ring var(--duration-ring) var(--ease-out);
+}
+
+@keyframes offer-hop {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+
+  55% {
+    opacity: 1;
+    transform: translateY(2px);
+  }
+}
+
+@keyframes offers-ring {
+  0% {
+    box-shadow: var(--shadow-sm), 0 0 0 0 var(--guide-ring);
+  }
+
+  35% {
+    box-shadow: var(--shadow-sm), 0 0 0 4px var(--guide-ring);
+  }
+
+  100% {
+    box-shadow: var(--shadow-sm), 0 0 0 8px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .offers-box .history li.is-new,
+  .offers-box.is-ringing {
+    animation: none;
+  }
+}
+
+/* Once today is done, the reward card tells the story. */
+.shell:has(#result:not([hidden])) .offers-box,
+.shell:has(#result:not([hidden])) .scene-bar {
+  display: none;
+}
+
+/* Short screens: the badge and your newest offer in one bar under the
+   scene, when the scene has no corner clear of the nook. */
+.scene-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-5);
+  padding: var(--space-2) var(--space-5);
+  border-top: var(--border);
+  background: var(--color-paper);
+}
+
+.scene-bar[hidden] {
+  display: none;
+}
+
+.stage .scene-bar .hud,
+.scene-bar .offers-box {
+  position: static;
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+
+.scene-bar .hud {
+  order: 2;
+  margin-left: auto;
+}
+
+/* Narrow bars: "3 left" instead of the dots, then no tag (game.ts measures). */
+.hud-count,
+.hud.is-count .pips,
+.hud.is-untagged .twist-badge {
+  display: none;
+}
+
+/* "3 left" says it already: the label stays for screen readers only. */
+.hud.is-count .hud-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.hud.is-count .hud-count {
+  display: inline;
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+/* Every offer in the bar: the rows wrap, as many to a line as fit, and
+   the badge takes the first line's last free slot (game.ts places it). One
+   line is kept from the start, so nothing jumps after the first offer. */
+.scene-bar.has-offers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, var(--row-w));
+  grid-auto-flow: row dense;
+  justify-content: start;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: calc(22px + 2 * var(--space-4));
+  padding: var(--space-4);
+}
+
+.scene-bar.has-offers .offers-box,
+.scene-bar.has-offers .history {
+  display: contents;
+}
+
+.scene-bar.has-offers .hud {
+  grid-row: 1;
+  justify-self: end;
+  margin: 0;
+}
+
+/* No free slot in the bar: the badge sits at the end of the status line. */
+.stage {
+  position: relative;
+}
+
+.stage > .hud.is-by-status {
+  position: absolute;
+  right: var(--space-5);
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+
+/* Tips: folded under the offers until you ask. */
+.tips {
+  margin-top: var(--space-6);
   padding-top: var(--space-3);
   border-top: var(--border);
 }
 
-.result h2 {
-  font-size: var(--text-xl);
-}
-
-.result p {
-  margin: 0 0 var(--space-4);
-}
-
-.meters {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  max-width: 560px;
-  margin: var(--space-5) 0 var(--space-5);
-}
-
-/* The day's chart folds away on phones, where the result is long. */
-.everyone {
-  margin: var(--space-4) 0;
-}
-
-.everyone > summary {
-  min-height: var(--tap-target);
+/* Padded inside, pulled out by the same amount: the text stays aligned,
+   and a highlight ring has room around it. */
+.tips > summary {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-sm);
-  font-weight: 700;
+  gap: var(--space-3);
+  padding-inline: var(--space-3);
+  margin-inline: calc(-1 * var(--space-3));
+  min-height: calc(var(--tap-target) + var(--space-4));
+  font-family: var(--font-display);
+  font-size: var(--text-md);
   cursor: pointer;
   list-style: none;
 }
 
-.everyone > summary::-webkit-details-marker {
+.tips > summary::-webkit-details-marker {
   display: none;
 }
 
-.everyone > summary::before {
-  content: '▸';
+.tips > summary::after {
+  content: '+';
+  margin-left: auto;
+  font-size: var(--text-lg);
 }
 
-.everyone[open] > summary::before {
-  content: '▾';
+.tips[open] > summary::after {
+  content: '–';
 }
 
-.everyone .meters {
-  margin-top: var(--space-2);
+.tips .hint {
+  margin-top: var(--space-3);
+  margin-bottom: var(--space-5);
 }
 
-.meters::before {
-  content: 'Offers each visitor needed today';
-  font-size: var(--text-xs);
-  color: var(--color-ink-soft);
-  margin-bottom: var(--space-1);
-}
-
-.actions {
+.notes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: var(--space-4);
 }
 
-.note-form {
+.notes .sticky {
+  --tilt: 0deg !important;
+}
+
+/* ------------------------------------------------------------------ */
+/* Result: the reward card, the outcome, Share, then the sub            */
+/* ------------------------------------------------------------------ */
+
+.result {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+}
+
+.result[hidden] {
+  display: none;
+}
+
+/* The reward card: the creature beside who it is, then its field facts.
+   The stage already shows it big, so the card stays compact. */
+.reward {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0 var(--space-6);
+  margin: 0 0 var(--space-7);
+  padding: var(--space-6);
+  text-align: left;
+  background: var(--color-highlight);
+  border: var(--border);
+  box-shadow: var(--shadow-md);
+}
+
+.reward .reveal-art {
+  position: relative;
+  width: 112px;
+  height: 112px;
+  margin: 0;
+  padding: 0;
+  align-items: center;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 3px var(--rarity-color, var(--color-highlight));
+}
+
+/* A soft glow behind a friend, in its own frame. */
+.reward .reveal-art::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 55%, rgb(255 250 240 / 0.8) 0 18%, rgb(255 250 240 / 0) 60%);
+  pointer-events: none;
+}
+
+.reward .reveal-art canvas {
+  position: relative;
+}
+
+.reveal.is-spotted .reveal-art::before {
+  display: none;
+}
+
+.reward .reveal-name {
+  text-shadow: 2px 2px 0 rgb(29 26 36 / 0.12);
+}
+
+.reward-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.reward-kicker {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-title);
+  color: var(--color-ink-soft);
+}
+
+.reward .reveal-name {
+  margin: var(--space-2) 0 var(--space-3);
+  font-size: var(--text-xl);
+}
+
+.reward .rarity {
+  margin: 0;
+}
+
+.reward .ribbons {
+  align-items: flex-start;
+  margin: var(--space-4) 0 0;
+}
+
+.reward .stamp-big {
+  display: none;
+}
+
+/* Collection news as one quiet line each, not badges. */
+.reward .ribbon {
+  padding: 0;
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  color: var(--color-ink-soft);
+  background: none;
+  border: 0;
+}
+
+/* The field card: three facts with pixel icons, then the day's note taped on. */
+.field-facts {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1.6fr 1fr 1fr;
+  gap: var(--space-4);
+  margin: var(--space-6) 0 0;
+}
+
+.field-fact {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  background: var(--color-paper);
+  border: 1px solid var(--color-paper-line);
+}
+
+.field-fact canvas {
+  grid-row: 1;
+  width: 18px;
+  height: auto;
+}
+
+.field-fact dt {
+  grid-row: 1;
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--color-ink-soft);
+}
+
+.field-fact dd {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  line-height: 1.35;
+}
+
+/* The field note, taped onto the card like a page from a notebook. */
+.field-note-card {
+  position: relative;
+  grid-column: 1 / -1;
+  margin: var(--space-6) var(--space-2) var(--space-2);
+  padding: var(--space-6) var(--space-6) var(--space-5);
+  font-size: var(--text-md);
+  line-height: 1.45;
+  background: var(--color-sticky);
+  border: 1px solid var(--color-paper-line);
+  box-shadow: var(--shadow-sm);
+  transform: rotate(-1deg);
+}
+
+.field-note-card::before {
+  content: '';
+  position: absolute;
+  top: calc(-1 * var(--space-4));
+  left: 50%;
+  width: 64px;
+  height: var(--space-6);
+  background: var(--color-sheen);
+  border: 1px solid var(--color-paper-line);
+  transform: translateX(-50%) rotate(2deg);
+}
+
+.field-note-label {
+  display: block;
+  margin-bottom: var(--space-2);
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--color-ink-soft);
+}
+
+/* A narrow board: where it was found gets its own row. */
+@container (max-width: 400px) {
+  .field-facts {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .field-fact-found {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Scrolled to from the end modal or Home: clear of the sticky tabs. */
+.result,
+.reveal {
+  scroll-margin-top: calc(var(--tap-target) + var(--space-5));
+}
+
+/* Your day: the title, one short line, then Share. */
+.result-today {
+  margin-top: var(--space-7);
+}
+
+/* Right under the card: the card's own bottom margin is the gap, not both. */
+.reveal + .result-today {
+  margin-top: 0;
+}
+
+/* Short lines never end on one lone word. */
+.help-copy,
+.result-today p,
+#journal-intro {
+  text-wrap: pretty;
+}
+
+.sub-goal-copy {
+  text-wrap: balance;
+}
+
+/* Small phones: a step's state shrinks a size before it gets cut off. */
+@media (max-width: 359px) {
+  .fold-state {
+    font-size: var(--text-xs);
+  }
+}
+
+
+
+
+
+
+
+
+
+/* With the sub: the goal, then one stack of folded rows. Each row shows
+   where it stands, so nothing needs to be open to read the page. */
+.together {
+  margin-top: var(--space-7);
+  padding-top: var(--space-7);
+  border-top: var(--border);
+}
+
+.together-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+
+.together-intro {
+  margin: var(--space-6) 0 var(--space-3);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  color: var(--color-ink-soft);
+}
+
+.together .sub-goal {
+  margin-top: var(--space-4);
+}
+
+/* A step's box: empty until you've done it, then a check. */
+.fold-check {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: var(--border);
+  background: var(--color-highlight);
+  font-size: var(--text-xs);
+  line-height: 1;
+}
+
+/* The next step with the sub: a warm summary that nudges once. */
+
+.fold.is-done .fold-check {
+  background: var(--accent);
+  color: var(--color-highlight);
+}
+
+.fold.is-done .fold-check::before {
+  content: '✓';
+}
+
+.fold-check.is-stamped {
+  animation: stamp var(--duration-base) var(--ease-pixel);
+}
+
+.fold-check.is-stamped::after {
+  content: none;
+}
+
+
+
+.folds {
+  margin-top: var(--space-6);
+  border-top: 1px solid var(--color-paper-line);
+}
+
+.fold {
+  border-bottom: 1px solid var(--color-paper-line);
+}
+
+.fold[hidden] {
+  display: none;
+}
+
+.fold > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: calc(var(--tap-target) + var(--space-3));
+  cursor: pointer;
+  list-style: none;
+}
+
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold > summary::after {
+  content: '+';
+  flex: none;
+  width: var(--space-6);
+  font-size: var(--text-lg);
+  text-align: center;
+}
+
+.fold[open] > summary::after {
+  content: '–';
+}
+
+.fold-title {
+  flex: none;
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+}
+
+.fold-state {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  color: var(--color-ink-soft);
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fold-body {
+  padding: var(--space-2) 0 var(--space-6);
+}
+
+.fold-body > .link-button {
   margin-top: var(--space-5);
-  padding: var(--space-4);
+}
+
+
+
+/* The end of the day: a summary window, shown once. */
+.finish {
+  text-align: center;
+}
+
+/* The end-of-day card fits a phone screen at first glance: a compact
+   picture, two small tiles, the goal in one line, then the buttons. */
+.finish-art {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  margin: var(--space-5) var(--space-5) 0;
+  padding: var(--space-4) 0 var(--space-3);
+  overflow: hidden;
+  background: var(--place-ground);
+  border: var(--border);
+  /* A frame in the rarity's color, just inside the ink line. */
+  box-shadow: inset 0 0 0 3px var(--rarity-color, var(--color-highlight));
+}
+
+.finish-art canvas {
+  position: relative;
+  z-index: 1;
+  animation: reveal-hop var(--duration-slow) var(--ease-pop) both;
+  animation-delay: var(--duration-fast);
+}
+
+/* A soft glow and a slow sunburst behind a new friend. */
+.finish-art::before {
+  content: '';
+  position: absolute;
+  inset: -50%;
+  background:
+    radial-gradient(circle at 50% 50%, rgb(255 250 240 / 0.85) 0 14%, rgb(255 250 240 / 0) 34%),
+    repeating-conic-gradient(from 0deg at 50% 50%, rgb(255 250 240 / 0.22) 0 10deg, transparent 10deg 20deg);
+  animation: sunburst 24s linear infinite;
+  pointer-events: none;
+}
+
+.finish.is-spotted .finish-art::before {
+  display: none;
+}
+
+/* A visitor doesn't stay: a lighter glow, no sunburst, two sparkles. */
+.is-visitor .finish-art::before {
+  background: radial-gradient(circle at 50% 50%, rgb(255 250 240 / 0.6) 0 12%, rgb(255 250 240 / 0) 32%);
+  animation: none;
+}
+
+.is-visitor .finish-sparkle:nth-of-type(n + 3) {
+  display: none;
+}
+
+/* Pixel corners in the rarity's color. */
+.finish-art::after {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  --corner: var(--rarity-color, var(--color-ink));
+  background:
+    linear-gradient(var(--corner), var(--corner)) 0 0 / 9px 3px,
+    linear-gradient(var(--corner), var(--corner)) 0 0 / 3px 9px,
+    linear-gradient(var(--corner), var(--corner)) 100% 0 / 9px 3px,
+    linear-gradient(var(--corner), var(--corner)) 100% 0 / 3px 9px,
+    linear-gradient(var(--corner), var(--corner)) 0 100% / 9px 3px,
+    linear-gradient(var(--corner), var(--corner)) 0 100% / 3px 9px,
+    linear-gradient(var(--corner), var(--corner)) 100% 100% / 9px 3px,
+    linear-gradient(var(--corner), var(--corner)) 100% 100% / 3px 9px;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+
+/* Pixel sparkles: a plus of light that twinkles in steps. */
+.finish-sparkle {
+  position: absolute;
+  z-index: 2;
+  width: 9px;
+  height: 9px;
+  background:
+    linear-gradient(var(--color-highlight), var(--color-highlight)) 50% 0 / 3px 100%,
+    linear-gradient(var(--color-highlight), var(--color-highlight)) 0 50% / 100% 3px;
+  background-repeat: no-repeat;
+  opacity: 0;
+  animation: twinkle 1800ms steps(3, end) infinite;
+  pointer-events: none;
+}
+
+.finish-sparkle:nth-of-type(1) { top: 18%; left: 24%; animation-delay: 300ms; }
+.finish-sparkle:nth-of-type(2) { top: 30%; right: 22%; animation-delay: 900ms; }
+.finish-sparkle:nth-of-type(3) { bottom: 22%; left: 32%; animation-delay: 1500ms; }
+.finish-sparkle:nth-of-type(4) { top: 14%; right: 36%; animation-delay: 600ms; }
+.finish-sparkle:nth-of-type(5) { bottom: 28%; right: 28%; animation-delay: 1200ms; }
+.finish-sparkle:nth-of-type(6) { top: 50%; left: 14%; animation-delay: 450ms; }
+.finish-sparkle:nth-of-type(7) { top: 46%; right: 12%; animation-delay: 1050ms; }
+
+/* The reveal, in order: the picture, the friend pops in, its name, the rest. */
+#finish[open] .finish-title {
+  animation: finish-rise var(--duration-base) var(--ease-out) both;
+  animation-delay: calc(var(--duration-slow) + var(--duration-fast));
+}
+
+#finish[open] .finish-sub,
+#finish[open] .finish-stats,
+#finish[open] .finish-goal {
+  animation: finish-rise var(--duration-base) var(--ease-out) both;
+  animation-delay: calc(var(--duration-slow) + var(--duration-base));
+}
+
+@keyframes finish-rise {
+  from {
+    transform: translateY(6px);
+    opacity: 0;
+  }
+}
+
+@keyframes sunburst {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .finish-art::before,
+  .finish-sparkle {
+    animation: none;
+  }
+
+  .finish-sparkle {
+    opacity: 0.8;
+  }
+
+  #finish[open] .finish-title,
+  #finish[open] .finish-sub,
+  #finish[open] .finish-stats,
+  #finish[open] .finish-goal {
+    animation: none;
+  }
+}
+
+.finish.is-spotted .finish-art canvas {
+  filter: saturate(0.5);
+}
+
+.finish-title {
+  margin: var(--space-5) var(--space-5) 0;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-regular);
+  text-shadow: 2px 2px 0 rgb(29 26 36 / 0.12);
+}
+
+.finish-sub {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-2) var(--space-5) 0;
+  font-size: var(--text-md);
+  color: var(--color-ink-soft);
+}
+
+/* Inset like the stats below, by id, so no other rule can widen it. */
+#finish .answer-line {
+  display: grid;
+  margin: var(--space-3) var(--space-5) 0;
+  text-align: center;
+}
+
+.finish-sub .answer-label {
+  flex-basis: 100%;
+}
+
+.finish-sub .answer-chip {
+  padding: var(--space-3) var(--space-1) var(--space-2);
+  font-size: var(--text-xs);
+}
+
+.finish-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: var(--space-4) var(--space-5) 0;
+}
+
+.finish-stat {
+  padding: var(--space-3) var(--space-3);
   background: var(--color-highlight);
   border: var(--border);
 }
 
-.note-preview {
-  margin: 0;
+.finish-stat.is-mine {
+  background: var(--color-sticky);
 }
 
-.result .note-hint {
-  margin: 0;
+.finish-stat dt {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  line-height: 1.1;
+}
+
+.finish-stat dd {
+  margin: var(--space-1) 0 0;
   font-size: var(--text-xs);
+  line-height: 1.3;
   color: var(--color-ink-soft);
 }
 
-.note-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-}
-
-.next-step {
+.finish-actions {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-4);
-  margin-top: var(--space-5);
-  padding-top: var(--space-5);
-  border-top: 1px dashed var(--color-paper-line);
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-5);
 }
 
-#home {
-  display: block;
+.finish-actions .button {
   width: 100%;
-  height: auto;
-  aspect-ratio: 200 / 128;
-  cursor: pointer;
 }
 
-.atlas {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: var(--space-5);
+.finish-actions .button[hidden] {
+  display: none;
 }
 
-/* First-offer coaching rides along in the status caption on the world. */
-.coach-line {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  margin-top: var(--space-3);
-  padding-top: var(--space-3);
-  border-top: 1px dashed var(--color-paper-line);
-  font-size: var(--text-sm);
+.result-title {
+  margin: 0;
+  font-size: var(--text-xl);
 }
 
-.status .button {
-  margin-top: var(--space-3);
+.result-copy {
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-md);
+  line-height: 1.45;
 }
 
-/* Result: one clear action (share), then everything else small. */
+/* What it wanted: one card per spot, across the full width. */
 .answer-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  display: grid;
+  grid-template-columns: repeat(var(--spots, 3), minmax(0, 1fr));
   gap: var(--space-3);
-  margin: var(--space-4) 0 0;
+  margin: var(--space-5) 0 0;
+}
+
+.answer-line[hidden] {
+  display: none;
 }
 
 .answer-label {
+  grid-column: 1 / -1;
   font-size: var(--text-sm);
   color: var(--color-ink-soft);
 }
 
-@container (max-width: 480px) {
-  .answer-label {
-    flex-basis: 100%;
-  }
+.answer-chip {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-2) var(--space-3);
+  background: var(--color-highlight);
+  border: var(--border);
+  font-size: var(--text-sm);
+}
+
+.answer-spot {
+  position: absolute;
+  top: var(--space-1);
+  left: var(--space-2);
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  color: var(--color-ink-soft);
 }
 
 .lure-chip {
@@ -381,74 +1401,195 @@
   color: var(--color-ink-soft);
 }
 
+/* Share: your comment's preview on one line, the button under it at full
+   width, and the link to your reply centered below. Same on every screen. */
 .share-box {
-  display: grid;
-  grid-template-columns: auto 1fr;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+}
+
+.share-main {
+  width: 100%;
+}
+
+/* Logged out: keep today's friend by signing in, where Share would be. */
+.guest-keep {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+  text-align: center;
+}
+
+/* Naming, the place vote and tips are for signed-in players; the sub goal and everyone's numbers stay. */
+.is-guest #fold-name,
+.is-guest #place-vote,
+.is-guest #more-help,
+.is-guest #journal-badge {
+  display: none;
+}
+
+/* Visitors (ADR 0038): two passing nooklings after today's round, just for fun. */
+.visitor-invite {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-5);
-  margin-top: var(--space-5);
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-6);
+  padding: var(--space-3) var(--space-4);
+  text-align: left;
+  background: var(--color-highlight);
+  border: 1px dashed var(--color-paper-line);
 }
 
-/* After sharing, the link to your reply sits right under the button. */
-.share-box:has(.share-link:not([hidden])) {
-  row-gap: var(--space-2);
+/* A calm extra under the main action: one line and a quiet button. */
+.visitor-invite .help-copy {
+  flex: 1 1 180px;
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-ink-soft);
 }
 
-.share-box:has(.share-link:not([hidden])) .share-main {
-  grid-column: 1;
-  grid-row: 1;
-  align-self: end;
+.visitor-invite #visitor-go {
+  flex: none;
+  min-height: var(--tap-target);
+  padding: 0 var(--space-4);
+  font-size: var(--text-sm);
+  box-shadow: none;
 }
 
-.share-box:has(.share-link:not([hidden])) .share-preview {
-  grid-column: 2;
-  grid-row: 1 / span 2;
+.visitor-invite #visitor-back {
+  flex-basis: 100%;
+  margin: 0;
+  text-align: left;
+}
+
+/* Visitor rounds: a small tag above the clue, and the way back. */
+.visitor-bar {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-xs);
+  color: var(--color-ink-soft);
+}
+
+.visitor-bar #visitor-label {
+  padding: 0 var(--space-2);
+  font-family: var(--font-display);
+  letter-spacing: 1px;
+  line-height: 20px;
+  text-transform: uppercase;
+  color: var(--color-ink);
+  background: var(--color-sticky);
+  border: 1px solid var(--color-paper-line);
+}
+
+.visitor-bar #visitor-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.visitor-bar #visitor-leave {
+  flex: none;
+  margin: 0;
+  padding: var(--space-2) 0;
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.is-visitor #tips,
+.is-visitor #everyone,
+.is-visitor #journal-badge {
+  display: none;
+}
+
+/* Switching between today and a visitor: a short fade to calm paper, then a
+   fresh load. The page behind turns paper too, so nothing white flashes. */
+/* The transition lives only on the leaving state: a standing opacity
+   transition on body gives it its own layer, and iOS then drops sticky
+   children like the tabs. */
+html:has(body.is-leaving) {
+  background: var(--color-paper);
+}
+
+body.is-leaving {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-base) var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.is-leaving {
+    transition: none;
+  }
+}
+
+.visitor-invite[hidden],
+.visitor-bar[hidden],
+.guest-keep[hidden],
+.share-box[hidden] {
+  display: none;
 }
 
 .share-box .share-link {
-  grid-column: 1;
-  grid-row: 2;
-  align-self: start;
-  justify-self: start;
-}
-
-/* Desktop: the tip form opens above the naming card; keep them apart. */
-.result-side .note-form:not([hidden]) {
-  margin-bottom: var(--space-5);
+  align-self: center;
+  margin: 0;
 }
 
 .share-preview {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
   margin: 0;
-  font-size: var(--text-sm);
-  line-height: 1.1;
+  padding: var(--space-3);
+  border: 1px dashed var(--color-paper-line);
 }
 
 .share-label {
-  white-space: nowrap;
   font-size: var(--text-xs);
   color: var(--color-ink-soft);
-  margin-bottom: var(--space-2);
 }
 
-.actions-compact {
-  margin-top: var(--space-4);
+.share-row {
+  display: flex;
+  gap: 3px;
 }
 
-.actions-compact .button {
+.share-row .mark {
+  width: 14px;
+  height: 14px;
+  font-size: 10px;
+}
+
+/* The sub's shared goal: one line and a bar. */
+.sub-goal {
+  margin-top: var(--space-6);
+}
+
+.sub-goal-copy {
+  margin: 0 0 var(--space-3);
   font-size: var(--text-sm);
-  padding: var(--space-3) var(--space-4);
+  line-height: 1.45;
 }
 
-/* Name it: the community part of the result, set apart like a card. */
-.naming {
-  margin: var(--space-6) 0 var(--space-5);
-  padding: var(--space-5);
-  background: var(--color-highlight);
-  border: var(--border);
-  box-shadow: var(--shadow-md);
+.sub-goal-track .meter-fill {
+  background: var(--color-curious);
+}
+
+.sub-goal.is-met .meter-fill {
+  background: var(--color-rarity-legendary);
 }
 
 .naming[aria-busy='true'] {
@@ -456,52 +1597,41 @@
   pointer-events: none;
 }
 
-.naming-title {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
+.help-row + .help-row {
+  margin-top: var(--space-6);
+  padding-top: var(--space-6);
+  border-top: 1px dashed var(--color-paper-line);
+}
+
+.help-row-title {
   margin: 0 0 var(--space-2);
   font-size: var(--text-md);
 }
 
-/* Help the sub: one card, three numbered steps. */
-.help-title {
+.help-copy {
   margin: 0 0 var(--space-4);
-  font-size: var(--text-lg);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  color: var(--color-ink);
 }
 
-.step-no {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  font-size: var(--text-xs);
-  color: var(--color-highlight);
-  background: var(--color-ink);
+.help-soft {
+  color: var(--color-ink-soft);
 }
 
-.tip-step {
-  margin-top: var(--space-5);
-  padding-top: var(--space-5);
-  border-top: 1px dashed var(--color-paper-line);
+.help-line {
+  display: block;
+  margin-top: var(--space-1);
 }
 
-.naming .note-form {
-  margin-top: var(--space-2);
-  padding: 0;
-  background: none;
-  border: 0;
-}
-
-.result .naming-copy {
-  margin: 0 0 var(--space-4);
+.help-copy strong {
+  color: var(--color-ink);
 }
 
 .name-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
   margin-bottom: var(--space-4);
 }
 
@@ -509,17 +1639,29 @@
   display: none;
 }
 
+/* One even row per name: rank, name, then votes on the right. */
 .name-chip {
-  display: inline-flex;
-  align-items: baseline;
-  gap: var(--space-2);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
   min-height: var(--tap-target);
   padding: var(--space-2) var(--space-4);
   font: inherit;
+  font-size: var(--text-sm);
+  text-align: left;
   color: var(--color-ink);
-  background: var(--color-paper);
+  background: var(--color-highlight);
   border: var(--border);
   cursor: pointer;
+}
+
+.name-chip .name-votes {
+  margin-left: auto;
+}
+
+.name-chip.is-lead:not(.is-mine) {
+  background: var(--color-sticky);
 }
 
 .name-chip strong {
@@ -535,49 +1677,106 @@
   opacity: 0.7;
 }
 
+/* Your pick: a calm green tint and a check, never the error red. */
 .name-chip.is-mine {
   opacity: 1;
-  background: var(--color-loves);
-  color: var(--color-highlight);
-  border-color: var(--color-ink);
+  background: #e3f1dc;
+  border-color: var(--color-rarity-uncommon);
+  box-shadow: inset 4px 0 0 var(--color-rarity-uncommon);
 }
 
-.place-vote {
-  margin-top: var(--space-5);
-  padding-top: var(--space-5);
-  border-top: 1px dashed var(--color-paper-line);
+.name-chip.is-mine:not(:disabled):hover {
+  background: #d6ead0;
+}
+
+/* A fresh pick stamps its own label instead of a corner badge. */
+.name-chip.is-stamped::after {
+  content: none;
+}
+
+.name-chip.is-stamped .name-votes {
+  display: inline-block;
+  animation: stamp var(--duration-base) var(--ease-pixel);
+}
+
+.name-chip.is-mine .name-votes {
+  opacity: 1;
+  font-weight: 700;
+  color: #2f6d38;
 }
 
 .name-rank,
 .name-votes {
   font-size: var(--text-xs);
-  color: inherit;
-  opacity: 0.7;
+  opacity: 0.75;
 }
 
 .name-form {
   display: flex;
-  gap: var(--space-3);
+  gap: var(--space-4);
 }
 
 .name-input {
   flex: 1;
   min-width: 0;
   min-height: var(--tap-target);
-  padding: var(--space-2) var(--space-4);
-  font: inherit;
+  padding: var(--space-2) var(--space-5);
+  font-family: inherit;
+  line-height: inherit;
   color: var(--color-ink);
-  background: var(--color-paper);
+  background: var(--color-highlight);
   border: var(--border);
 }
 
 .name-input:focus-visible {
-  outline: 3px solid var(--accent);
+  outline: 3px solid var(--guide-ring);
   outline-offset: 1px;
 }
 
-.link-button {
+.name-error {
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.name-error::before {
+  content: '! ';
+  color: var(--accent-text);
+}
+
+.note-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
   margin-top: var(--space-4);
+}
+
+.note-form[hidden] {
+  display: none;
+}
+
+.note-preview {
+  margin: 0;
+}
+
+.note-hint {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--color-ink-soft);
+}
+
+.note-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.note-actions .link-button {
+  margin: 0;
+}
+
+.link-button {
+  margin-top: var(--space-5);
   padding: var(--space-2) 0;
   font: inherit;
   font-size: var(--text-sm);
@@ -589,17 +1788,48 @@
   cursor: pointer;
 }
 
-.naming-copy strong {
-  font-weight: 700;
+.link-button:hover {
+  color: var(--color-ink);
 }
 
-.result .tomorrow {
-  margin: var(--space-4) 0 0;
+/* An inline link in the scene's status line ("Meet a visitor"): same line, same size. */
+#status .link-button {
+  margin: 0;
+  padding: 0;
+  font-size: inherit;
+  line-height: inherit;
+  vertical-align: baseline;
+}
+
+.meters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-6);
+}
+
+.meters::before {
+  content: 'Offers each visitor needed';
+  font-size: var(--text-xs);
+  color: var(--color-ink-soft);
+  margin-bottom: var(--space-2);
+}
+
+.friends-today {
+  margin: 0 0 var(--space-5);
   font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.friends-label {
   color: var(--color-ink-soft);
 }
 
-.notes {
+.thread-quotes[hidden] {
+  display: none;
+}
+
+.quotes {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -608,143 +1838,47 @@
   gap: var(--space-4);
 }
 
-.journal {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
-  gap: var(--space-4);
-}
-
-.legend {
-  list-style: none;
-  padding: 0;
+.quote {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-4) var(--space-5);
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--color-ink);
+  text-align: left;
+  background: var(--color-highlight);
+  border: 0;
+  border-left: 4px solid var(--color-ink);
+  cursor: pointer;
 }
 
-.legend li {
-  display: flex;
-  gap: var(--space-4);
-  align-items: center;
+.quote:hover,
+.quote:focus-visible {
+  background: var(--color-sticky);
 }
 
-/* Small phones: seven lures in one row would clip their names, so the
-   basket wraps to two rows (4 + 3), and the world may be a little shorter. */
-@media (max-width: 389px) {
-  .shell {
-    --frame-min: calc(100cqw / 2);
-    padding: var(--space-5);
-    gap: var(--space-5);
-  }
-
-  .basket {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
+.quote-meta {
+  font-size: var(--text-xs);
+  color: var(--color-ink-soft);
 }
 
-/* Wide windows (desktop modal): a game screen. The world fills the window
-   above a compact toolbar; tools stay at the bottom, read left to right. */
-@media (min-width: 860px) {
-  #panel-journal .frame {
-    max-width: 640px;
-    margin-inline: auto;
-  }
+.quotes > li:nth-child(n + 4) {
+  display: none;
+}
 
-  .atlas {
-    grid-template-columns: repeat(4, 1fr);
-  }
+.result-footer {
+  margin-top: var(--space-6);
+  padding-top: var(--space-6);
+  border-top: var(--border);
+}
 
-  /* A finished day reads as one centered column, not a 1000 px line. */
-  #panel-play:not([hidden]):has(#result:not([hidden])) {
-    align-items: center;
-  }
-
-  #panel-play:has(#result:not([hidden])) > .result,
-  #panel-play:has(#result:not([hidden])) > .history {
-    width: min(100%, 1040px);
-  }
-
-  /* Desktop: your day on the left, the sub's naming and next steps on the right. */
-  .result:not([hidden]) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: var(--space-7);
-    align-items: start;
-  }
-
-  .result-side .naming {
-    margin-top: 0;
-  }
-
-  /* One centered game, as wide as the window allows while the world keeps a
-     calm shape (at most about 1.9 : 1); the rest is the place's color. */
-  .shell {
-    --frame-min: 320px;
-    --frame-banner: clamp(200px, 34dvh, 340px);
-    --tools-height: 260px; /* titlebar, tabs, toolbar and padding, for the width only */
-    max-width: min(1440px, calc((100dvh - var(--tools-height)) * 1.9 + 2 * var(--space-7)));
-    padding: var(--space-7);
-  }
-
-  #scene {
-    --scene-fit: contain;
-  }
-
-  /* Your home fits on screen with the Friends list starting below it. */
-  #panel-journal .frame {
-    max-width: calc(48dvh * 200 / 128);
-    margin-inline: auto;
-  }
-
-  /* One toolbar row: pick lures, then your 3 spots and Offer. */
-  #play-area {
-    display: grid;
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-    column-gap: var(--space-6);
-    align-items: stretch;
-  }
-
-  #play-area .dish-row {
-    grid-column: 1;
-    grid-row: 2;
-    margin-top: 0;
-  }
-
-  /* The field note is one slim line across the top, not a tall empty box. */
-  #play-area .field-note {
-    grid-column: 1 / -1;
-    grid-row: 1;
-    margin-bottom: var(--space-3);
-  }
-
-  #play-area .basket {
-    grid-column: 2;
-    grid-row: 2;
-  }
-
-  /* Spots as tall as the lure tiles, so the toolbar reads as one row. */
-  #play-area .dish {
-    grid-auto-rows: 1fr;
-  }
-
-  #play-area .slot {
-    height: 100%;
-  }
-
-  #play-area .slot.is-filled canvas {
-    width: 56px;
-    height: auto;
-    image-rendering: pixelated;
-  }
-
-  #play-area .legend-line {
-    grid-column: 1 / -1;
-    grid-row: 3;
-  }
-
-  .panel {
-    padding: var(--space-4) var(--space-5);
-  }
+.tomorrow {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  color: var(--color-ink-soft);
 }
 
 .countdown {
@@ -752,80 +1886,339 @@
   font-variant-numeric: tabular-nums;
 }
 
-.result .name-error {
-  margin: var(--space-2) 0 0;
+/* Tomorrow: the time on one line, then Join and Home side by side. */
+.result-footer .actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-6);
+  margin-top: var(--space-4);
+}
+
+.result-footer .actions .link-button {
+  margin: 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* Home: the yard, then one collection at a time                        */
+/* ------------------------------------------------------------------ */
+
+/* The yard is the heart of Home: on a phone it fills a tall frame, a
+   little closer to the stump, and the meadow carries on above and below. */
+#home {
+  --home-fit: fill;
+  --home-cols: 168;
+  display: block;
+  width: 100%;
+  height: clamp(260px, 52svh, 560px);
+  cursor: pointer;
+}
+
+.yard {
+  position: relative;
+  box-shadow: none;
+}
+
+/* Arranging: the yard takes drags instead of scrolling the page. */
+.yard.is-arranging {
+  outline: var(--border-width) dashed var(--color-ink);
+  outline-offset: var(--space-2);
+}
+
+.yard.is-arranging #home {
+  cursor: grab;
+  touch-action: none;
+}
+
+/* While arranging, the gift waits in place, dimmed, so nothing shifts. */
+#gift-offer.is-resting {
+  opacity: 0.4;
+  transition: opacity 150ms ease;
+}
+
+/* One quiet line under the yard: who lives here. */
+.yard-row {
+  margin-top: var(--space-3);
+}
+
+.yard-row .caption {
+  margin: 0;
+  /* Two lines held, so a longer line never nudges what's below. */
+  min-height: calc(2 * 1.4 * var(--text-sm));
+  line-height: 1.4;
   font-size: var(--text-sm);
-  font-weight: 700;
+  color: var(--color-ink-soft);
+  text-align: center;
+}
+
+/* Arrange: a small tag tucked in the yard's corner, so the yard stays
+   the picture and the control stays out of the way. */
+.yard-arrange {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  z-index: 1;
+  padding: var(--space-1) var(--space-3);
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border: var(--border-width) solid var(--color-ink);
+  opacity: 0.85;
+  cursor: pointer;
+}
+
+/* It stays small in the corner, but a finger gets a full 44 px target. */
+.yard-arrange::before {
+  content: '';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: max(100%, var(--tap-comfy));
+  height: max(100%, var(--tap-comfy));
+  transform: translate(-50%, -50%);
+}
+
+.yard-arrange:hover,
+.yard-arrange:focus-visible {
+  opacity: 1;
+}
+
+.yard-arrange[hidden] {
+  display: none;
+}
+
+.yard-arrange[aria-pressed='true'] {
+  color: var(--color-paper);
+  background: var(--color-ink);
+  opacity: 1;
+}
+
+.segments {
+  display: flex;
+  /* The caption above already holds a spare line, so a smaller step. */
+  margin: var(--space-6) 0 var(--space-6);
+  border: var(--border);
+}
+
+.segment {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  min-height: var(--tap-target);
+  padding: var(--space-3) var(--space-4);
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border: 0;
+  cursor: pointer;
+}
+
+.segment + .segment {
+  border-left: var(--border);
+}
+
+.segment[aria-selected='true'] {
+  color: var(--color-highlight);
+  background: var(--color-ink);
+}
+
+.segment .count {
+  padding: 0;
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  background: none;
+  border: 0;
+  opacity: 0.75;
+}
+
+.view[hidden] {
+  display: none;
+}
+
+.home-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0 0 var(--space-5);
+  border-top: 1px solid var(--color-paper-line);
+  border-bottom: 1px solid var(--color-paper-line);
+}
+
+.home-stats[hidden] {
+  display: none;
+}
+
+/* One quiet strip: icon, number, word. */
+.home-stat {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-2);
+}
+
+.home-stat + .home-stat {
+  border-left: 1px solid var(--color-paper-line);
+}
+
+.home-stat canvas {
+  flex: none;
+  width: 14px;
+  height: auto;
+}
+
+.home-stat dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  font-variant-numeric: tabular-nums;
+}
+
+.home-stat dt {
+  font-size: var(--text-xs);
+  color: var(--color-ink-soft);
+  white-space: nowrap;
+}
+
+/* Your field rank on one line: badge, title, a bar to the next rank, and
+   the flair button, all centred; how far to go sits under the bar. */
+.rank {
+  display: grid;
+  grid-template-columns: auto auto minmax(48px, 1fr) auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+  margin: 0 0 var(--space-5);
+  font-size: var(--text-sm);
+}
+
+.rank[hidden] {
+  display: none;
+}
+
+.rank-badge {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+}
+
+.rank-badge canvas {
+  width: 20px;
+  height: auto;
+}
+
+.rank-title {
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
   color: var(--color-ink);
 }
 
-.result .name-error::before {
-  content: '! ';
-  color: var(--color-loves);
+.rank-track {
+  display: block;
 }
 
-/* Short phones: the caption on the world stays small so the nook shows. */
-@media (max-height: 640px) {
-  .scene-window .status {
-    margin: var(--space-3);
-    padding: var(--space-1) var(--space-3);
-    font-size: var(--text-xs);
-  }
-
-  .scene-window .hud {
-    margin: var(--space-3);
-  }
-}
-
-#place-name {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 0;
-}
-
-/* Small phones: a tighter wordmark so the place name fits in full. */
-@media (max-width: 430px) {
-  .scene-window .window-titlebar {
-    gap: var(--space-2);
-    padding-inline: var(--space-3);
-  }
-
-  .scene-window .window-title {
-    padding: 0 var(--space-2);
-    font-size: var(--text-md);
-    letter-spacing: 1px;
-  }
-
-  .scene-window .window-meta {
-    padding: 0 var(--space-2);
-    font-size: var(--text-xs);
-  }
-}
-
-/* The sub's shared goal: one gold bar everyone fills together. */
-.sub-goal {
-  margin: var(--space-4) 0 0;
-  padding: var(--space-3) var(--space-4);
-  background: var(--color-sticky);
-  border: 1px dashed var(--color-rarity-legendary);
-}
-
-.result .sub-goal-copy {
-  margin: 0 0 var(--space-2);
-  font-size: var(--text-sm);
-}
-
-.sub-goal-track .meter-fill {
+.rank-track .meter-fill {
+  display: block;
   background: var(--color-curious);
 }
 
-.sub-goal.is-met {
-  border-style: solid;
+.rank-flair-button {
+  min-height: 0;
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--text-xs);
 }
 
-.sub-goal.is-met .meter-fill {
-  background: var(--color-rarity-legendary);
+.rank-next {
+  grid-column: 3 / -1;
+  font-size: var(--text-xs);
+  color: var(--color-ink-soft);
+}
+
+/* Names: what the list is, in one line, then who names the most. */
+.guide-head {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  font-weight: var(--weight-regular);
+  color: var(--color-ink);
+}
+
+.guide-namers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: calc(-1 * var(--space-3)) 0 var(--space-6);
+  font-size: var(--text-xs);
+}
+
+.guide-namers[hidden] {
+  display: none;
+}
+
+.guide-namers-label {
+  color: var(--color-ink-soft);
+}
+
+.guide-namer {
+  padding: var(--space-1) var(--space-3);
+  background: var(--color-highlight);
+  border: 1px solid var(--color-paper-line);
+}
+
+.journal {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: var(--space-5);
+}
+
+.card .card-meta,
+.card .card-date {
+  color: inherit;
+  opacity: 1;
+}
+
+.card.card-dark {
+  color: var(--color-highlight);
+}
+
+/* The gold-card mark: a tiny card, wherever the sub goal comes up. */
+.gold-chip {
+  display: inline-block;
+  flex: none;
+  width: 10px;
+  height: 13px;
+  margin-right: var(--space-2);
+  vertical-align: -2px;
+  background: var(--color-curious);
+  border: 1px solid var(--color-rarity-legendary);
+  box-shadow: 1px 1px 0 var(--color-ink);
+}
+
+.gold-legend {
+  font-size: var(--text-xs);
+}
+
+/* The summary: your friend's part in the sub's goal. */
+.finish-goal {
+  margin: var(--space-3) var(--space-5) 0;
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.finish-goal[hidden] {
+  display: none;
+}
+
+/* Today's reward card, on a day the sub reached its goal. */
+.reveal.is-gold {
+  border-color: var(--color-rarity-legendary);
+  box-shadow: inset 0 0 0 3px var(--color-curious), var(--shadow-md);
 }
 
 /* A day the sub reached its goal: the card is gold for everyone. */
@@ -834,238 +2227,35 @@
   box-shadow: inset 0 0 0 2px var(--color-curious), var(--shadow-sm);
 }
 
-.card-gold::after {
-  content: '★';
-  position: absolute;
-  top: var(--space-2);
-  left: var(--space-3);
-  color: var(--color-rarity-legendary);
-  text-shadow: 1px 1px 0 var(--color-ink);
-}
-
-/* In the reveal card the wanted lures are icons only, so they fit one line. */
-.reveal dd.answer-line {
-  gap: var(--space-2);
-}
-
-.reveal dd.answer-line .lure-chip {
-  padding: var(--space-1);
-}
-
-.reveal dd.answer-line .lure-chip > span {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-
-/* The first load failed: the place and one retry, nothing to tap that can't work. */
-.is-offline .hud,
-.is-offline .tabs,
-.is-offline .panel {
-  display: none;
-}
-
-/* Phones and narrow windows: one column. The things to do come first (share,
-   the sub goal, Help the sub), then what others did: who befriended it, the
-   thread's top comments, and the day's numbers. */
-@media (max-width: 859px) {
-  .result:not([hidden]) {
-    display: flex;
-    flex-direction: column;
-  }
-
-  .result-main,
-  .result-side {
-    display: contents;
-  }
-
-  .result h2 { order: 1; }
-  #result-copy { order: 2; }
-  .answer-line { order: 3; }
-  .share-box { order: 4; }
-  .sub-goal { order: 5; }
-  .naming { order: 6; }
-  .note-form { order: 7; }
-  .everyone { order: 8; }
-  .actions-compact { order: 9; }
-  .result .tomorrow { order: 10; }
-}
-
-.result .friends-today {
-  margin: var(--space-4) 0 0;
-  font-size: var(--text-sm);
-}
-
-.friends-label {
-  color: var(--color-ink-soft);
-}
-
-@media (max-width: 859px) {
-  .result .friends-today { order: 8; }
-}
-
-/* Twist days wear a small badge on the world, beside offers left. */
-.scene-window .hud {
-  display: flex;
-  align-items: center;
-}
-
-.twist-badge {
-  padding: 0 var(--space-3);
-  font-family: var(--font-display);
-  font-size: var(--text-xs);
-  color: var(--color-ink);
-  background: var(--color-curious);
-  border: var(--border);
-  white-space: nowrap;
-}
-
-.intro-twist {
-  padding: var(--space-3) var(--space-4);
-  margin-inline: var(--space-6);
-  background: var(--color-sticky);
-  border: 1px dashed var(--color-ink-soft);
-}
-
-/* The nookling's nature, as a field note above the basket. */
-.field-note {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-2);
-  margin: 0 0 var(--space-4);
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--text-sm);
-  background: var(--color-sticky);
-  border: 1px dashed var(--color-ink-soft);
-}
-
-.field-note-label {
-  padding: 0 var(--space-2);
-  font-family: var(--font-display);
-  font-size: var(--text-xs);
-  color: var(--color-highlight);
-  background: var(--color-ink);
-}
-
-
-/* Short phones: tighten the how-to-play card and keep "Let's go" in reach. */
-#intro[open] {
-  display: flex;
-  flex-direction: column;
-}
-
-#intro > * {
-  flex-shrink: 0;
-}
-
-#intro > .steps {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  padding-bottom: var(--space-2);
-}
-
-@media (max-height: 640px) {
-  #intro .steps {
-    gap: var(--space-3);
-    padding-top: var(--space-4);
-  }
-
-  #intro .steps li {
-    grid-template-columns: minmax(80px, max-content) 1fr;
-    gap: var(--space-3);
-    font-size: var(--text-sm);
-  }
-
-  #intro .modal-cta {
-    margin-block: var(--space-3) var(--space-4);
-  }
-}
-
-/* Phones: the caption docks under the world as a strip, so it never covers
-   the nook or the path. Wide screens keep it floating on the scene. */
-@media (max-width: 600px) {
-  .scene-window {
-    grid-template-rows: auto 1fr auto;
-  }
-
-  .scene-window .status,
-  .shell:has(#result:not([hidden])) .scene-window .status {
-    grid-area: 3 / 1;
-    align-self: stretch;
-    justify-self: stretch;
-    max-width: none;
-    margin: 0;
-    border: 0;
-    border-top: var(--border);
-    box-shadow: none;
-  }
-}
-
-/* The sub's field guide: one slim row per named nookling. */
-.rank {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  margin-bottom: var(--space-3);
-}
-
-.rank[hidden] {
-  display: none;
-}
-
-/* Preview of the user flair, shaped like a flair pill next to a username. */
-.rank-flair {
-  padding: 2px var(--space-3);
-  border-radius: 999px;
-  background: #46632f;
-  color: #f4f0e2;
-  font-size: var(--text-sm);
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.rank-next {
-  flex: 1 1 10rem;
-  color: var(--color-ink-soft);
-  font-size: var(--text-sm);
-}
-
 .guide {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-3);
 }
 
 .guide-row {
   display: flex;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-5);
   width: 100%;
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4);
   color: var(--color-ink);
   font: inherit;
   text-align: left;
-  background: var(--color-paper);
-  border: 1px dashed var(--color-paper-line);
+  background: var(--color-highlight);
+  border: 1px solid var(--color-paper-line);
 }
 
 button.guide-row {
-  border-style: solid;
-  border-color: var(--color-ink);
   cursor: pointer;
 }
 
 button.guide-row:hover,
 button.guide-row:focus-visible {
-  background: var(--color-highlight);
+  border-color: var(--color-ink);
 }
 
 .guide-row.is-gold {
@@ -1082,6 +2272,7 @@ button.guide-row:focus-visible {
 .guide-text {
   display: flex;
   flex-direction: column;
+  gap: var(--space-1);
   min-width: 0;
   flex: 1;
 }
@@ -1091,287 +2282,948 @@ button.guide-row:focus-visible {
   font-size: var(--text-md);
 }
 
-.guide-meta {
+.guide-meta,
+.guide-by {
   font-size: var(--text-xs);
   color: var(--color-ink-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .guide-mine {
   flex: none;
-  padding: 0 var(--space-2);
-  font-family: var(--font-display);
-  font-size: var(--text-xs);
-  border: var(--border);
-  background: var(--color-highlight);
-}
-
-/* Journal card text reads in full ink on any ground; light ink on dark ones. */
-.card .card-meta,
-.card .card-date {
-  color: inherit;
-  opacity: 1;
-}
-
-.card.card-dark {
-  color: var(--color-highlight);
-}
-
-/* The reward card's two buttons stay in reach on short screens. */
-#reveal .reveal-actions {
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
-  margin: var(--space-6) 0 0;
-  padding: var(--space-4) var(--space-6) var(--space-6);
-  background: var(--color-paper);
-}
-
-/* Short phones: a shorter world, so the basket and Offer start on screen. */
-@media (max-height: 640px) {
-  .shell {
-    --frame-min: calc(100cqw * 0.4);
-  }
-
-  #reveal .reveal-art {
-    padding-block: var(--space-2) 0;
-  }
-}
-
-/* Narrow phones: the twist badge shrinks to its tag, so the HUD keeps to
-   one line. */
-.twist-tag {
-  display: none;
-}
-
-@media (max-width: 360px) {
-  .scene-window .hud .twist-full {
-    display: none;
-  }
-
-  .scene-window .hud .twist-tag {
-    display: inline;
-  }
-}
-
-.scene-window .hud-label {
-  white-space: nowrap;
-}
-
-/* From the comments: the thread's top replies, each a tap back to Reddit. */
-.thread-quotes {
-  margin: var(--space-5) 0 0;
-}
-
-.thread-quotes-title {
-  margin: 0 0 var(--space-3);
-  font-size: var(--text-md);
-}
-
-.quotes {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.quote {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  width: 100%;
-  padding: var(--space-3) var(--space-4);
-  font: inherit;
-  font-size: var(--text-sm);
-  color: var(--color-ink);
-  text-align: left;
-  background: var(--color-highlight);
-  border: var(--border);
-  border-left-width: 6px;
-  cursor: pointer;
-}
-
-.quote:hover,
-.quote:focus-visible {
-  background: var(--color-sticky);
-}
-
-.quote-meta {
   font-size: var(--text-xs);
   color: var(--color-ink-soft);
 }
 
-@media (max-width: 859px) {
-  .result .thread-quotes { order: 8; }
+.atlas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
 }
 
-/* Four-spot Friday's example dish is wider: the icon column grows to fit it. */
+/* ------------------------------------------------------------------ */
+/* Dialogs and ribbons                                                 */
+/* ------------------------------------------------------------------ */
+
+.intro-twist {
+  margin: var(--space-6) var(--space-6) 0;
+  padding: var(--space-5) var(--space-6);
+  background: var(--color-highlight);
+  border: var(--border-width) solid var(--accent);
+  box-shadow: var(--border-width) var(--border-width) 0 var(--accent);
+}
+
+.intro-twist-kicker {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-title);
+  text-transform: uppercase;
+  color: var(--accent-text);
+}
+
+.intro-twist-name {
+  margin: var(--space-1) 0 0;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-regular);
+}
+
+.intro-twist-rule,
+.intro-twist-tip {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.intro-twist-tip {
+  color: var(--color-ink-soft);
+}
+
+#intro[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+#intro > * {
+  flex-shrink: 0;
+}
+
+#intro > .intro-page {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--scroll-shade);
+  padding-bottom: var(--space-2);
+}
+
+#intro > .intro-page[hidden] {
+  display: none;
+}
+
+/* Page 2 icons sit on paper, not on the place's ground. */
+#intro .steps.intro-together {
+  grid-template-columns: 48px 1fr;
+}
+
+#intro .intro-together .step-icon {
+  width: 48px;
+  height: 48px;
+  background: var(--color-highlight);
+}
+
+/* Footer: page dots on the left, Back and the main button on the right. */
+.intro-footer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-6) var(--space-6);
+}
+
+.intro-footer .modal-cta {
+  width: auto;
+  min-width: 9rem;
+  margin: 0;
+}
+
+.intro-dots {
+  display: flex;
+  gap: var(--space-2);
+  margin-right: auto;
+}
+
+.intro-dots > span {
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--color-ink);
+}
+
+.intro-dots > span.is-on {
+  background: var(--color-ink);
+}
+
+/* One shared icon column: every picture is the same width and every line
+   of text starts on the same edge, centred on its picture. */
+#intro .steps {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  align-items: center;
+}
+
 #intro .steps li {
-  grid-template-columns: minmax(84px, max-content) 1fr;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
 }
 
 #intro .step-row {
   padding-inline: var(--space-2);
 }
 
-/* A heart carried over from your last offer: the lure stays in its spot. */
-.slot {
-  position: relative;
-}
-
-.slot-kept {
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 14px;
-  height: 14px;
-  font-size: var(--text-2xs);
-  pointer-events: none;
-}
-
-/* Tile badges sit inside the tile's corners, so neighbors never collide. */
-.tile .tile-known {
-  top: 2px;
-  left: 2px;
-}
-
-.tile .tile-order {
-  top: 2px;
-  right: 2px;
-}
-
-/* Wide screens: tips sit flat, one per row, so tilted strips never overlap. */
-@media (min-width: 860px) {
-  .notes .sticky {
-    --tilt: 0deg !important;
-  }
-}
-
-/* The reward card fades into its buttons, so a short screen shows it scrolls. */
-#reveal .reveal-actions::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: calc(var(--space-6) * -1.5);
-  height: calc(var(--space-6) * 1.5);
-  background: linear-gradient(to bottom, transparent, var(--color-paper));
-  pointer-events: none;
-}
-
-.slot.is-nudge {
-  animation: nudge var(--duration-slow) var(--ease-pop);
-}
-
-/* A fast solve gets its own ribbon. */
 .ribbon-sharp {
   color: var(--color-ink);
   background: var(--color-curious);
 }
 
-/* A new field rank, in the flair's own green. */
 .ribbon-rank {
-  color: #f4f0e2;
-  background: #46632f;
+  color: var(--color-highlight);
+  background: var(--color-rarity-uncommon);
 }
 
-/* A picked lure lands at once: no blank beat that reads as a missed tap. */
-.slot.is-filled canvas {
-  animation: drop-in-quick var(--duration-fast) var(--ease-pop);
+/* The first load failed: the place and one retry, nothing to tap that can't work. */
+.is-offline .hud,
+.is-offline .board {
+  display: none;
 }
 
-@keyframes drop-in-quick {
-  from {
-    opacity: 0.6;
-    transform: translateY(-4px) scale(0.9);
-  }
-}
+/* ------------------------------------------------------------------ */
+/* Phones                                                              */
+/* ------------------------------------------------------------------ */
 
-/* Short phones: the how-to's steps fade at the bottom, so it reads as scrollable. */
-@media (max-height: 640px) {
-  #intro > .steps {
-    padding-bottom: var(--space-7);
-    mask-image: linear-gradient(to bottom, #000 calc(100% - var(--space-7)), transparent);
-  }
-}
-
-/* Short phones: offers left shrinks to its pips and sits on the ground at the
-   bottom corner, so it never covers the nook in the middle of the world. */
-@media (max-height: 640px) and (max-width: 600px) {
-  .scene-window .hud {
-    align-self: end;
-    gap: var(--space-3);
-    margin: var(--space-2);
-    padding: var(--space-1) var(--space-3);
+@media not all and (min-width: 640px) and (min-aspect-ratio: 1/1) {
+  .shell {
+    --pad: var(--space-5);
+    --gap: var(--space-5);
+    --stage-height: clamp(220px, 40dvh, 460px);
   }
 
-  .scene-window .hud-label {
+  /* While playing, the screen fits the window: the scene takes the room the
+     tray leaves, never less than its minimum, and the tray scrolls inside
+     itself if it ever has more than fits (tips opened on a short screen). */
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) {
+    height: 100dvh;
+    min-height: 0;
+  }
+
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .stage {
+    flex: 1 1 0;
+    min-height: min-content;
+  }
+
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .board {
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) #panel-play {
+    min-height: 0;
+    overflow-y: auto;
+    background: var(--scroll-shade);
+    scrollbar-width: thin;
+  }
+
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .scene-frame {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: clamp(180px, 34dvh, 420px);
+  }
+
+  /* On a short screen the tray may scroll: the dish and Offer stay pinned
+     at its bottom edge, so Offer is always one tap away. */
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .dish-row {
+    position: sticky;
+    bottom: calc(-1 * var(--space-5));
+    z-index: 1;
+    margin-inline: calc(-1 * var(--space-5));
+    padding: var(--space-3) var(--space-5) var(--space-5);
+    background: var(--color-paper);
+  }
+
+  /* The badge and your offers share the scene's top: the badge keeps to its
+     short tag and the pips (they read "Offers left" aloud). */
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .stage .hud .twist-full {
+    display: none;
+  }
+
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .stage .hud .twist-tag {
+    display: inline;
+  }
+
+  /* The badge keeps to the left, with your offers under it, so the box never
+     has to share a row with it. */
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .scene-frame .hud {
+    right: auto;
+    left: var(--space-5);
+  }
+
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .stage .hud-label {
     position: absolute;
     width: 1px;
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
-    white-space: nowrap;
   }
-}
 
-/* The smallest phones: the wordmark gives way so the place name fits whole. */
-@media (max-width: 340px) {
-  .scene-window .window-title {
-    letter-spacing: 0;
+  /* The tabs stay in view while the result or Home scrolls, so a new
+     friend's "+1" on Home is always on screen. */
+  .board .tabs {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+
+  /* A compact board, so the scene keeps its room. */
+  .tile {
+    padding: var(--space-2) 0 var(--space-1);
+  }
+
+  .tile canvas {
+    max-width: 32px;
+  }
+
+  .dish-row,
+  .tips {
+    margin-top: var(--space-4);
+  }
+
+  .tips > summary {
+    min-height: var(--tap-target);
+  }
+
+  .board .tab,
+  .board .tab[aria-selected='true'] {
+    padding-block: var(--space-3);
+  }
+
+  .field-note {
+    margin-bottom: var(--space-4);
+  }
+
+  /* The status under the scene: the same words, set a little tighter. */
+  .status {
+    padding: var(--space-4) var(--space-5);
+    min-height: 0;
     font-size: var(--text-sm);
+    line-height: 1.35;
   }
 
-  .scene-window .window-titlebar {
-    gap: var(--space-1);
-    padding-inline: var(--space-2);
+  /* Once the first marks are in the history, the legend has done its job. */
+  .shell:has(#history:not(:empty)) #legend {
+    display: none;
+  }
+
+  .panel {
+    padding: var(--space-5);
+  }
+
+  .basket {
+    gap: var(--space-2);
+  }
+
+  /* Once the day is done, the stage steps back a little for the card. */
+  .shell:has(#result:not([hidden])) {
+    --stage-height: clamp(200px, 34dvh, 360px);
+  }
+
+  /* Home has its own scene (the yard), so today's stage steps aside. */
+  .shell:has(#panel-journal:not([hidden])) .stage {
+    display: none;
   }
 }
 
-/* Wild Saturday: 8 lures. Wide screens fit them in one row; phones get a
-   tidy 4 + 4. */
-.basket.is-eight {
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-}
+/* Small phones: the eight lures wrap 4 + 4, and the stage gives a little. */
+@media (max-width: 389px) {
+  .shell {
+    --pad: var(--space-5);
+    --gap: var(--space-5);
+  }
 
-/* The torn-out field note: a ragged bottom edge and no hint. */
-.field-note.is-torn {
-  color: var(--color-ink-soft);
-  background: var(--color-paper);
-  clip-path: polygon(0 0, 100% 0, 100% 82%, 94% 100%, 86% 84%, 76% 100%, 66% 86%, 55% 100%, 44% 84%, 33% 100%, 22% 86%, 12% 100%, 4% 84%, 0 92%);
-  padding-bottom: var(--space-3);
-}
-
-@media (max-width: 599px) {
-  .basket.is-eight {
+  .basket {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-}
 
-/* Eight tiles in one toolbar row: "Pinecone" needs the label a touch smaller. */
-@media (min-width: 600px) {
-  @container (max-width: 480px) {
-    .basket.is-eight .tile {
-      font-size: 10px;
-      letter-spacing: -0.06em;
-    }
+  .panel {
+    padding: var(--space-6) var(--space-5);
   }
 }
 
-/* Short phones: a slimmer field note, so the basket and dish come up sooner. */
-@media (max-height: 640px) and (max-width: 600px) {
-  .field-note {
-    margin-bottom: var(--space-3);
-    padding: var(--space-1) var(--space-3);
+@media (max-width: 430px) {
+  .stage .window-titlebar {
+    gap: var(--space-2);
+    padding-inline: var(--space-3);
+  }
+
+  .stage .window-title {
+    padding: 0 var(--space-2);
+    font-size: var(--text-md);
+    letter-spacing: 1px;
+  }
+
+  .stage .window-meta {
+    padding: 0 var(--space-2);
     font-size: var(--text-xs);
   }
 }
 
-/* Phones: two comments are enough to show the thread is alive; the rest is
-   a tap away on Reddit. Keeps the result from becoming a wall. */
-@media (max-width: 859px) {
-  .quotes > li:nth-child(n + 3) {
+@media (max-width: 360px) {
+  .stage .hud .twist-full {
     display: none;
   }
+
+  .stage .hud .twist-tag {
+    display: inline;
+  }
+}
+
+/* Short phones: the stage and status give way so the basket starts on screen. */
+@media (max-height: 700px) and (max-width: 639px) {
+  .shell {
+    --stage-height: clamp(200px, 40dvh, 400px);
+    --pad: var(--space-4);
+    --gap: var(--space-4);
+  }
+
+  /* Reddit's expanded post on a phone is short (about 620px): the scene
+     gives up some height so the whole board, tips included, fits on
+     screen without scrolling. */
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .scene-frame {
+    min-height: 26dvh;
+  }
+
+  /* Making an offer fits one screen: the legend steps out while you play
+     (the welcome and the coach teach the marks), the lure tiles tighten but
+     stay a comfortable tap, and the tray's padding gives a little. */
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) #legend {
+    display: none;
+  }
+
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) #panel-play {
+    padding-block: var(--space-4) var(--space-3);
+  }
+
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) {
+    --gap: var(--space-4);
+  }
+
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .tile {
+    height: 44px;
+    min-height: 44px;
+    gap: 0;
+    padding-block: 0;
+  }
+
+  /* The title bar, tabs and the status line give a few pixels each, so a
+     two-line coach message still leaves every lure and Offer on screen. */
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .window-titlebar {
+    padding-block: 0;
+  }
+
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .stage .status {
+    padding-block: var(--space-2);
+    line-height: 1.3;
+  }
+
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .tile canvas {
+    max-width: 24px;
+  }
+
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .tile > span:not(.tile-order, .tile-known) {
+    line-height: 1.15;
+  }
+
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .dish .slot,
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) #offer-button {
+    height: 44px;
+    min-height: 44px;
+  }
+
+  /* Pinned flush with the tray's smaller bottom padding, so Offer is never clipped. */
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .dish-row {
+    bottom: calc(-1 * var(--space-3));
+    margin-top: var(--space-2);
+    padding-block: var(--space-2);
+  }
+
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .board .tab {
+    padding-block: var(--space-1);
+  }
+
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .scene-bar {
+    padding-block: var(--space-1);
+  }
+
+  .field-note .field-note-label {
+    display: inline;
+    margin: 0 var(--space-2) 0 0;
+  }
+
+  .tile {
+    padding-block: var(--space-1);
+  }
+
+  .tile canvas {
+    max-width: 28px;
+  }
+
+  #play-area .legend-line {
+    margin-top: var(--space-3);
+  }
+
+  .tips {
+    margin-top: var(--space-4);
+  }
+
+  .tips > summary {
+    min-height: var(--tap-target);
+  }
+
+  #panel-play {
+    padding-bottom: var(--space-2);
+  }
+
+  .panel {
+    padding: var(--space-5) var(--space-4);
+  }
+
+  .field-note {
+    margin-bottom: var(--space-4);
+  }
+
+  .dish-row {
+    margin-top: var(--space-4);
+  }
+
+  .status {
+    padding: var(--space-3) var(--space-5);
+    min-height: 0;
+    font-size: var(--text-sm);
+  }
+
+  .stage .hud-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  #intro .steps {
+    gap: var(--space-3);
+    padding-top: var(--space-4);
+  }
+
+  #intro .steps {
+    column-gap: var(--space-3);
+  }
+
+  #intro .steps li {
+    gap: var(--space-3);
+    font-size: var(--text-sm);
+  }
+
+  .intro-footer {
+    padding: var(--space-3) var(--space-5) var(--space-4);
+  }
+
+  .intro-footer .modal-cta {
+    flex: 1;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Wide windows (the desktop modal and fullscreen): side by side. Any
+   window at least as wide as it is tall, so Reddit's short desktop modal
+   gets this too.                                                       */
+/* ------------------------------------------------------------------ */
+
+@media (min-width: 640px) and (min-aspect-ratio: 1/1) {
+  /* Home open: the stage shows your yard, big enough to decorate. */
+  .stage.is-home .scene-frame,
+  .stage.is-home .status {
+    display: none;
+  }
+
+  /* The yard sits on its own meadow, so the window reads as one place,
+     like the day's scene; the caption becomes the stage's status line. */
+  .stage.is-home .home-stage {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    background: var(--home-ground);
+  }
+
+  .stage.is-home .yard {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    min-height: 0;
+    border: 0;
+    box-shadow: none;
+  }
+
+  /* The yard fills the window whatever its shape; the meadow carries on
+     around it (home.ts reads --home-fit). */
+  .stage.is-home #home {
+    --home-fit: fill;
+    height: 100%;
+    aspect-ratio: auto;
+  }
+
+  .stage.is-home .yard-row {
+    margin: 0;
+    padding: var(--space-4) var(--space-6);
+    background: var(--color-paper);
+    border-top: var(--border);
+  }
+
+  .stage.is-home .yard-arrange {
+    top: var(--space-5);
+    right: var(--space-5);
+  }
+
+  .stage.is-home ~ .board .segments {
+    margin-top: 0;
+  }
+
+  .shell {
+    --pad: var(--space-7);
+    --gap: var(--space-7);
+    max-width: 1480px;
+    height: 100dvh;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(320px, 1fr);
+  }
+
+  .stage .scene-frame {
+    flex: 1;
+    height: auto;
+  }
+
+  /* A tall stage already frames the nook closely; no extra zoom. */
+  #scene {
+    --scene-zoom: 1;
+  }
+
+  .board {
+    overflow: hidden;
+  }
+
+  .board .panel {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--space-7);
+    /* A soft shade at the bottom while more is below (components.css). */
+    background: var(--scroll-shade);
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-paper-line) transparent;
+  }
+
+  /* The wide layout scrolls inside the board, not the page. */
+  .page-more {
+    display: none;
+  }
+
+  .stage .status {
+    min-height: calc(2 * 1.4em + 2 * var(--space-5));
+  }
+
+  /* A one-line status sits in the middle of its strip, like the coach. */
+  .stage .status:not(.status-coach) {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  .atlas {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* The board is narrow and tall: bigger lure tiles, four to a row. */
+  .basket {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+}
+
+/* Short wide windows (Reddit's desktop modal): tighter frame. */
+@media (min-width: 640px) and (min-aspect-ratio: 1/1) and (max-height: 760px) {
+  .shell {
+    --pad: var(--space-6);
+    --gap: var(--space-6);
+  }
+
+  .board .panel {
+    padding: var(--space-6);
+  }
+}
+
+/* The smallest desktop post (about 720 x 560): while you play, the status
+   keeps to one line, the legend steps out (the welcome and the marks in
+   each cell teach it), and the scene keeps at least 26% of the window, so
+   the whole dock, tips included, fits without cutting anything. */
+@media (min-width: 640px) and (min-aspect-ratio: 1/1) and (max-height: 620px) {
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .stage .status {
+    flex: none;
+    min-height: 0;
+    padding-block: var(--space-3);
+  }
+
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .scene-frame {
+    min-height: 26dvh;
+  }
+
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) #legend {
+    display: none;
+  }
+
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .board .panel {
+    padding-block: var(--space-5);
+  }
+}
+
+@media (min-width: 1200px) {
+  .shell {
+    grid-template-columns: minmax(0, 1.6fr) minmax(420px, 1fr);
+  }
+}
+
+/* Wide windows while you play: the scene across the window and the tray
+   docked under it, lures on the left and the clue and dish on the right,
+   like a game's hotbar. Home and the result keep the two side by side. */
+@media (min-width: 640px) and (min-aspect-ratio: 1/1) {
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) {
+    max-width: 1240px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  /* The dock never takes more than about half the window: with tips open
+     it scrolls inside itself and the scene keeps its room. */
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .board {
+    max-height: 52dvh;
+  }
+
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .board .panel {
+    flex: 0 1 auto;
+    padding: var(--space-6) var(--space-7);
+  }
+
+  #panel-play #play-area {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-areas:
+      'visitor visitor'
+      'basket note'
+      'basket dish'
+      'basket legend'
+      'basket tips';
+    grid-template-rows: auto auto auto auto 1fr;
+    column-gap: var(--space-7);
+    align-items: start;
+  }
+
+  #play-area .visitor-bar {
+    grid-area: visitor;
+  }
+
+  #play-area .field-note {
+    grid-area: note;
+  }
+
+  #play-area .basket {
+    grid-area: basket;
+  }
+
+  #play-area .dish-row {
+    grid-area: dish;
+    margin-top: 0;
+  }
+
+  #play-area .legend-line {
+    grid-area: legend;
+  }
+
+  #play-area .tips {
+    grid-area: tips;
+  }
+
+  /* The tray is short: the lures keep their names, a little tighter. */
+  #play-area .basket {
+    gap: var(--space-3);
+  }
+}
+
+.finish-stat .meter-fill {
+  display: block;
+}
+
+.finish-stat.is-mine .meter-fill {
+  background: var(--accent);
+}
+
+.together-intro + .folds {
+  margin-top: var(--space-2);
+}
+
+/* Welcome friends: the game's, not yours. A dashed edge and a soft stamp. */
+.card-welcome {
+  border-style: dashed;
+  box-shadow: none;
+}
+
+.card-welcome .stamp {
+  color: var(--color-ink-soft);
+  border-color: var(--color-ink-soft);
+}
+
+/* Today's guide: docked above the thumb on phones; on the two-window
+   layout it stands beside what to tap, with a tail pointing at it. */
+.buddy {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 5;
+  padding: 0 var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+  pointer-events: none;
+}
+
+.buddy[hidden] {
+  display: none;
+}
+
+.buddy-card {
+  max-width: 440px;
+  margin: 0 auto;
+  animation: modal-in var(--duration-base) var(--ease-pop);
+}
+
+/* While you play on a phone, the card sits over the scene, clear of the lures and Offer. */
+.buddy[data-dock='top'] {
+  inset: 0 0 auto;
+  padding: calc(var(--space-2) + max(var(--top-room, 0px), env(safe-area-inset-top, 0px))) var(--space-4) 0;
+}
+
+/* Room below the page so the docked card never covers the end of it. */
+body.has-buddy {
+  padding-bottom: var(--buddy-room, 128px);
+}
+
+.buddy .buddy-go {
+  min-height: var(--tap-comfy);
+}
+
+.buddy .buddy-later {
+  width: var(--tap-comfy);
+  height: var(--tap-comfy);
+}
+
+.name-chip {
+  position: relative;
+}
+
+.name-chips.has-pick .name-chip:not(.is-mine) {
+  opacity: 0.6;
+}
+
+.fold {
+  position: relative;
+}
+
+.tomorrow.is-all-done {
+  color: var(--color-ink);
+}
+
+.all-done-leaf {
+  display: inline-block;
+  margin-right: var(--space-3);
+  line-height: 0;
+  vertical-align: -2px;
+}
+
+@media (min-width: 640px) and (min-aspect-ratio: 1/1) {
+  .buddy {
+    inset: 0;
+    padding: 0;
+  }
+
+  body.has-buddy {
+    padding-bottom: 0;
+  }
+
+  .buddy .buddy-go {
+    min-height: var(--tap-target);
+  }
+
+  .buddy .buddy-later {
+    width: var(--tap-target);
+    height: var(--tap-target);
+  }
+
+  .buddy-card {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 300px;
+    margin: 0;
+    /* No slide between spots: a slide would sweep across the target. */
+    transform: translate(var(--x, 0), var(--y, 0));
+  }
+
+  /* No side fits: the scene's corner, so the panel you read stays clear. */
+  .buddy[data-side='dock'] .buddy-card {
+    top: auto;
+    left: var(--dock-left, calc(var(--space-6) + var(--space-4)));
+    bottom: var(--dock-bottom, calc(var(--space-6) + var(--space-4)));
+    transform: none;
+  }
+
+  .buddy-card::before {
+    content: '';
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    background: var(--color-highlight);
+    border: var(--border);
+    transform: rotate(45deg);
+  }
+
+  .buddy[data-side='dock'] .buddy-card::before {
+    display: none;
+  }
+
+  /* Wide: the panel you read never greys out; the ring and the bubble point. */
+  .is-dimming {
+    box-shadow: none;
+  }
+
+  .buddy[data-side='right'] .buddy-card::before {
+    left: -8px;
+    top: var(--tail, 50%);
+    margin-top: -6px;
+    border-top: 0;
+    border-right: 0;
+  }
+
+  .buddy[data-side='left'] .buddy-card::before {
+    right: -8px;
+    top: var(--tail, 50%);
+    margin-top: -6px;
+    border-bottom: 0;
+    border-left: 0;
+  }
+
+  .buddy[data-side='below'] .buddy-card::before {
+    top: -8px;
+    left: var(--tail, 50%);
+    margin-left: -6px;
+    border-right: 0;
+    border-bottom: 0;
+  }
+
+  .buddy[data-side='above'] .buddy-card::before {
+    bottom: -8px;
+    left: var(--tail, 50%);
+    margin-left: -6px;
+    border-top: 0;
+    border-left: 0;
+  }
+}
+
+.status-coach {
+  position: relative;
+  z-index: 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .name-chip.is-stamped .name-votes,
+  .fold-check.is-stamped {
+    animation: none;
+  }
+}
+
+/* One-tap tips: a lure icon, then the sentence. */
+.tip-chip .tip-chip-icon {
+  display: inline-flex;
+  flex: none;
+}
+
+.tip-chip .tip-chip-icon canvas {
+  width: 24px;
+  height: 24px;
+  image-rendering: pixelated;
+}
+
+.tip-chip strong {
+  font-weight: 600;
+}
+
+#note-own {
+  margin-top: calc(-1 * var(--space-2));
+}
+
+#home-caption.is-quiet {
+  visibility: hidden;
+}
+
+/* Home's practice-round card sits right under the yard, not a section away. */
+.visitor-invite.home-visitor {
+  margin: 0 0 var(--space-5);
+}
+
+.home-visitor[hidden] {
+  display: none;
 }

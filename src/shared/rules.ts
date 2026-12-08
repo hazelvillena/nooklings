@@ -1,14 +1,16 @@
+import { createRandom, hashString, shuffled } from './random';
+
 /**
  * Core puzzle rules: the lures, how a nookling reacts to an offer, and the
  * fixed phrases players can leave as field notes. Pure code, shared by the
  * browser and the server.
- */
+*/
 
-/** Every lure in the game. The pinecone only joins the basket on Wild Saturday. */
+/** Every lure in the game: all eight are in the basket every day. */
 export const LURES = ['berry', 'acorn', 'bell', 'feather', 'honey', 'lamp', 'ribbon', 'pinecone'] as const;
 export type Lure = (typeof LURES)[number];
-/** The everyday basket: 7 lures. */
-export const BASKET: readonly Lure[] = LURES.slice(0, 7);
+/** The everyday basket: all 8 lures. */
+export const BASKET: readonly Lure[] = LURES;
 
 export const LURE_LABELS: Record<Lure, string> = {
   berry: 'Berry',
@@ -25,7 +27,7 @@ export const SLOTS = 3;
 /** Offers on a normal day. Twist days change it: see triesFor. */
 export const MAX_TRIES = 5;
 /** The most offers any day can have, for stats that cover every day. */
-export const MOST_TRIES = 6;
+export const MOST_TRIES = 7;
 
 /**
  * How a nookling reacts to one lure in one slot of the dish. "hush" only
@@ -35,36 +37,71 @@ export type Reaction = 'loves' | 'curious' | 'ignores' | 'hush';
 
 /**
  * The weekly rhythm. Most days play the same; two days a week change one
- * rule, so the puzzle isn't solved the same way every day. Both were
- * simulated: a careful player still wins about 9 times in 10.
- *   Sunday Stumper: 4 offers instead of 5 (careful players: 93% by offer 4).
- *   Wednesday Whisper: only hearts show, 6 offers (careful players: 91% by 6).
+ * rule, so the puzzle isn't solved the same way every day. All simulated
+ * with 8 lures and a careful solver (ADR 0025):
+ *   Plain days: 5 offers and a field note (96% win, 3.4 offers on average).
+ *   Sunday Stumper: 4 offers instead of 5 (84%).
+ *   Wednesday Whisper: only hearts show, so 7 offers (98%; with 6 it was 84%).
  *   Four-spot Friday: it wants 4 lures in 4 spots, 5 offers. A careful
  *   solver still wins every time, but there is more to keep track of.
- *   Wild Saturday, the hard one: 8 lures (the pinecone joins) and no field
- *   note, 5 offers. A careful solver wins about 95% of games, most in 4.
+ *   Wild Saturday, the hard one: no field note, 5 offers (95%, 3.7 offers).
  */
 export type Twist = 'none' | 'stumper' | 'whisper' | 'four' | 'wild';
 
 /** `rule` is the full explanation (intro, pinned comment); `short` fits the status line. */
-export const TWISTS: Record<Exclude<Twist, 'none'>, { name: string; tag: string; rule: string; short: string; tries: number }> = {
-  stumper: { name: 'Sunday Stumper', tag: 'Stumper', rule: 'One offer fewer than usual. Make each one count.', short: 'One offer fewer today.', tries: 4 },
-  whisper: { name: 'Wednesday Whisper', tag: 'Whisper', rule: 'It only shows hearts; anything else is a quiet ·. You get one extra offer. Tip: keep the hearts where they are and move one lure at a time.', short: 'Only hearts show today, and you get one extra offer.', tries: 6 },
-  four: { name: 'Four-spot Friday', tag: '4 spots', rule: 'It wants 4 lures today, in 4 spots, so only 3 lures are wrong. Same 5 offers.', short: 'It wants 4 lures today, in 4 spots.', tries: 5 },
-  wild: { name: 'Wild Saturday', tag: 'Wild', rule: 'The hard one. A pinecone joins the basket, so there are 8 lures to choose from, and no field note to lean on. Same 5 offers.', short: '8 lures today, and no field note. The hard one.', tries: 5 },
+export const TWISTS: Record<Exclude<Twist, 'none'>, { name: string; tag: string; rule: string; tip?: string; short: string; tries: number }> = {
+  stumper: { name: 'Sunday Stumper', tag: 'Stumper', rule: 'You get 4 offers instead of 5, so make each one count.', short: 'Only 4 offers today.', tries: 4 },
+  whisper: {
+    name: 'Wednesday Whisper',
+    tag: 'Whisper',
+    rule: 'Only hearts show. Any other lure just gets a quiet dot, so you get 7 offers instead of 5.',
+    tip: 'Keep hearts in place, change one lure at a time.',
+    short: 'Only hearts show. 7 offers.',
+    tries: 7,
+  },
+  four: { name: 'Four-spot Friday', tag: '4 spots', rule: 'It wants 4 lures in 4 spots, so only 3 lures in the basket are wrong. Still 5 offers.', short: '4 spots today.', tries: 5 },
+  wild: { name: 'Wild Saturday', tag: 'Wild', rule: 'The hard one. It left no field note, so the marks are all you have. Still 5 offers.', short: 'No field note today.', tries: 5 },
 };
 
 /** Daily posts (YYYY-MM-DD seeds) get the weekday's twist; practice posts never do. */
 export function twistFor(seed: string): Twist {
-  const date = /^(\d{4}-\d{2}-\d{2})(@[a-z-]+)?$/.exec(seed)?.[1];
+  // Visitors bring a twist of their own: the first Four-spot, the second Whisper.
+  const visitor = visitorNumber(seed);
+  if (visitor) return visitor === 1 ? 'four' : 'whisper';
+  const date = /^(\d{4}-\d{2}-\d{2})(@[a-z-]+)?(~[2-9])?$/.exec(seed)?.[1];
   if (!date) return 'none';
   const weekday = new Date(`${date}T12:00:00Z`).getUTCDay();
   return weekday === 0 ? 'stumper' : weekday === 3 ? 'whisper' : weekday === 5 ? 'four' : weekday === 6 ? 'wild' : 'none';
 }
 
-/** Today's basket: 8 lures on Wild Saturday, the usual 7 otherwise. */
+/**
+ * Visitors: two passing nooklings a day, met after today's round, just for
+ * fun (ADR 0038). Their seeds are `visitor-<date>-<n>`.
+ */
+export const VISITORS_PER_DAY = 2;
+
+export function visitorSeed(date: string, visitor: number): string {
+  return `visitor-${date}-${visitor}`;
+}
+
+/** 1 or 2 for a visitor's seed, else undefined. */
+export function visitorNumber(seed: string): number | undefined {
+  const match = /^visitor-\d{4}-\d{2}-\d{2}-([12])$/.exec(seed);
+  return match ? Number(match[1]) : undefined;
+}
+
+/** The date a visitor's seed belongs to. */
+export function visitorDate(seed: string): string | undefined {
+  return /^visitor-(\d{4}-\d{2}-\d{2})-[12]$/.exec(seed)?.[1];
+}
+
+/**
+ * Today's basket: the same 8 lures every day, in a new order each day, so
+ * the basket is read fresh instead of tapped from memory. The order is the
+ * same for everyone and stays put all day (keys 1-8 follow it).
+ */
 export function luresFor(seed: string): readonly Lure[] {
-  return twistFor(seed) === 'wild' ? LURES : BASKET;
+  return shuffled(createRandom(hashString(`basket:${seed}`)), BASKET);
 }
 
 /** True when every lure in the offer is in today's basket. */
@@ -78,7 +115,7 @@ export function slotsFor(seed: string): number {
   return twistFor(seed) === 'four' ? 4 : SLOTS;
 }
 
-/** Tips unlock this many offers in, leaving 2 offers to use them (2 on Sundays, 4 on Whisper days). */
+/** Tips unlock this many offers in, leaving 2 offers to use them (after the 2nd on Sundays, the 5th on Whisper days). */
 export function tipsUnlockAfter(seed: string): number {
   return triesFor(seed) - 2;
 }
@@ -124,14 +161,19 @@ export function evaluateOffer(offer: Lure[], answer: Lure[], twist: Twist = 'non
   return { offer, reactions, befriended: reactions.every((reaction) => reaction === 'loves') };
 }
 
+/**
+ * Tips nudge, never solve: wanted lures are named only by their kind
+ * ("something sweet"), and no tip names a spot. Templates keep their index,
+ * since drafts store it; {kind} still needs a lure, which backs the tip.
+ */
 export const NOTE_TEMPLATES = [
-  'It perked up at the {lure}.',
-  "Don't bother with the {lure}.",
-  'The {lure} goes {slot}.',
-  'It sniffed the {lure}, but not there.',
+  'It likes {kind} things.',
+  "It didn't care for the {lure}.",
+  'It really loves {kind} things.',
+  'Something {kind} caught its eye.',
   'Be patient. It is shy.',
-  'Start with something sweet.',
-  'It loves shiny things.',
+  'Read the field note first.',
+  'Watch how it reacts to each lure.',
 ] as const;
 
 export const NOTE_SLOTS = ['first', 'in the middle', 'last'] as const;
@@ -145,7 +187,8 @@ export function noteSlots(slots = SLOTS): readonly string[] {
 export type NoteDraft = { template: number; lure?: Lure; slot?: number };
 
 export function templateNeedsLure(template: number): boolean {
-  return (NOTE_TEMPLATES[template] ?? '').includes('{lure}');
+  const text: string = NOTE_TEMPLATES[template] ?? '';
+  return text.includes('{lure}') || text.includes('{kind}');
 }
 
 export function templateNeedsSlot(template: number): boolean {
@@ -166,12 +209,53 @@ export function noteIsBacked(draft: NoteDraft, rows: readonly OfferResult[]): bo
     case 1:
       return saw((_, __, reaction) => reaction === 'ignores');
     case 2:
-      return saw((_, slot, reaction) => slot === draft.slot && reaction === 'loves');
+      return saw((_, __, reaction) => reaction === 'loves');
     case 3:
       return saw((_, __, reaction) => reaction === 'curious');
     default:
       return true;
   }
+}
+
+/**
+ * Ready-made tips for one tap: the most useful honest things this player can
+ * say, from their own offers. Sure bets first, then wanted-but-moved lures,
+ * then lures it ignored, one of each before any repeats so the wording
+ * varies; one tip per lure, newest evidence first, at most three. A player with nothing specific to share gets the gentle fallback.
+ */
+export function tipSuggestions(rows: readonly OfferResult[], slots = SLOTS, limit = 3): NoteDraft[] {
+  const found: NoteDraft[] = [];
+  const used = new Set<Lure>();
+  const newest = [...rows].reverse();
+  const add = (draft: NoteDraft) => {
+    if (draft.lure && used.has(draft.lure)) return;
+    if (!noteIsBacked(draft, rows) || !isValidNote(draft, slots)) return;
+    if (draft.lure) used.add(draft.lure);
+    found.push(draft);
+  };
+  const each = (reaction: Reaction, make: (lure: Lure, slot: number) => NoteDraft) => {
+    for (const row of newest) row.offer.forEach((lure, slot) => row.reactions[slot] === reaction && add(make(lure, slot)));
+  };
+  each('loves', (lure) => ({ template: 2, lure }));
+  each('curious', (lure) => ({ template: 3, lure }));
+  each('ignores', (lure) => ({ template: 1, lure }));
+  if (!found.length) add({ template: 4 });
+  // Vary the wording: one of each kind first (loves, caught its eye, didn't
+  // care), then the rest; a second heart says "It likes" instead of "It really loves".
+  const firsts = found.filter((draft, index) => found.findIndex((other) => other.template === draft.template) === index);
+  const ordered = [...firsts, ...found.filter((draft) => !firsts.includes(draft))];
+  let hearts = 0;
+  const worded = ordered.map((draft) => (draft.template === 2 && hearts++ % 2 === 1 ? { ...draft, template: 0 } : draft));
+  // Two lures of one kind would read the same: keep the first.
+  const said = new Set<string>();
+  return worded
+    .filter((draft) => {
+      const text = renderNote(draft, slots);
+      if (said.has(text)) return false;
+      said.add(text);
+      return true;
+    })
+    .slice(0, limit);
 }
 
 export function isValidNote(value: unknown, slots = SLOTS): value is NoteDraft {
@@ -191,8 +275,9 @@ export function isValidNote(value: unknown, slots = SLOTS): value is NoteDraft {
 }
 
 export function renderNote(note: NoteDraft, slots = SLOTS): string {
-  const template = NOTE_TEMPLATES[note.template] ?? '';
+  const template: string = NOTE_TEMPLATES[note.template] ?? '';
   return template
+    .replace('{kind}', note.lure ? KIND_WORDS[kindOfLure(note.lure)] : '')
     .replace('{lure}', note.lure ? LURE_LABELS[note.lure].toLowerCase() : '')
     .replace('{slot}', note.slot === undefined ? '' : (noteSlots(slots)[note.slot] ?? ''));
 }
@@ -210,9 +295,15 @@ export const LURE_KINDS = {
 } as const satisfies Record<string, readonly Lure[]>;
 
 export type LureKind = keyof typeof LURE_KINDS;
+
+/** Which kind a lure belongs to; the few without one read as "tasty". */
+function kindOfLure(lure: Lure): LureKind | 'other' {
+  for (const [kind, lures] of Object.entries(LURE_KINDS) as [LureKind, readonly Lure[]][]) if (lures.includes(lure)) return kind;
+  return 'other';
+}
 export type Clue = { type: 'fond' | 'never' | 'first' | 'last'; kind: LureKind };
 
-const KIND_WORDS: Record<LureKind, string> = { sweet: 'sweet', shiny: 'shiny', soft: 'soft', nutty: 'nutty' };
+const KIND_WORDS: Record<LureKind | 'other', string> = { sweet: 'sweet', shiny: 'shiny', soft: 'soft', nutty: 'nutty', other: 'woodsy' };
 
 export function clueHolds(clue: Clue, answer: readonly Lure[]): boolean {
   const kinds: readonly Lure[] = LURE_KINDS[clue.kind];

@@ -20,14 +20,20 @@ export function placePicture(entry: PlaceProgress, entries: readonly JournalEntr
   return gridCanvas(buildPostcard(seed, entry.place, hideout, friends), scale, `${entry.place.name}, a postcard`);
 }
 
+/** Three little squares: nooks found here, and how many are left. */
 function nookPips(entry: PlaceProgress): HTMLElement {
-  return h(
-    'ul',
-    { className: 'nooks', attrs: { 'aria-label': `${entry.nooks.length} of ${entry.place.hideouts.length} nooks found` } },
-    entry.place.hideouts.map((nook) =>
-      h('li', { className: `nook${entry.nooks.includes(nook) ? ' is-found' : ''}`, text: NOOK_NAMES[nook] })
-    )
-  );
+  const found = entry.nooks.length;
+  const total = entry.place.hideouts.length;
+  return h('p', { className: 'nooks', attrs: { 'aria-label': `${found} of ${total} nooks found` } }, [
+    h(
+      'span',
+      { className: 'nook-pips', attrs: { 'aria-hidden': 'true' } },
+      entry.place.hideouts.map((nook) =>
+        h('span', { className: `nook${entry.nooks.includes(nook) ? ' is-found' : ''}`, attrs: { title: entry.nooks.includes(nook) ? NOOK_NAMES[nook] : 'Not found yet' } })
+      )
+    ),
+    h('span', { text: found === total ? 'All nooks found' : `${found} of ${total} nooks` }),
+  ]);
 }
 
 export type OpenPlace = (entry: PlaceProgress) => void;
@@ -35,8 +41,10 @@ export type OpenPlace = (entry: PlaceProgress) => void;
 function postcard(entry: PlaceProgress, entries: readonly JournalEntry[], index: number, open?: OpenPlace): HTMLElement {
   const delay = { 'animation-delay': `${index * motion.stagger}ms` };
   if (entry.visits === 0) {
+    // A soft shape of the place: something to look forward to, not a blank.
+    const hint = gridCanvas(buildWorld(entry.place.name, entry.place, entry.place.hideouts[0] ?? 'stump').ground, 1, '');
     return h('div', { className: 'postcard is-locked', style: delay }, [
-      h('div', { className: 'postcard-art', text: '?' }),
+      h('div', { className: 'postcard-art' }, [hint, h('span', { className: 'postcard-lock', text: '?' })]),
       h('span', { className: 'postcard-name', text: 'Not visited yet' }),
     ]);
   }
@@ -50,7 +58,7 @@ function postcard(entry: PlaceProgress, entries: readonly JournalEntry[], index:
       ...(open ? { on: { click: () => open(entry) } } : {}),
     },
     [
-      h('div', { className: 'postcard-art' }, [picture, ...(entry.explored ? [h('span', { className: 'postcard-greeting', text: `Greetings from ${entry.place.name}` })] : [])]),
+      h('div', { className: 'postcard-art' }, [picture]),
       h('span', { className: 'postcard-name', text: entry.place.name }),
       h('span', { className: 'postcard-lore', text: entry.place.lore }),
       nookPips(entry),
