@@ -780,6 +780,10 @@ function renderBasket(): void {
   const ready = Boolean(dish) && !busy && !game.finished && !repeat;
   if (ready && els.offerButton.disabled) replay(els.offerButton, 'is-ready');
   els.offerButton.disabled = !ready;
+  // While an offer is out the label is "...": hold the button's width so it
+  // doesn't shrink to a sliver on 4-spot days and shuffle the dish.
+  if (busy && !els.offerButton.style.minWidth) els.offerButton.style.minWidth = `${els.offerButton.offsetWidth}px`;
+  if (!busy) els.offerButton.style.removeProperty('min-width');
   els.offerButton.textContent = busy ? '...' : repeat ? 'Already tried' : ready ? 'Offer!' : `Pick ${slots() - filledCount()}`;
   els.offerButton.title = repeat ? 'You already offered exactly this. Change one lure or its spot.' : '';
 }
