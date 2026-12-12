@@ -301,7 +301,7 @@ button.window-close:hover {
 }
 
 .mark-loves {
-  background: var(--color-loves);
+  background: var(--color-right);
   color: var(--color-highlight);
 }
 

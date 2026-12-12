@@ -20,7 +20,7 @@
 | Group | Tokens |
 | --- | --- |
 | Color | `--color-ink`, `--color-paper`, `--color-paper-deep`, `--color-paper-line`, `--color-highlight`, `--color-sticky`, `--color-ink-soft` |
-| Feedback | `--color-loves` (coral ♥), `--color-curious` (yellow ?), `--color-ignores` (grey z). The only feedback colors. |
+| Feedback | `--color-right` (green ♥, right spot), `--color-curious` (yellow ?, wrong spot), `--color-ignores` (grey z, not wanted). The only clue colors; `--color-loves` (coral) is for hearts and badges, never a clue (ADR 0044). |
 | Per day | `--place-ground`, `--place-ground-dots`, `--place-hedge`, `--place-hedge-light` (the accent, `--accent-ink` and `--accent-text` are fixed) |
 | Rarity | `--color-rarity-common` (stone), `-uncommon` (green), `-rare` (blue), `-legendary` (gold) |
 | Overlay | `--color-scrim` (dialog backdrop), `--color-sheen` (legendary card shine) |

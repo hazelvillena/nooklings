@@ -503,7 +503,7 @@
 }
 
 .offers-box .history .cell:has(.mark-loves:not(.is-pending)) {
-  background: var(--color-loves);
+  background: var(--color-right);
 }
 
 .offers-box .history .cell:has(.mark-curious:not(.is-pending)) {
@@ -512,6 +512,12 @@
 
 .offers-box .history .cell:has(.mark-ignores:not(.is-pending)) {
   background: var(--color-ignores);
+  border-color: var(--color-ink-soft);
+}
+
+/* Not wanted: the lure fades, so the right and moved ones stand out. */
+.offers-box .history .cell:has(.mark-ignores:not(.is-pending)) canvas {
+  opacity: 0.45;
 }
 
 .offers-box .history .cell:has(.mark-hush:not(.is-pending)) {
@@ -535,9 +541,9 @@
   display: none;
 }
 
-/* The newest offer keeps an outline. */
+/* The newest offer keeps an outline: ink, since red reads as "wrong". */
 .offers-box .history li:last-child {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--color-ink);
   outline-offset: 1px;
 }
 
@@ -3230,107 +3236,157 @@ body.has-buddy {
   display: none;
 }
 
+
 /* ------------------------------------------------------------------ */
-/* Desktop layout prototypes (?desk=a|b|c, preview only). All three put
-   the stage and the board side by side while you play, as before the
-   tray, and make every offer's cells about twice as big.             */
+/* Clues you can read at a glance (ADR 0044).
+   - The strip under the nookling holds every offer, with cells big
+     enough to see the lure: 28 px on phones, 42 px on wide windows.
+   - Colors follow the guess-game habit: green right spot, yellow
+     wrong spot, grey (faded lure) not wanted. Each also keeps its mark.
+   - Your offer is a card of its own: a "Your offer" tab, a yellow
+     ground and "1st 2nd 3rd" spots, so it never hides in the board.  */
 /* ------------------------------------------------------------------ */
+.offers-box {
+  --cell: 28px;
+  --mark: 12px;
+}
+
+.offers-box .history .cell .mark {
+  font-weight: 700;
+}
+
+.scene-bar.has-offers {
+  min-height: calc(var(--cell, 28px) + 2 * var(--space-3));
+  padding: var(--space-3) var(--space-4);
+  gap: var(--space-3) var(--space-5);
+}
+
+.offers-box .history .try {
+  width: auto;
+  min-width: 8px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+/* Your offer: a card with its own tab, on a yellow ground. */
+#play-area .dish-row {
+  position: relative;
+  padding: var(--space-5) var(--space-4) var(--space-4);
+  background: var(--color-sticky);
+  border: var(--border);
+  box-shadow: var(--shadow-sm);
+}
+
+#play-area .dish-row::before {
+  content: 'Your offer';
+  position: absolute;
+  top: -0.75em;
+  left: var(--space-4);
+  padding: 0 var(--space-2);
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  color: var(--color-highlight);
+  background: var(--color-ink);
+}
+
+#play-area .dish .slot {
+  background: var(--color-highlight);
+  border-color: var(--color-ink-soft);
+  color: var(--color-ink);
+}
+
+/* The spot your next pick lands in: an ink dashed edge that breathes. */
+#play-area .dish .slot.is-next {
+  border: 3px dashed var(--color-ink);
+  background: var(--color-card);
+}
+
+#play-area .dish .slot.is-filled {
+  border-color: var(--color-ink);
+  background: var(--color-card);
+}
+
+/* Offer waits quietly until the dish is full, then is the loudest thing. */
+#play-area #offer-button:disabled {
+  color: var(--color-ink);
+  background: transparent;
+  border-style: dashed;
+  box-shadow: none;
+  opacity: 1;
+}
+
+/* Phones: the pinned dish keeps its card look and sits on the tray's edge. */
+@media not all and (min-width: 640px) and (min-aspect-ratio: 1/1) {
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) #play-area .dish-row {
+    margin: var(--space-5) 0 0;
+    padding: var(--space-4) var(--space-3) var(--space-3);
+    background: var(--color-sticky);
+  }
+}
+
+/* Wide windows: the stage and the board side by side again while you
+   play, the strip under the nookling with big cells. */
 @media (min-width: 640px) and (min-aspect-ratio: 1/1) {
-  html[data-desk] .shell:has(#panel-play:not([hidden])):has(#result[hidden]) {
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) {
     max-width: 1480px;
     grid-template-columns: minmax(0, 1.45fr) minmax(330px, 1fr);
     grid-template-rows: minmax(0, 1fr);
   }
 
-  html[data-desk] .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .board {
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .board {
     max-height: none;
   }
 
-  html[data-desk] .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .board .panel {
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .board .panel {
     flex: 1;
     padding: var(--space-6);
   }
 
-  html[data-desk] #panel-play #play-area {
+  #panel-play #play-area {
     display: flex;
     flex-direction: column;
     align-items: stretch;
   }
 
-  html[data-desk] #play-area > * {
+  #play-area > * {
     width: 100%;
     box-sizing: border-box;
   }
 
-  html[data-desk] #play-area .basket {
-    order: 0;
+  #play-area .dish-row {
+    margin-top: var(--space-7);
   }
 
-  html[data-desk] #play-area .dish-row {
-    margin-top: var(--space-5);
-  }
-
-  html[data-desk] .offers-box {
+  .offers-box {
     --cell: 42px;
     --mark: 17px;
   }
 
-  html[data-desk] .offers-box .history {
-    gap: var(--space-3) var(--space-5);
-  }
-
-  html[data-desk] .offers-box .history li {
+  .offers-box .history li {
     gap: 3px;
   }
 
-  html[data-desk] .offers-box .history .try {
-    width: 18px;
+  .offers-box .history .try {
+    min-width: 14px;
     font-size: var(--text-md);
-    font-family: var(--font-display);
   }
 
-  html[data-desk] .offers-box .history .cell {
+  .offers-box .history .cell {
     border-width: 2px;
   }
 
-  html[data-desk] .offers-box .history .cell .mark {
+  .offers-box .history .cell .mark {
     top: -2px;
     right: -2px;
   }
 
-  html[data-desk] .offers-box .history li:last-child {
+  .offers-box .history li:last-child {
     outline-width: 3px;
     outline-offset: 2px;
   }
 
-  /* A: your offers are a list on the board, right under the dish. */
-  html[data-desk='a'] #play-area .offers-box {
-    --cell: 48px;
-    --mark: 19px;
-    position: static;
-    order: 2;
-    margin-top: var(--space-5);
-    padding: var(--space-4) var(--space-5);
-    max-width: none;
-    box-shadow: none;
-    background: var(--color-highlight);
-  }
-
-  html[data-desk='a'] #play-area .offers-box::before {
-    content: 'Your offers';
-    font-family: var(--font-display);
-    font-size: var(--text-xs);
-    color: var(--color-ink-soft);
-    margin-bottom: var(--space-2);
-  }
-
-  html[data-desk='a'] #play-area .dish-row { order: 1; }
-  html[data-desk='a'] #play-area .legend-line { order: 3; }
-  html[data-desk='a'] #play-area .tips { order: 4; }
-
-  /* B: your offers in a strip under the nookling, on the stage. */
-  html[data-desk='b'] .scene-bar.has-offers {
-    min-height: calc(42px + 2 * var(--space-4));
+  .scene-bar.has-offers {
     padding: var(--space-4) var(--space-5);
     gap: var(--space-4) var(--space-6);
   }

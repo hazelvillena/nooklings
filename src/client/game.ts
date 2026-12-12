@@ -724,6 +724,9 @@ function updateTile(button: HTMLButtonElement, lure: Lure): void {
   button.disabled = game.finished || busy;
 }
 
+/** Empty spots say their place in the order, so "order matters" reads at a glance. */
+const SPOT_NAMES = ['1st', '2nd', '3rd', '4th'];
+
 function dishSlot(index: number): HTMLButtonElement {
   return h('button', {
     className: 'slot',
@@ -750,7 +753,7 @@ function updateSlot(slot: HTMLButtonElement, index: number): void {
   const shown = `${lure ?? ''}${isKept ? ':kept' : ''}`;
   if (slot.dataset.shown !== shown || !slot.firstChild) {
     slot.dataset.shown = shown;
-    slot.replaceChildren(lure ? gridCanvas(lureGrid(lure), 3, LURE_LABELS[lure]) : String(index + 1));
+    slot.replaceChildren(lure ? gridCanvas(lureGrid(lure), 3, LURE_LABELS[lure]) : SPOT_NAMES[index] ?? String(index + 1));
     if (isKept) slot.append(h('span', { className: 'slot-kept mark mark-loves', text: '♥', attrs: { 'aria-hidden': 'true' } }));
   }
   slot.disabled = !lure || busy;
@@ -827,32 +830,19 @@ function nookOnScreen(): Box | undefined {
 }
 
 /**
- * Every offer stays in view, each a small row read left to right like the
- * dish (ADR 0043). Measured, never guessed, against the nook (the hole, its
- * rim, the nookling fully out and its bubble):
- * - the badge stays in the scene if it clears the nook, else it moves to the
- *   bar under the scene;
- * - on a wide scene the rows sit in a corner box: top left (under the badge
- *   if they'd touch), then top right, in 1 then 2 columns, until it clears
- *   the nook and stays inside the scene;
- * - otherwise they move to the bar, wrapping as many rows to a line as fit.
- *   The badge takes the first line's last slot when that adds no line, else
- *   it sits at the end of the status line.
- * Before the first offer a hidden stand-in row asks the same question, so
- * nothing moves house after the first offer. Runs on every new row and
+ * Every offer stays in view, each a row read left to right like the dish,
+ * in a strip right under the nookling (ADR 0044): never on top of the
+ * scene, so its cells can be big. The badge stays on the scene if it clears
+ * the nook (measured against the hole, its rim, the nookling fully out and
+ * its bubble), else it takes the strip's first free slot or the end of the
+ * status line. Before the first offer a hidden stand-in row keeps one line,
+ * so nothing moves after the first offer. Runs on every new row and
  * whenever the scene changes size.
  */
-/** A wide scene keeps your offers in its corner; a phone's goes under it. */
-const CORNER_MIN_WIDTH = 600;
 /** Rows in the bar and the box sit this far apart (px). */
 const ROW_GAP = 8;
 
-/** Prototype (preview only): ?desk=a|b|c picks a wide-window layout to compare. */
-const DESK = new URLSearchParams(window.location.search).get('desk') ?? '';
-if (DESK) document.documentElement.dataset.desk = DESK;
-const wideWindow = window.matchMedia('(min-width: 640px) and (min-aspect-ratio: 1/1)');
-
-/** One cell's size (px), from the CSS: small on phones, big on the wide layouts. */
+/** One cell's size (px), from the CSS (bigger on wide windows). */
 const cellSize = (): number => parseFloat(getComputedStyle(offersBox).getPropertyValue('--cell')) || 22;
 /** One row's width: the number, then a cell per spot, 2 px apart. */
 const rowWidth = (spots: number): number => {
@@ -867,27 +857,10 @@ function fitOffers(): void {
   hud.style.removeProperty('top');
   hud.style.removeProperty('grid-column');
   els.status.style.removeProperty('padding-right');
-  // Prototype A: on wide windows your offers are a list on the board, under the dish.
-  if (DESK === 'a' && wideWindow.matches) {
-    sceneBar.hidden = true;
-    if (hud.parentElement !== sceneFrame) sceneFrame.prepend(hud);
-    $('#play-area .dish-row').after(offersBox);
-    offersBox.hidden = rows.length === 0;
-    els.history.style.setProperty('--cols', '1');
-    offersBox.style.setProperty('--row-w', `${rowWidth(slots())}px`);
-    const nookA = nookOnScreen();
-    const badgeA = hud.getBoundingClientRect();
-    if (nookA && badgeA.width && !apart(badgeA, nookA, room)) placeByStatus();
-    return;
-  }
-  // Start from the corner: the scene is biggest without the bar.
   sceneBar.hidden = true;
   sceneBar.classList.remove('has-offers');
   if (hud.parentElement !== sceneFrame) sceneFrame.prepend(hud);
   if (offersBox.parentElement !== sceneFrame) sceneFrame.append(offersBox);
-  offersBox.style.removeProperty('top');
-  offersBox.classList.remove('is-right');
-  els.history.style.setProperty('--cols', '1');
   offersBox.hidden = rows.length === 0;
   let frame = sceneFrame.getBoundingClientRect();
   let nook = nookOnScreen();
@@ -922,43 +895,7 @@ function fitOffers(): void {
   }
   const count = probe ? 1 : rows.length;
 
-  // The corner: left (under the badge if they'd touch), then right; 1, then 2 columns.
-  let inCorner = false;
-  if (frame.width >= CORNER_MIN_WIDTH && !(DESK === 'b' && wideWindow.matches)) {
-    const badgeNow = hud.getBoundingClientRect();
-    corner: for (const cols of [1, 2]) {
-      els.history.style.setProperty('--cols', String(Math.min(cols, count)));
-      for (const right of [false, true]) {
-        offersBox.classList.toggle('is-right', right);
-        offersBox.style.removeProperty('top');
-        const box = offersBox.getBoundingClientRect();
-        if (!badgeInBar && badgeNow.width && !apart(badgeNow, box, room / 2)) offersBox.style.top = `${Math.round(badgeNow.bottom - frame.top + room / 2)}px`;
-        const placed = offersBox.getBoundingClientRect();
-        if (clearOf(placed) && placed.right + room <= frame.right && (badgeInBar || !badgeNow.width || apart(badgeNow, placed, room / 2))) {
-          inCorner = true;
-          break corner;
-        }
-      }
-      if (count < 2) break;
-    }
-  }
-  if (inCorner) {
-    if (probe) {
-      probe.remove();
-      offersBox.hidden = true;
-    }
-    // A badge that can't stay in the scene joins the status line, rather than a bar of its own.
-    if (badgeInBar && !placeByStatus()) {
-      sceneBar.append(hud);
-      sceneBar.hidden = false;
-    } else sceneBar.hidden = true;
-    return;
-  }
-
-  // The bar: every row, wrapped.
-  offersBox.classList.remove('is-right');
-  offersBox.style.removeProperty('top');
-  els.history.style.setProperty('--cols', '1');
+  // The strip: every row, wrapped.
   sceneBar.classList.add('has-offers');
   sceneBar.prepend(offersBox);
   showBar();
@@ -1007,7 +944,6 @@ function placeByStatus(): boolean {
 }
 
 new ResizeObserver(() => fitOffers()).observe(sceneFrame);
-wideWindow.addEventListener('change', () => fitOffers());
 
 /**
  * On a phone the page itself scrolls: while more is below, a soft shade sits

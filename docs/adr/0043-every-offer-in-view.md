@@ -1,6 +1,6 @@
 # 0043. Every offer stays in view
 
-- Status: Accepted
+- Status: Accepted (wide windows and offers changed by 0044)
 - Date: 2026-12-07
 
 ## Context

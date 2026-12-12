@@ -22,6 +22,9 @@
 
   /* Reactions: the game's only "feedback colors". */
   --color-loves: #ff5a5f;
+  /* Right lure, right spot: green, as in other guess games. Red reads as
+     "wrong", so it never marks a right answer (ADR 0044). */
+  --color-right: #3f9a4b;
   --color-curious: #ffd23f;
   --color-ignores: #cfc6ae;
 
