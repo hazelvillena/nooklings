@@ -434,6 +434,8 @@
 /* Your offers, in the scene's top-left corner. game.ts measures it: below
    the badge if they'd touch, older rows folded until it clears the nook. */
 .offers-box {
+  --cell: 22px;
+  --mark: 8px;
   position: absolute;
   top: var(--space-5);
   left: var(--space-5);
@@ -488,16 +490,16 @@
   position: relative;
   flex: none;
   justify-content: center;
-  width: 22px;
-  height: 22px;
+  width: var(--cell);
+  height: var(--cell);
   box-sizing: border-box;
   border: 1px solid var(--color-ink);
   background: var(--color-paper);
 }
 
 .offers-box .history .cell canvas {
-  width: 18px;
-  height: 18px;
+  width: calc(var(--cell) - 4px);
+  height: calc(var(--cell) - 4px);
 }
 
 .offers-box .history .cell:has(.mark-loves:not(.is-pending)) {
@@ -520,12 +522,12 @@
   position: absolute;
   top: -1px;
   right: -1px;
-  width: 8px;
-  height: 8px;
+  width: var(--mark);
+  height: var(--mark);
   border: 0;
   background: var(--color-ink);
   color: var(--color-paper);
-  font-size: 7px;
+  font-size: calc(var(--mark) - 1px);
   line-height: 1;
 }
 
@@ -3226,4 +3228,110 @@ body.has-buddy {
 
 .home-visitor[hidden] {
   display: none;
+}
+
+/* ------------------------------------------------------------------ */
+/* Desktop layout prototypes (?desk=a|b|c, preview only). All three put
+   the stage and the board side by side while you play, as before the
+   tray, and make every offer's cells about twice as big.             */
+/* ------------------------------------------------------------------ */
+@media (min-width: 640px) and (min-aspect-ratio: 1/1) {
+  html[data-desk] .shell:has(#panel-play:not([hidden])):has(#result[hidden]) {
+    max-width: 1480px;
+    grid-template-columns: minmax(0, 1.45fr) minmax(330px, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  html[data-desk] .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .board {
+    max-height: none;
+  }
+
+  html[data-desk] .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .board .panel {
+    flex: 1;
+    padding: var(--space-6);
+  }
+
+  html[data-desk] #panel-play #play-area {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  html[data-desk] #play-area > * {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  html[data-desk] #play-area .basket {
+    order: 0;
+  }
+
+  html[data-desk] #play-area .dish-row {
+    margin-top: var(--space-5);
+  }
+
+  html[data-desk] .offers-box {
+    --cell: 42px;
+    --mark: 17px;
+  }
+
+  html[data-desk] .offers-box .history {
+    gap: var(--space-3) var(--space-5);
+  }
+
+  html[data-desk] .offers-box .history li {
+    gap: 3px;
+  }
+
+  html[data-desk] .offers-box .history .try {
+    width: 18px;
+    font-size: var(--text-md);
+    font-family: var(--font-display);
+  }
+
+  html[data-desk] .offers-box .history .cell {
+    border-width: 2px;
+  }
+
+  html[data-desk] .offers-box .history .cell .mark {
+    top: -2px;
+    right: -2px;
+  }
+
+  html[data-desk] .offers-box .history li:last-child {
+    outline-width: 3px;
+    outline-offset: 2px;
+  }
+
+  /* A: your offers are a list on the board, right under the dish. */
+  html[data-desk='a'] #play-area .offers-box {
+    --cell: 48px;
+    --mark: 19px;
+    position: static;
+    order: 2;
+    margin-top: var(--space-5);
+    padding: var(--space-4) var(--space-5);
+    max-width: none;
+    box-shadow: none;
+    background: var(--color-highlight);
+  }
+
+  html[data-desk='a'] #play-area .offers-box::before {
+    content: 'Your offers';
+    font-family: var(--font-display);
+    font-size: var(--text-xs);
+    color: var(--color-ink-soft);
+    margin-bottom: var(--space-2);
+  }
+
+  html[data-desk='a'] #play-area .dish-row { order: 1; }
+  html[data-desk='a'] #play-area .legend-line { order: 3; }
+  html[data-desk='a'] #play-area .tips { order: 4; }
+
+  /* B: your offers in a strip under the nookling, on the stage. */
+  html[data-desk='b'] .scene-bar.has-offers {
+    min-height: calc(42px + 2 * var(--space-4));
+    padding: var(--space-4) var(--space-5);
+    gap: var(--space-4) var(--space-6);
+  }
 }

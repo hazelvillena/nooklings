@@ -847,8 +847,18 @@ const CORNER_MIN_WIDTH = 600;
 /** Rows in the bar and the box sit this far apart (px). */
 const ROW_GAP = 8;
 
-/** One row's width: the number, then a 22 px cell per spot, 2 px apart. */
-const rowWidth = (spots: number): number => 11 + spots * 22 + (spots - 1) * 2;
+/** Prototype (preview only): ?desk=a|b|c picks a wide-window layout to compare. */
+const DESK = new URLSearchParams(window.location.search).get('desk') ?? '';
+if (DESK) document.documentElement.dataset.desk = DESK;
+const wideWindow = window.matchMedia('(min-width: 640px) and (min-aspect-ratio: 1/1)');
+
+/** One cell's size (px), from the CSS: small on phones, big on the wide layouts. */
+const cellSize = (): number => parseFloat(getComputedStyle(offersBox).getPropertyValue('--cell')) || 22;
+/** One row's width: the number, then a cell per spot, 2 px apart. */
+const rowWidth = (spots: number): number => {
+  const cell = cellSize();
+  return Math.round(cell / 2) + spots * cell + (spots - 1) * 2;
+};
 
 function fitOffers(): void {
   const rows = [...els.history.children].filter((row): row is HTMLElement => row instanceof HTMLElement);
@@ -857,6 +867,19 @@ function fitOffers(): void {
   hud.style.removeProperty('top');
   hud.style.removeProperty('grid-column');
   els.status.style.removeProperty('padding-right');
+  // Prototype A: on wide windows your offers are a list on the board, under the dish.
+  if (DESK === 'a' && wideWindow.matches) {
+    sceneBar.hidden = true;
+    if (hud.parentElement !== sceneFrame) sceneFrame.prepend(hud);
+    $('#play-area .dish-row').after(offersBox);
+    offersBox.hidden = rows.length === 0;
+    els.history.style.setProperty('--cols', '1');
+    offersBox.style.setProperty('--row-w', `${rowWidth(slots())}px`);
+    const nookA = nookOnScreen();
+    const badgeA = hud.getBoundingClientRect();
+    if (nookA && badgeA.width && !apart(badgeA, nookA, room)) placeByStatus();
+    return;
+  }
   // Start from the corner: the scene is biggest without the bar.
   sceneBar.hidden = true;
   sceneBar.classList.remove('has-offers');
@@ -901,7 +924,7 @@ function fitOffers(): void {
 
   // The corner: left (under the badge if they'd touch), then right; 1, then 2 columns.
   let inCorner = false;
-  if (frame.width >= CORNER_MIN_WIDTH) {
+  if (frame.width >= CORNER_MIN_WIDTH && !(DESK === 'b' && wideWindow.matches)) {
     const badgeNow = hud.getBoundingClientRect();
     corner: for (const cols of [1, 2]) {
       els.history.style.setProperty('--cols', String(Math.min(cols, count)));
@@ -984,6 +1007,7 @@ function placeByStatus(): boolean {
 }
 
 new ResizeObserver(() => fitOffers()).observe(sceneFrame);
+wideWindow.addEventListener('change', () => fitOffers());
 
 /**
  * On a phone the page itself scrolls: while more is below, a soft shade sits
