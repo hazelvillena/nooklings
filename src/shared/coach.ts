@@ -43,7 +43,7 @@ export function coachDone(facts: CoachFacts): boolean {
 export function twistLine(twist: Twist): string {
   if (twist === 'whisper') return 'Today only: hearts only, no ? marks.';
   if (twist === 'four') return 'Today only: 4 spots.';
-  if (twist === 'wild') return 'Today only: no field note.';
+  if (twist === 'wild') return 'Today only: no hint (field note).';
   if (twist === 'stumper') return 'Today only: 4 offers.';
   return '';
 }

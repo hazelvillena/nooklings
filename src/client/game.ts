@@ -604,7 +604,7 @@ function renderTwist(): void {
   if (twist === 'four') {
     $('#intro-order-title').textContent = 'Offer 4 lures, in order.';
   }
-  if (twist === 'wild') $<HTMLSpanElement>('#intro-hiding').textContent = 'Today it left no field note.';
+  if (twist === 'wild') $<HTMLSpanElement>('#intro-hiding').textContent = "Today there's no field note (the hint about what it likes).";
   if (twist === 'whisper') {
     els.legend.replaceChildren(
       h('span', { className: 'legend-item' }, [h('span', { className: 'mark mark-loves', text: '♥' }), ' right spot']),
@@ -619,11 +619,13 @@ function renderFieldNote(): void {
   const clue = typeof puzzle.clue === 'string' ? puzzle.clue : '';
   // Wild Saturday tears the note out; saying so is part of the challenge.
   const wild = twistFor(puzzle.seed) === 'wild';
-  note.hidden = !clue && !wild;
+  // Wild Saturday has no note at all: the coach and the badge already say so,
+  // and an empty card would only confuse (ADR 0046).
+  note.hidden = !clue;
   note.classList.toggle('is-torn', wild && !clue);
   // Phones show the short form, so the note is always one line (ADR 0045).
-  const full = clue || 'Torn out today. Only the marks can guide you.';
-  const short = clue ? clueShort(clue) : 'Torn out: only the marks today';
+  const full = clue || 'No hint today. Only the marks can guide you.';
+  const short = clue ? clueShort(clue) : 'No hint today: read the marks';
   note.replaceChildren(
     h('span', { className: 'field-note-label' }, [h('span', { className: 'field-note-full', text: 'Field note' }), h('span', { className: 'field-note-short', text: 'Note', attrs: { 'aria-hidden': 'true' } })]),
     ' ',
@@ -838,11 +840,10 @@ function nookOnScreen(): Box | undefined {
 /**
  * Every offer stays in view, each a row read left to right like the dish,
  * in a strip right under the nookling (ADR 0044): never on top of the
- * scene, so its cells can be big. The badge stays on the scene if it clears
- * the nook (measured against the hole, its rim, the nookling fully out and
- * its bubble), else it takes the strip's first free slot or the end of the
- * status line. Before the first offer a hidden stand-in row keeps one line,
- * so nothing moves after the first offer. Runs on every new row and
+ * scene, so its cells can be big. Offers left stays in the scene's corner
+ * (only its pips if the full badge would touch the nook). Before the first
+ * offer there is no strip and no key at all (ADR 0046). Runs on every new
+ * row and
  * whenever the scene changes size.
  */
 /** Rows in the bar and the box sit this far apart (px). */
@@ -914,20 +915,21 @@ function fitOffers(): void {
   sceneBar.style.setProperty('--row-w', width);
   offersBox.style.setProperty('--row-w', width);
   // Showing the bar shrinks the frame and moves the nook: measure again after.
-  const showBar = (): boolean => {
+  const showBar = (): void => {
     sceneBar.hidden = false;
     frame = sceneFrame.getBoundingClientRect();
     nook = nookOnScreen() ?? nook;
-    return Boolean(frame.height);
   };
   const clearOf = (box: DOMRect | Box): boolean => Boolean(nook) && apart(box, nook!, room) && box.bottom + room <= frame.bottom;
 
-  // A stand-in row before the first offer, so the layout is settled from the start.
-  const probe = rows.length ? undefined : historyRow({ offer: Array<Lure>(slots()).fill('berry'), reactions: [], befriended: false }, 0);
-  if (probe) {
-    probe.style.visibility = 'hidden';
-    els.history.append(probe);
-    offersBox.hidden = false;
+  // Before the first offer there is nothing to read: no strip and no key,
+  // so the nookling gets the whole scene (ADR 0046). The key waits in the
+  // hidden strip, out of the board too.
+  if (!rows.length) {
+    if (els.legend.parentElement !== sceneBar) sceneBar.append(els.legend);
+    const badge = hud.getBoundingClientRect();
+    if (badge.width && !clearOf(badge)) hud.classList.add('is-untagged');
+    return;
   }
 
   // The strip: every row, wrapped.
@@ -941,7 +943,6 @@ function fitOffers(): void {
   // the pips stay (the status and the strip already show the twist).
   const badge = hud.getBoundingClientRect();
   if (badge.width && !clearOf(badge)) hud.classList.add('is-untagged');
-  if (probe) probe.remove();
 }
 
 new ResizeObserver(() => fitOffers()).observe(sceneFrame);

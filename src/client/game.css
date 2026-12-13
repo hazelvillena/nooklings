@@ -3306,6 +3306,20 @@ body.has-buddy {
 #play-area .dish .slot.is-next {
   border: 3px dashed var(--color-ink);
   background: var(--color-card);
+  /* Breathes between cream tones: the plain "breathe" fades to clear, which
+     on the accent card would read as an orange hole. */
+  animation-name: breathe-card;
+}
+
+@keyframes breathe-card {
+  0%,
+  100% {
+    background: var(--color-card);
+  }
+
+  50% {
+    background: var(--color-sticky);
+  }
 }
 
 #play-area .dish .slot.is-filled {
@@ -3428,10 +3442,8 @@ body.has-buddy {
   box-sizing: border-box;
   gap: var(--space-1) var(--space-4);
   margin: 0;
-  padding-top: var(--space-2);
   font-size: var(--text-xs);
   color: var(--color-ink-soft);
-  border-top: 1px dashed var(--color-paper-line);
 }
 
 .scene-bar #legend .legend-item {

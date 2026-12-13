@@ -60,7 +60,7 @@ export const TWISTS: Record<Exclude<Twist, 'none'>, { name: string; tag: string;
     tries: 7,
   },
   four: { name: 'Four-spot Friday', tag: '4 spots', rule: 'It wants 4 lures in 4 spots, so only 3 lures in the basket are wrong. Still 5 offers.', short: '4 spots today.', tries: 5 },
-  wild: { name: 'Wild Saturday', tag: 'Wild', rule: 'The hard one. It left no field note, so the marks are all you have. Still 5 offers.', short: 'No field note today.', tries: 5 },
+  wild: { name: 'Wild Saturday', tag: 'Wild', rule: 'The hard one: no hint today. Its field note, the clue about what it likes, is missing, so the marks are all you have. Still 5 offers.', short: 'No hint today.', tries: 5 },
 };
 
 /** Daily posts (YYYY-MM-DD seeds) get the weekday's twist; practice posts never do. */

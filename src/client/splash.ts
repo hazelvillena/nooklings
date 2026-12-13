@@ -119,7 +119,7 @@ async function start(): Promise<void> {
   if (dateLine) dateLine.textContent = `${formatDate(date)} · ${place.name}${pickedPlace(seed) ? ", the sub's pick" : ''}`;
   if (twistChip && twist !== 'none') {
     twistChip.hidden = false;
-    twistChip.textContent = twist === 'wild' ? `${TWISTS[twist].name} · no field note` : twist === 'whisper' ? `${TWISTS[twist].name} · hearts only` : `${TWISTS[twist].name} · ${twist === 'four' ? '4 spots' : `${tries} offers`}`;
+    twistChip.textContent = twist === 'wild' ? `${TWISTS[twist].name} · no hint` : twist === 'whisper' ? `${TWISTS[twist].name} · hearts only` : `${TWISTS[twist].name} · ${twist === 'four' ? '4 spots' : `${tries} offers`}`;
   }
   // The headline is the hook: a question while it hides, the outcome after.
   const special = specialDay(seed);
