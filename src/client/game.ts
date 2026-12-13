@@ -842,8 +842,43 @@ function nookOnScreen(): Box | undefined {
 /** Rows in the bar and the box sit this far apart (px). */
 const ROW_GAP = 8;
 
-/** One cell's size (px), from the CSS (bigger on wide windows). */
+/** One cell's size (px): set by sizeCells, from the CSS's --cell (the biggest) and --cell-min. */
 const cellSize = (): number => parseFloat(getComputedStyle(offersBox).getPropertyValue('--cell')) || 22;
+
+/**
+ * Pick the day's cell size once for its fullest strip (every offer but the
+ * last), so the tiles never shrink mid-round: the fewest lines the strip
+ * can take (at --cell-min), then the biggest cells that still need only
+ * that many lines.
+ */
+function sizeCells(): void {
+  offersBox.style.removeProperty('--cell');
+  offersBox.style.removeProperty('--mark');
+  sceneBar.style.removeProperty('--cell');
+  const style = getComputedStyle(offersBox);
+  const biggest = parseFloat(style.getPropertyValue('--cell')) || 22;
+  const smallest = Math.min(biggest, parseFloat(style.getPropertyValue('--cell-min')) || biggest);
+  const bar = getComputedStyle(sceneBar);
+  const inner = sceneFrame.clientWidth - (parseFloat(bar.paddingLeft) || 0) - (parseFloat(bar.paddingRight) || 0);
+  const gap = parseFloat(bar.columnGap) || ROW_GAP;
+  const rows = Math.max(1, maxTries() - 1);
+  const spots = slots();
+  const lines = (cell: number): number => {
+    const rowW = Math.round(cell / 2) + spots * cell + (spots - 1) * 2;
+    return Math.ceil(rows / Math.max(1, Math.floor((inner + gap) / (rowW + gap))));
+  };
+  const fewest = lines(smallest);
+  let cell = smallest;
+  for (let size = biggest; size > smallest; size -= 2) {
+    if (lines(size) <= fewest) {
+      cell = size;
+      break;
+    }
+  }
+  offersBox.style.setProperty('--cell', `${cell}px`);
+  sceneBar.style.setProperty('--cell', `${cell}px`);
+  offersBox.style.setProperty('--mark', `${Math.max(8, Math.round(cell * 0.4))}px`);
+}
 /** One row's width: the number, then a cell per spot, 2 px apart. */
 const rowWidth = (spots: number): number => {
   const cell = cellSize();
@@ -866,6 +901,7 @@ function fitOffers(): void {
   let nook = nookOnScreen();
   // Nothing to place until the day (and so its number of spots) has loaded.
   if (!frame.height || !nook) return;
+  sizeCells();
   const width = `${rowWidth(slots())}px`;
   sceneBar.style.setProperty('--row-w', width);
   offersBox.style.setProperty('--row-w', width);

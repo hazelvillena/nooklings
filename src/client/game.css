@@ -3247,7 +3247,10 @@ body.has-buddy {
      ground and "1st 2nd 3rd" spots, so it never hides in the board.  */
 /* ------------------------------------------------------------------ */
 .offers-box {
-  --cell: 28px;
+  /* The biggest and smallest cells; game.ts picks the size that keeps the
+     day's fullest strip to the fewest lines. */
+  --cell: 30px;
+  --cell-min: 24px;
   --mark: 12px;
 }
 
@@ -3359,7 +3362,8 @@ body.has-buddy {
   }
 
   .offers-box {
-    --cell: 42px;
+    --cell: 44px;
+    --cell-min: 32px;
     --mark: 17px;
   }
 
