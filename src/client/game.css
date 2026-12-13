@@ -3278,7 +3278,7 @@ body.has-buddy {
 #play-area .dish-row {
   position: relative;
   padding: var(--space-5) var(--space-4) var(--space-4);
-  background: var(--color-sticky);
+  background: var(--accent);
   border: var(--border);
   box-shadow: var(--shadow-sm);
 }
@@ -3313,13 +3313,20 @@ body.has-buddy {
   background: var(--color-card);
 }
 
-/* Offer waits quietly until the dish is full, then is the loudest thing. */
+/* On the accent card: Offer waits as a dashed outline until the dish is
+   full, then turns solid cream, the brightest thing on the card. */
 #play-area #offer-button:disabled {
-  color: var(--color-ink);
+  color: var(--accent-ink);
   background: transparent;
+  border-color: var(--accent-ink);
   border-style: dashed;
   box-shadow: none;
   opacity: 1;
+}
+
+#play-area #offer-button:not(:disabled) {
+  color: var(--color-ink);
+  background: var(--color-highlight);
 }
 
 /* Phones: the pinned dish keeps its card look and sits on the tray's edge. */
@@ -3327,7 +3334,7 @@ body.has-buddy {
   .shell:has(#panel-play:not([hidden])):has(#result[hidden]) #play-area .dish-row {
     margin: var(--space-5) 0 0;
     padding: var(--space-4) var(--space-3) var(--space-3);
-    background: var(--color-sticky);
+    background: var(--accent);
   }
 }
 
