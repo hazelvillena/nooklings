@@ -22,6 +22,9 @@ export const motion = {
   reactionHold: scale(300),
   /** The hop out of the hedge when befriended. */
   hop: scale(700),
+  /** How long the win holds on the nookling, out with its hearts, before the
+     reward card (a tap skips). Kept with reduced motion: it's a pause, not a move. */
+  winHold: reduced ? 1400 : 2600,
   /** Idle bob frame length; pixel art moves in steps, not tweens. */
   bobFrame: 520,
   /** Ease from the current value toward a target each frame (0..1). */

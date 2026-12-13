@@ -624,7 +624,26 @@ function renderFieldNote(): void {
     h('span', { className: 'field-note-label', text: 'Field note' }),
     clue ? ` ${clue}` : ' Torn out today. Only the marks can guide you.'
   );
+  note.classList.remove('is-open');
+  markClippedNote();
 }
+
+/** On phones the note keeps to one line; if it's cut, a tap opens it in full. */
+function markClippedNote(): void {
+  const note = $<HTMLParagraphElement>('#field-note');
+  const clipped = !note.classList.contains('is-open') && note.scrollWidth > note.clientWidth + 1;
+  note.classList.toggle('is-clipped', clipped);
+  if (clipped || note.classList.contains('is-open')) note.setAttribute('aria-expanded', String(note.classList.contains('is-open')));
+  else note.removeAttribute('aria-expanded');
+}
+
+$('#field-note').addEventListener('click', () => {
+  const note = $('#field-note');
+  if (!note.classList.contains('is-clipped') && !note.classList.contains('is-open')) return;
+  note.classList.toggle('is-open');
+  markClippedNote();
+});
+window.addEventListener('resize', () => markClippedNote());
 
 /** Offers allowed today (4 on Sunday Stumper, 6 on Wednesday Whisper, else 5). */
 /** Spots in today's dish: 4 on Four-spot Friday, otherwise 3. */
@@ -861,6 +880,8 @@ function sizeCells(): void {
   const bar = getComputedStyle(sceneBar);
   const inner = sceneFrame.clientWidth - (parseFloat(bar.paddingLeft) || 0) - (parseFloat(bar.paddingRight) || 0);
   const gap = parseFloat(bar.columnGap) || ROW_GAP;
+  // The key under the rows spans the strip's full width, past its last column.
+  sceneBar.style.setProperty('--bar-w', `${Math.floor(inner)}px`);
   const rows = Math.max(1, maxTries() - 1);
   const spots = slots();
   const lines = (cell: number): number => {
@@ -934,6 +955,8 @@ function fitOffers(): void {
   // The strip: every row, wrapped.
   sceneBar.classList.add('has-offers');
   sceneBar.prepend(offersBox);
+  // The key to the marks sits right under them, so a miss is read in place.
+  if (els.legend.parentElement !== sceneBar) sceneBar.append(els.legend);
   showBar();
   // The nook moved up with the smaller frame: the badge may now touch it.
   if (!badgeInBar && hud.getBoundingClientRect().width && !clearOf(hud.getBoundingClientRect())) {
@@ -2130,7 +2153,7 @@ async function offer(): Promise<void> {
       sound.befriend();
       setStatus(`${TodayName()} hops out and sniffs your hand!`);
       journeys.finish(true, game.rows.length);
-      await wait(motion.hop + 500);
+      await winMoment();
       finishDay(true);
     } else if (game.finished) {
       scene.setReveal(3);
@@ -2399,6 +2422,31 @@ function showResultGift(on: boolean): void {
 
 function closeFinish(): void {
   if (els.finish.open) els.finish.close();
+}
+
+/**
+ * The win's own moment (ADR 0045): the clue strip steps aside so the whole
+ * scene shows the nookling out on the path with its hearts, and it holds
+ * before the reward card. A tap or a key moves on sooner.
+ */
+async function winMoment(): Promise<void> {
+  const shell = $('.shell');
+  shell.classList.add('is-cheering');
+  await new Promise<void>((resolve) => {
+    const done = (): void => {
+      window.clearTimeout(timer);
+      document.removeEventListener('pointerdown', done);
+      document.removeEventListener('keydown', done);
+      resolve();
+    };
+    const timer = window.setTimeout(done, motion.hop + motion.winHold);
+    // Taps that land in the first moment are leftovers from Offer, not "skip".
+    window.setTimeout(() => {
+      document.addEventListener('pointerdown', done);
+      document.addEventListener('keydown', done);
+    }, motion.hop);
+  });
+  shell.classList.remove('is-cheering');
 }
 
 /** A fresh finish: the result opens on the reward card, and the friend is already home. */
