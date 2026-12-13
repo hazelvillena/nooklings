@@ -144,12 +144,15 @@
   line-height: 1.4;
 }
 
-/* The marks inside a coach line sit on the text, the size of a capital. */
+/* The marks inside a coach line sit on the text, the size of a capital,
+   centred on the line like a word. */
 .coach-text .mark {
   width: 1.25em;
   height: 1.25em;
   margin: 0 0.1em;
-  vertical-align: -0.25em;
+  vertical-align: middle;
+  position: relative;
+  top: -0.1em;
   font-size: 0.9em;
   line-height: 1;
 }
@@ -3410,7 +3413,7 @@ body.has-buddy {
 /* The key to the marks, right under them in the strip, on every screen. */
 .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .scene-bar #legend {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   grid-column: 1 / -1;
   order: 3;
   justify-self: start;
@@ -3475,4 +3478,37 @@ body.has-buddy {
 .shell.is-cheering .board {
   opacity: 0.45;
   transition: opacity var(--duration-slow) var(--ease-out);
+}
+
+/* While the coach reads the marks with you, its line is the key: the
+   legend under the strip steps out, so nothing is said twice. Closing the
+   coach brings the legend back. */
+.shell:has(#panel-play:not([hidden])):has(#result[hidden]):has(#status-coach:not([hidden])) .scene-bar #legend {
+  display: none;
+}
+
+/* Many offers (Whisper's 6): a little more air between the strip's lines. */
+.scene-bar.has-offers {
+  row-gap: var(--space-4);
+}
+
+/* The narrowest phones: a little tighter, so even Whisper's 6 offers keep
+   to 2 lines of 3 and the lures and Offer stay clear. */
+@media (max-width: 359px) {
+  .offers-box {
+    --cell-min: 22px;
+  }
+
+  .scene-bar.has-offers {
+    column-gap: var(--space-3);
+    padding-inline: var(--space-3);
+  }
+}
+
+/* The shortest phones (about 568 px): the scene may give a little more
+   height, so a full strip never pushes the lures under the dish. */
+@media (max-height: 600px) and (max-width: 639px) {
+  .shell:has(#panel-play:not([hidden])):has(#result[hidden]) .scene-frame {
+    min-height: 20dvh;
+  }
 }
