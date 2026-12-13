@@ -15,7 +15,7 @@ Guess games teach the same colors: right letter in the right spot is green, in t
 - **Side by side while you play on wide windows.** Stage on the left, board on the right, as for Home and the result. The tray (ADR 0040) stays for phones.
 - **The clue strip.** Every offer sits in a strip right under the nookling, on every screen. Nothing sits on the scene any more, so cells can be big: up to 44 px on wide windows and 30 px on phones. The size is picked once per day for its fullest strip (every offer but the last): the fewest lines the strip can take at the smallest size (32 px wide, 24 px phones), then the biggest cells that still need only that many lines. Tiles never shrink mid-round, and a 4-spot Friday in the modal takes 2 lines, not 4. The corner box and its measuring are gone.
 - **Clue colors.** Right spot is green (`--color-right`) with its heart, wrong spot yellow with ?, not wanted grey with the lure faded and z. The newest offer is outlined in ink, not the red accent. Hearts elsewhere (trust, badges) keep their coral.
-- **Your offer is a card.** A "Your offer" tab on a yellow ground, spots labelled 1st, 2nd, 3rd (4th), the next spot with a thick dashed ink edge. Offer is a dashed outline until the dish is full, then the primary button.
+- **Your offer is a card.** A "Your offer" tab on the orange-red accent (yellow got lost in the board), spots labelled 1st, 2nd, 3rd (4th), the next spot with a thick dashed ink edge. Offer is a dashed cream outline until the dish is full, then solid cream, the brightest thing on the card.
 
 ## Consequences
 
