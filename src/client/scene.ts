@@ -85,6 +85,8 @@ const DOTS = artGrid(['x.x.x'], '#f3efe2');
 const BANG = artGrid(['x', 'x', 'x', '.', 'x'], '#ffd23f');
 const QUERY = artGrid(['xx.', '..x', '.x.', '...', '.x.'], '#ffd23f');
 const SWEAT = artGrid(['.x.', 'xxx', 'xxx', '.x.'], '#8fd0ff');
+/** Ducking out of view and coming up in a new spot. */
+const MOVE_MS = 700;
 /** How long the whole-offer beat lasts, by mood. */
 const BEAT_MS: Record<RoundMood, number> = { cold: 1500, mixed: 1100, worse: 1200, same: 900, warmer: 1100, close: 1400 };
 
@@ -132,6 +134,12 @@ export class Scene {
   /** Style b: the nookling leans toward a lure on the rim. */
   private lean: { dx: number; start: number; until: number } | undefined;
   private pawGrid: Grid | undefined;
+  /** Where in the hole it peeks from this round: across (art px) and how low. */
+  private spot = { dx: 0, low: 0 };
+  /** Ducking out of view to come up somewhere else. */
+  private move: { from: { dx: number; low: number }; to: { dx: number; low: number }; start: number } | undefined;
+  private round = 0;
+  private readonly litCache = new Map<string, Grid>();
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -234,7 +242,23 @@ export class Scene {
    */
   peek(mood: RoundMood): void {
     if (!this.peekStyle) return;
-    const now = performance.now();
+    let now = performance.now();
+    // It ducks and comes up somewhere else: toward you after a better
+    // offer, off to the side or lower down after a worse one.
+    this.round += 1;
+    const pick = createRandom(hashString(`spot:${this.seed}:${this.round}`))();
+    const sides = [{ dx: -11, low: 0 }, { dx: 11, low: 0 }, { dx: -6, low: 3 }, { dx: 7, low: 3 }];
+    const shy = [{ dx: 0, low: 7 }, { dx: -12, low: 2 }, { dx: 12, low: 2 }];
+    const options = mood === 'warmer' || mood === 'close' ? [{ dx: 0, low: 0 }] : mood === 'cold' || mood === 'worse' ? shy : sides;
+    const fresh = options.filter((option) => option.dx !== this.spot.dx || option.low !== this.spot.low);
+    const to = (fresh.length ? fresh : options)[Math.floor(pick * (fresh.length || options.length))] ?? { dx: 0, low: 0 };
+    if (to.dx !== this.spot.dx || to.low !== this.spot.low) {
+      if (!motion.reduced) {
+        this.move = { from: this.spot, to, start: now };
+        now += MOVE_MS;
+      }
+      this.spot = to;
+    }
     this.beat = { mood, start: now, duration: BEAT_MS[mood] };
     this.lean = undefined;
     // Style b: any lure it was unsure of rolls back to you.
@@ -312,6 +336,7 @@ export class Scene {
   private beatPose(time: number): { dx: number; dy: number; face?: Expression; t: number } | undefined {
     if (!this.beat) return undefined;
     const t = (time - this.beat.start) / this.beat.duration;
+    if (t < 0) return undefined;
     if (t >= 1) {
       this.beat = undefined;
       return undefined;
@@ -357,9 +382,42 @@ export class Scene {
     }
   }
 
+  /** Where it peeks from right now, ducking out of view between spots. */
+  private spotNow(time: number): { dx: number; dy: number } {
+    if (this.move) {
+      const t = (time - this.move.start) / MOVE_MS;
+      if (t >= 1) this.move = undefined;
+      else {
+        const at = t < 0.45 ? this.move.from : this.move.to;
+        // Down out of sight, then up in the new spot.
+        const dip = t < 0.45 ? t / 0.45 : t < 0.55 ? 1 : 1 - (t - 0.55) / 0.45;
+        return { dx: at.dx, dy: at.low + Math.round(dip * 16) };
+      }
+    }
+    return { dx: this.spot.dx, dy: this.spot.low };
+  }
+
+  /**
+   * It is dark in the hole: only the part of the nookling that leans into
+   * the light shows its colors, from the top of its head down to `row`;
+   * the rest stays a shadow with shining eyes. A dithered band between.
+   */
+  private litFor(expression: Expression, row: number): Grid {
+    const key = `${expression}:${row}`;
+    let grid = this.litCache.get(key);
+    if (!grid) {
+      const lit = this.creatureFor(expression);
+      const dark = this.silhouetteFor(expression);
+      grid = lit.map((line, y) => line.map((color, x) => (y < row - 1 || (y < row + 1 && (x + y) % 2 === 0) ? color : (dark[y]?.[x] ?? null))));
+      this.litCache.set(key, grid);
+    }
+    return grid;
+  }
+
   /** The nookling's paws, curled over the rim when it leans out. */
   private paws(): Grid {
-    if (!this.pawGrid) this.pawGrid = artGrid(['xxx', 'xxx'], this.day.creature.palette.base);
+    // Still in shadow, like the rest of it, so they give nothing away.
+    if (!this.pawGrid) this.pawGrid = artGrid(['xxx', 'xxx'], this.day.place.hedgeShade);
     return this.pawGrid;
   }
 
@@ -520,18 +578,37 @@ export class Scene {
       const top = Math.round(HOLE_BOTTOM - visible) + bob + joltY + (pose?.dy ?? 0);
       const face = pose?.face && !this.bubble ? (pose.face === 'idle' && blinking ? 'blink' : pose.face) : expression;
       const shown = this.reveal < 0.5 ? this.silhouetteFor(face) : this.creatureFor(face);
-      const x = left + joltX + (pose?.dx ?? 0) + leanX;
-      drawGrid(ctx, shown, x, top, { clipBottom: HOLE_BOTTOM + 1, scale: s });
+      let x = left + joltX + (pose?.dx ?? 0) + leanX;
+      let spotDy = 0;
+      if (this.peekStyle) {
+        // Mystery: it peeks from a different spot each round, cut off by the
+        // hole's edge, and only what leans into the light has colors.
+        const at = this.spotNow(time);
+        x += at.dx;
+        spotDy = at.dy;
+        const lightRow = this.reveal < 0.9 ? 0 : Math.round(9 + this.reveal * 6);
+        const mystery = lightRow ? this.litFor(face, lightRow) : this.silhouetteFor(face);
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(HOLE.x * s, HOLE.y * s, (HOLE.rx - 0.5) * s, (HOLE.ry - 0.5) * s, 0, 0, Math.PI * 2);
+        // Straight up out of the middle, it may lean past the top of the hole.
+        ctx.rect((HOLE.x - 9) * s, 0, 18 * s, HOLE.y * s);
+        ctx.clip();
+        drawGrid(ctx, mystery, x, top + spotDy, { clipBottom: HOLE_BOTTOM + 1, scale: s });
+        ctx.restore();
+      } else {
+        drawGrid(ctx, shown, x, top, { clipBottom: HOLE_BOTTOM + 1, scale: s });
+      }
       if (this.rimLayer) ctx.drawImage(this.rimLayer, ...rimAt);
       // Once it trusts you, its paws rest on the rim (not while it hops or ducks).
-      if (this.peekStyle && this.reveal >= 1.8 && Math.abs(top - bob - Math.round(HOLE_BOTTOM - visible)) <= 2) {
+      if (this.peekStyle && this.reveal >= 1.8 && !this.move && this.spot.low === 0 && Math.abs(top - bob - Math.round(HOLE_BOTTOM - visible)) <= 2) {
         const pawY = HOLE_BOTTOM - 3;
         drawGrid(ctx, this.paws(), x + 9, pawY, { scale: s });
         drawGrid(ctx, this.paws(), x + 18, pawY, { scale: s });
       }
-      headTop = top;
-      if (this.peekStyle === 'b') this.paintRimLures(time, top);
-      if (pose) this.paintBeatMarks(pose.t, time, top, x);
+      headTop = top + spotDy;
+      if (this.peekStyle === 'b') this.paintRimLures(time, headTop);
+      if (pose) this.paintBeatMarks(pose.t, time, headTop, x);
     }
     if (this.peekStyle) this.paintBursts(time);
 
@@ -560,7 +637,7 @@ export class Scene {
 
     if (this.bubble && time < this.bubble.until) {
       const lift = Math.floor((this.bubble.until - time) / 120) % 2;
-      drawGrid(ctx, BUBBLE_GRIDS[this.bubble.reaction], HOLE.x + 11, headTop - 7 - lift, { scale: s });
+      drawGrid(ctx, BUBBLE_GRIDS[this.bubble.reaction], HOLE.x + 11 + (this.peekStyle ? this.spot.dx : 0), headTop - 7 - lift, { scale: s });
     } else {
       this.bubble = undefined;
     }
