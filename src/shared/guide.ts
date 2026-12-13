@@ -89,6 +89,17 @@ export function guidePlan(facts: GuideFacts, memory: GuideMemory): GuideStep[] {
   return steps;
 }
 
+/**
+ * Two copies of the same day's memory (this device's and the server's, which
+ * every device and Reddit view shares): a step done anywhere stays done, a
+ * step skipped anywhere stays skipped unless it's done, and the finale stays seen.
+ */
+export function mergeGuideMemory(a: GuideMemory, b: GuideMemory): GuideMemory {
+  const done = GUIDE_IDS.filter((id) => a.done.includes(id) || b.done.includes(id));
+  const skipped = GUIDE_IDS.filter((id) => !done.includes(id) && (a.skipped.includes(id) || b.skipped.includes(id)));
+  return { done, skipped, finale: a.finale || b.finale };
+}
+
 /** The first step neither done nor skipped: where a visit resumes. */
 export function currentStep(plan: readonly GuideStep[]): GuideStep | undefined {
   return plan.find((step) => step.status === 'todo');

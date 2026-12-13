@@ -38,6 +38,7 @@ import { welcomeFor } from '../../shared/welcome';
 import { loadAnswerSalt } from '../core/secret';
 import { readPostData } from '../../shared/postData';
 import { gameByline } from '../../shared/nooklings';
+import { emptyGuideMemory, mergeGuideMemory, readGuideMemory, type GuideMemory } from '../../shared/guide';
 import { getPostDate, getPostSeed, getRootCommentId, isDemoPost, lastReset, playablePostId, previousDailySeed } from '../core/post';
 import { finalNames, namesFor, namingUrl, refreshNames, TALLY_MARK, updateTally } from '../core/naming';
 import {
@@ -254,7 +255,7 @@ api.get('/puzzle', async (c) => {
   // Posts made before post data existed get theirs on the first visit.
   if (postId === context.postId && !readPostData(context.postData)) void backfillPostData(postId, date, seed);
   const subreddit = context.subredditName ?? '';
-  const [streak, joined, names, url, shared, myName, myPlace, myNameBacked] = await Promise.all([
+  const [streak, joined, names, url, shared, myName, myPlace, myNameBacked, guide] = await Promise.all([
     getStreak(userId, date),
     redis.get(keys.joined(subreddit, userId)),
     namesFor(postId, seed),
@@ -263,6 +264,7 @@ api.get('/puzzle', async (c) => {
     redis.get(keys.named(postId, userId)),
     redis.get(keys.placed(postId, userId)),
     redis.get(keys.nameBacked(postId, userId)),
+    guest ? undefined : redis.get(keys.guide(postId, userId)),
   ]);
   // The sub's voice up front: yesterday's nookling and who named it.
   const previous = isDailySeed(seed) ? await previousDailySeed(date) : undefined;
@@ -295,6 +297,7 @@ api.get('/puzzle', async (c) => {
     ...(game.finished && !game.befriended ? { answer: getAnswer(seed) } : {}),
     ...(guest ? { guest: true } : {}),
     ...(reset ? { reset: { at: reset.at, all: reset.all } } : {}),
+    ...(guide ? { guide: parseGuide(guide) } : {}),
   };
   return c.json(response);
 });
@@ -508,6 +511,33 @@ api.get('/journal', async (c) => {
 function field(body: unknown, name: string): unknown {
   return typeof body === 'object' && body !== null ? Reflect.get(body, name) : undefined;
 }
+
+function parseGuide(raw: string): GuideMemory {
+  try {
+    return readGuideMemory(JSON.parse(raw));
+  } catch {
+    return emptyGuideMemory();
+  }
+}
+
+/**
+ * Save today's guide (steps done or skipped, finale seen), merged with what
+ * is stored, so the inline post, the expanded view and other devices agree.
+ */
+api.post('/guide', async (c) => {
+  const ids = await requirePlayer(c, false);
+  if (!ids || ids.guest || visitorFrom(c)) return c.json({ error: 'Sign in to keep your progress.' }, 401);
+  const { postId, userId } = ids;
+  const body: unknown = await c.req.json().catch(() => ({}));
+  const incoming = readGuideMemory(field(body, 'memory'));
+  const stored = await redis.get(keys.guide(postId, userId));
+  const memory = mergeGuideMemory(stored ? parseGuide(stored) : emptyGuideMemory(), incoming);
+  // A step reopened from the recap (unskipped) wins over the stored skip.
+  const reopened = Array.isArray(field(body, 'reopened')) ? (field(body, 'reopened') as unknown[]) : [];
+  const saved: GuideMemory = { ...memory, skipped: memory.skipped.filter((id) => !reopened.includes(id)), finale: reopened.length ? incoming.finale : memory.finale };
+  await redis.set(keys.guide(postId, userId), JSON.stringify(saved));
+  return c.json({ guide: saved });
+});
 
 /** Keep one of the two gifts a new friend brought, at a spot in your yard. */
 api.post('/gift', async (c) => {

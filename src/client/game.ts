@@ -78,7 +78,7 @@ import { atlasSummary, placePicture, renderAtlas } from './atlas';
 import { HomeScene, type Friend, type Keepsake } from './home';
 import { dressedGrid, giftGrid } from './decor';
 import { iconGrid, type FactIcon } from './icons';
-import { cheer, hideBuddy, nameTag, onBuddy, pointAt, renderPips, setBuddy, showStep, stopPointing, type BuddyView } from './buddy';
+import { buddyShown, cheer, hideBuddy, nameTag, onBuddy, pointAt, renderPips, setBuddy, showStep, stopPointing, type BuddyView } from './buddy';
 import {
   currentStep,
   emptyGuideMemory,
@@ -87,6 +87,7 @@ import {
   readGuideMemory,
   skipStep,
   unskipStep,
+  mergeGuideMemory,
   type GuideId,
   type GuideMemory,
   type GuideStatus,
@@ -156,6 +157,7 @@ const els = {
   homeCaption: $<HTMLParagraphElement>('#home-caption'),
   homeButton: $<HTMLButtonElement>('#home-button'),
   finale: $<HTMLDialogElement>('#finale'),
+  again: $<HTMLDialogElement>('#again'),
   giftOffer: $<HTMLElement>('#gift-offer'),
   giftTitle: $<HTMLHeadingElement>('#gift-title'),
   giftChoices: $<HTMLDivElement>('#gift-choices'),
@@ -1152,10 +1154,29 @@ function loadGuide(): void {
   } catch {
     guideMemory = emptyGuideMemory();
   }
+  // The server's copy too: the feed card's "Visit your friend" and the expanded
+  // view may not share this device's storage, so a step done there stays done.
+  const server = puzzle.guide === undefined ? emptyGuideMemory() : readGuideMemory(puzzle.guide);
+  const merged = mergeGuideMemory(guideMemory, server);
+  // This view knows more than the server (progress from before it kept a copy): share it.
+  if (game.finished && JSON.stringify(merged) !== JSON.stringify(server)) queueMicrotask(() => syncGuide(merged));
+  guideMemory = merged;
 }
 
-function saveGuide(memory: GuideMemory): void {
+let guideSync: Promise<void> = Promise.resolve();
+/** Keep the server's copy in step, in order, quietly: this device's copy still works offline. */
+function syncGuide(memory: GuideMemory, reopened: readonly GuideId[] = []): void {
+  if (isGuest() || isVisitor()) return;
+  guideSync = guideSync
+    .then(() => api('/guide', { method: 'POST', body: JSON.stringify({ memory, reopened }) }))
+    .then(() => undefined)
+    .catch(() => undefined);
+}
+
+function saveGuide(memory: GuideMemory, reopened: readonly GuideId[] = []): void {
+  const changed = JSON.stringify(memory) !== JSON.stringify(guideMemory) || reopened.length > 0;
   guideMemory = memory;
+  if (changed) syncGuide(memory, reopened);
   try {
     window.localStorage.setItem(guideKey(), JSON.stringify(memory));
   } catch {
@@ -1625,12 +1646,36 @@ function closeFinale(): void {
   if (els.finale.open) els.finale.close();
 }
 
+/**
+ * Back on a finished day with nothing left to do (say, from the feed card's
+ * "Visit your friend"): a moment with your friend in the scene, then one
+ * simple offer of a practice round. Not now goes to Home. Once per visit.
+ */
+function offerPracticeOnReturn(): void {
+  if (isGuest() || isVisitor() || !game.finished || guideRunning() || !nextVisitor()) return;
+  const key = `nooklings:again:${puzzle.seed}`;
+  try {
+    if (window.sessionStorage.getItem(key)) return;
+    window.sessionStorage.setItem(key, '1');
+  } catch {
+    // Private mode: offered on every load, still one tap away.
+  }
+  window.setTimeout(() => {
+    // Something else asked first (a gift, the intro, a step): leave it be.
+    if (document.querySelector('dialog[open]') || buddyShown()) return;
+    $('#again-title').textContent = game.befriended ? `${TodayName()} is happy you're back!` : `${TodayName()} is still around.`;
+    $('#again-copy').textContent =
+      nextVisitor() === 2 ? 'One more visitor is around for a practice round, just for fun.' : 'Two visitors are around for practice rounds, just for fun.';
+    els.again.showModal();
+  }, motion.winHold);
+}
+
 /** From the recap: back to a step left for later. */
 function resumeStep(id: GuideId): void {
   closeFinale();
   let memory = unskipStep(guideMemory, id);
   if (id === 'gift') memory = unskipStep(memory, 'place');
-  saveGuide({ ...memory, finale: false });
+  saveGuide({ ...memory, finale: false }, id === 'gift' ? [id, 'place'] : [id]);
   guideCurrent = undefined;
   renderGuide(true);
 }
@@ -3603,6 +3648,16 @@ function bindControls(): void {
     },
   });
   for (const id of ['#finale-x', '#finale-close']) $(id).addEventListener('click', closeFinale);
+  $('#again-go').addEventListener('click', () => {
+    els.again.close();
+    goVisitor(nextVisitor() || 1);
+  });
+  $('#again-home').addEventListener('click', () => {
+    els.again.close();
+    showTab('journal');
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  });
+  $('#again-x').addEventListener('click', () => els.again.close());
   $('#finale-visitor').addEventListener('click', () => {
     closeFinale();
     goVisitor(nextVisitor() || 1);
@@ -3780,6 +3835,7 @@ async function start(): Promise<void> {
     } else if (!twistSeen && !game.finished) showIntro();
     journeys.appReady();
     if (!game.finished) journeys.start();
+    else offerPracticeOnReturn();
   } catch (error) {
     // A visitor that can't come (today's round isn't done, or the day turned):
     // quietly go back to today's nookling instead.

@@ -349,6 +349,7 @@ export async function resetPlayerProgress(postId: string, userId: string, all = 
     redis.del(keys.game(postId, userId)),
     redis.del(keys.shared(postId, userId)),
     redis.del(keys.noteLeft(postId, userId)),
+    redis.del(keys.guide(postId, userId)),
   ]);
 }
 

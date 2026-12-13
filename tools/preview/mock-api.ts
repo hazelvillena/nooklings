@@ -100,6 +100,7 @@ export function createMockApi(initialSeed = getUtcDate(), options: { newSub?: bo
   let seed = initialSeed;
   let game: PlayerGame = { rows: [], finished: false, befriended: false };
   let noteLeft = false;
+  let guide: unknown;
   let joined = false;
   let streak = options.newSub || options.guest ? 0 : 4;
   let shared = false;
@@ -209,6 +210,7 @@ export function createMockApi(initialSeed = getUtcDate(), options: { newSub?: bo
       game = { rows: [], finished: false, befriended: false };
       visitorGames.clear();
       noteLeft = false;
+      guide = undefined;
       shared = false;
       streak = options.newSub || options.guest ? 0 : 4;
       myName = null;
@@ -229,7 +231,7 @@ export function createMockApi(initialSeed = getUtcDate(), options: { newSub?: bo
       if (options.guest && !path.startsWith('/api/telemetry') && !(GUEST_OK.includes(path) && (method === 'GET' || path === '/api/offer'))) {
         return { status: 401, body: { error: 'Sign in to do that.' } };
       }
-      if (path === '/api/puzzle') return ok({ ...(options.guest ? { guest: true } : {}), date: seedDate(seed) ?? seed, seed, placeVote, yesterday: yesterdayFor(seed), clue: twistFor(seed) === 'wild' ? '' : clueText(cluesFor(answer())[Math.abs(hashString(seed)) % Math.max(1, cluesFor(answer()).length)] ?? { type: 'fond', kind: 'sweet' }), game, stats: dayStats(), hedge, streak, noteLeft, subreddit: 'nooklings', joined, nickname: topNames[0] ? { ...topNames[0], by: 'quiet_fern', final: false } : null, namingUrl: 'https://www.reddit.com/r/nooklings/', topNames, myName, ...(myName && myNameBacked ? { myNameBacked: true } : {}), shared, goal: goal(), friendsToday: [{ user: 'quiet_fern', tries: 2 }, { user: 'mosslight', tries: 3 }, { user: 'kettle_kip', tries: 4 }], ...(game.finished ? { quotes: quotesFor(seed) } : {}), ...(game.finished && !game.befriended ? { answer: answer() } : {}) });
+      if (path === '/api/puzzle') return ok({ ...(options.guest ? { guest: true } : {}), date: seedDate(seed) ?? seed, seed, placeVote, yesterday: yesterdayFor(seed), clue: twistFor(seed) === 'wild' ? '' : clueText(cluesFor(answer())[Math.abs(hashString(seed)) % Math.max(1, cluesFor(answer()).length)] ?? { type: 'fond', kind: 'sweet' }), game, stats: dayStats(), hedge, streak, noteLeft, subreddit: 'nooklings', joined, nickname: topNames[0] ? { ...topNames[0], by: 'quiet_fern', final: false } : null, namingUrl: 'https://www.reddit.com/r/nooklings/', topNames, myName, ...(myName && myNameBacked ? { myNameBacked: true } : {}), shared, goal: goal(), friendsToday: [{ user: 'quiet_fern', tries: 2 }, { user: 'mosslight', tries: 3 }, { user: 'kettle_kip', tries: 4 }], ...(game.finished ? { quotes: quotesFor(seed) } : {}), ...(game.finished && !game.befriended ? { answer: answer() } : {}), ...(guide !== undefined && !options.guest ? { guide } : {}) });
       if (path === '/api/offer' && method === 'POST') {
         const offer = typeof input === 'object' && input !== null ? Reflect.get(input, 'offer') : undefined;
         if (!isValidOffer(offer, slotsFor(seed))) return fail(400, `Offer ${slotsFor(seed)} different lures.`);
@@ -289,6 +291,10 @@ export function createMockApi(initialSeed = getUtcDate(), options: { newSub?: bo
       if (path === '/api/journal') {
         const welcome = welcomeFor(journal.filter((entry) => entry.befriended).length, seedDate(seed) ?? getUtcDate());
         return ok({ entries: journal, welcome: welcome.entries, guide: guideFor(seedDate(seed) ?? getUtcDate()), flair, yard: { ...welcome.yard, ...yard } });
+      }
+      if (path === '/api/guide' && method === 'POST') {
+        guide = typeof input === 'object' && input !== null ? Reflect.get(input, 'memory') : undefined;
+        return ok({ guide });
       }
       if (path === '/api/gift' && method === 'POST') {
         const get = (name: string): unknown => (typeof input === 'object' && input !== null ? Reflect.get(input, name) : undefined);

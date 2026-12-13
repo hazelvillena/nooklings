@@ -339,6 +339,20 @@
       </div>
     </dialog>
 
+    <!-- Back after today's round is done: one simple offer of a practice round (ADR 0048). -->
+    <dialog class="window modal finale again" id="again" aria-labelledby="again-title">
+      <header class="window-titlebar">
+        <button class="window-close" id="again-x" type="button" aria-label="Close"></button>
+        <h2 class="window-title">WELCOME BACK</h2>
+      </header>
+      <h3 class="finale-title" id="again-title"></h3>
+      <p class="finale-next" id="again-copy"></p>
+      <div class="finish-actions">
+        <button class="button button-primary button-big" id="again-go" type="button">Play a practice round</button>
+        <button class="link-button" id="again-home" type="button">Not now, go to my home</button>
+      </div>
+    </dialog>
+
     <!-- Today's guide: today's nookling, one step at a time. It never covers a tap. -->
     <aside class="buddy" id="buddy" aria-label="Today's steps" hidden>
       <div class="buddy-card" id="buddy-card">

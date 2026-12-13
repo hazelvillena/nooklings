@@ -5,6 +5,7 @@ import {
   emptyGuideMemory,
   guidePlan,
   markDone,
+  mergeGuideMemory,
   readGuideMemory,
   skipStep,
   unskipStep,
@@ -103,5 +104,24 @@ void describe("today's guide", () => {
     });
     assert.equal(currentStep(guidePlan(miss, memory))?.id, 'vote');
     assert.deepEqual(readGuideMemory(null), emptyGuideMemory());
+  });
+});
+
+void describe('guide memory on two copies', () => {
+  void it('keeps a step done on either copy done, and the finale seen', () => {
+    const here = markDone(emptyGuideMemory(), 'place');
+    const server = { ...skipStep(emptyGuideMemory(), 'tip'), finale: true };
+    const merged = mergeGuideMemory(server, here);
+    assert.deepEqual(merged.done, ['place']);
+    assert.deepEqual(merged.skipped, ['tip']);
+    assert.equal(merged.finale, true);
+    // The bug: a fresh view with no local memory still knows the gift is placed.
+    const plan = guidePlan({ ...win, gift: { placeable: true } }, mergeGuideMemory(emptyGuideMemory(), here));
+    assert.equal(plan.find((step) => step.id === 'place')?.status, 'done');
+  });
+  void it('drops a skip once the step is done anywhere', () => {
+    const merged = mergeGuideMemory(skipStep(emptyGuideMemory(), 'name'), markDone(emptyGuideMemory(), 'name'));
+    assert.deepEqual(merged.skipped, []);
+    assert.deepEqual(merged.done, ['name']);
   });
 });

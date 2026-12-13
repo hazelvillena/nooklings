@@ -40,6 +40,8 @@ export const keys = {
   /** Places the sub may pick for the day after this post (JSON list of names). */
   placeChoices: (postId: string) => `nk:place-choices:${postId}`,
   placed: (postId: string, userId: string) => `nk:placed:${postId}:${userId}`,
+  /** Today's guide after the game: steps done or skipped, finale seen (JSON GuideMemory). */
+  guide: (postId: string, userId: string) => `nk:guide:${postId}:${userId}`,
   /** In-game backings per name, added to the name's upvotes (no duplicate comments). */
   nameBacks: (postId: string) => `nk:name-backs:${postId}`,
   /** Place picks made in the game, added to "Place:" reply upvotes. */
