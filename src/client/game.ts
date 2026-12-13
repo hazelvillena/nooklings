@@ -1474,6 +1474,9 @@ function coachInline(view: BuddyView, statuses: readonly GuideStatus[], label: s
   const host = $('#status-coach');
   els.status.hidden = true;
   host.hidden = false;
+  // A line that explains the marks is the key while it shows: the legend
+  // under the strip steps out, so the same thing is never said twice.
+  host.classList.toggle('has-marks', /\{(loves|curious|ignores|hush)\}/.test(view.line));
   host.replaceChildren(
     ...(statuses.length
       ? [
@@ -1503,6 +1506,7 @@ function withMarks(line: string): (string | HTMLElement)[] {
 
 function hideCoach(): void {
   $('#status-coach').hidden = true;
+  $('#status-coach').classList.remove('has-marks');
   els.status.hidden = false;
   stopPointing();
 }

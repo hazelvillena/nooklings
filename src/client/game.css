@@ -3487,10 +3487,11 @@ body.has-buddy {
   transition: opacity var(--duration-slow) var(--ease-out);
 }
 
-/* While the coach reads the marks with you, its line is the key: the
-   legend under the strip steps out, so nothing is said twice. Closing the
-   coach brings the legend back. */
-.shell:has(#panel-play:not([hidden])):has(#result[hidden]):has(#status-coach:not([hidden])) .scene-bar #legend {
+/* One key at a time: while a coach line explains the marks (it draws
+   them), it is the key, and the legend under the strip steps out. Any
+   other coach line (pick, offer, the tips nudge) leaves the legend. Closing
+   the coach brings the legend back. */
+.shell:has(#panel-play:not([hidden])):has(#result[hidden]):has(#status-coach.has-marks:not([hidden])) .scene-bar #legend {
   display: none;
 }
 
