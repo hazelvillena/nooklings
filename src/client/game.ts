@@ -69,6 +69,7 @@ import {
   type Gift,
   type Wearable,
   type Yard,
+  clueShort,
 } from '../shared/nooklings';
 import { exitExpandedMode, navigateTo, showLoginPrompt } from '@devvit/web/client';
 import { creatureGrid, gridCanvas, lureGrid, silhouette, type Grid } from './pixels';
@@ -607,7 +608,7 @@ function renderTwist(): void {
   if (twist === 'whisper') {
     els.legend.replaceChildren(
       h('span', { className: 'legend-item' }, [h('span', { className: 'mark mark-loves', text: '♥' }), ' right spot']),
-      h('span', { className: 'legend-item' }, [h('span', { className: 'mark mark-hush', text: '·' }), puzzle.visitor ? ' not a heart' : ' not a heart (whisper day)']),
+      h('span', { className: 'legend-item' }, [h('span', { className: 'mark mark-hush', text: '·' }), ' miss']),
     );
   }
 }
@@ -620,30 +621,16 @@ function renderFieldNote(): void {
   const wild = twistFor(puzzle.seed) === 'wild';
   note.hidden = !clue && !wild;
   note.classList.toggle('is-torn', wild && !clue);
+  // Phones show the short form, so the note is always one line (ADR 0045).
+  const full = clue || 'Torn out today. Only the marks can guide you.';
+  const short = clue ? clueShort(clue) : 'Torn out: only the marks today';
   note.replaceChildren(
-    h('span', { className: 'field-note-label', text: 'Field note' }),
-    clue ? ` ${clue}` : ' Torn out today. Only the marks can guide you.'
+    h('span', { className: 'field-note-label' }, [h('span', { className: 'field-note-full', text: 'Field note' }), h('span', { className: 'field-note-short', text: 'Note', attrs: { 'aria-hidden': 'true' } })]),
+    ' ',
+    h('span', { className: 'field-note-full', text: full }),
+    h('span', { className: 'field-note-short', text: short, attrs: { 'aria-hidden': 'true' } }),
   );
-  note.classList.remove('is-open');
-  markClippedNote();
 }
-
-/** On phones the note keeps to one line; if it's cut, a tap opens it in full. */
-function markClippedNote(): void {
-  const note = $<HTMLParagraphElement>('#field-note');
-  const clipped = !note.classList.contains('is-open') && note.scrollWidth > note.clientWidth + 1;
-  note.classList.toggle('is-clipped', clipped);
-  if (clipped || note.classList.contains('is-open')) note.setAttribute('aria-expanded', String(note.classList.contains('is-open')));
-  else note.removeAttribute('aria-expanded');
-}
-
-$('#field-note').addEventListener('click', () => {
-  const note = $('#field-note');
-  if (!note.classList.contains('is-clipped') && !note.classList.contains('is-open')) return;
-  note.classList.toggle('is-open');
-  markClippedNote();
-});
-window.addEventListener('resize', () => markClippedNote());
 
 /** Offers allowed today (4 on Sunday Stumper, 6 on Wednesday Whisper, else 5). */
 /** Spots in today's dish: 4 on Four-spot Friday, otherwise 3. */
@@ -688,7 +675,7 @@ const REACTION_TEXT: Record<Reaction, { symbol: string; label: string }> = {
   loves: { symbol: '♥', label: 'right spot' },
   curious: { symbol: '?', label: 'wrong spot' },
   ignores: { symbol: 'z', label: 'not wanted' },
-  hush: { symbol: '·', label: 'not a heart' },
+  hush: { symbol: '·', label: 'miss' },
 };
 
 function reactionMark(reaction: Reaction): HTMLSpanElement {
