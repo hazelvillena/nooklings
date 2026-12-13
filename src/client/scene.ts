@@ -85,6 +85,14 @@ const DOTS = artGrid(['x.x.x'], '#f3efe2');
 const BANG = artGrid(['x', 'x', 'x', '.', 'x'], '#ffd23f');
 const QUERY = artGrid(['xx.', '..x', '.x.', '...', '.x.'], '#ffd23f');
 const SWEAT = artGrid(['.x.', 'xxx', 'xxx', '.x.'], '#8fd0ff');
+/** Where it peeks from at each step of trust (0 to 3 in half steps). */
+function spotFor(level: number): { dx: number; low: number } {
+  if (level < 0.5) return { dx: 0, low: 0 };
+  if (level < 1) return { dx: -10, low: 2 };
+  if (level < 1.5) return { dx: 8, low: 0 };
+  return { dx: 0, low: 0 };
+}
+
 /** Ducking out of view and coming up in a new spot. */
 const MOVE_MS = 700;
 /** How long the whole-offer beat lasts, by mood. */
@@ -138,7 +146,6 @@ export class Scene {
   private spot = { dx: 0, low: 0 };
   /** Ducking out of view to come up somewhere else. */
   private move: { from: { dx: number; low: number }; to: { dx: number; low: number }; start: number } | undefined;
-  private round = 0;
   private readonly litCache = new Map<string, Grid>();
 
   constructor(
@@ -228,7 +235,10 @@ export class Scene {
   /** 0 = a shadow with shining eyes, 3 = almost fully out. */
   setReveal(level: number, instant = false): void {
     this.targetReveal = level;
-    if (instant) this.reveal = level;
+    if (instant) {
+      this.reveal = level;
+      this.spot = spotFor(level);
+    }
   }
 
   /** Prototype: pick a peek style (?peek=a|b|c in preview). */
@@ -243,15 +253,10 @@ export class Scene {
   peek(mood: RoundMood): void {
     if (!this.peekStyle) return;
     let now = performance.now();
-    // It ducks and comes up somewhere else: toward you after a better
-    // offer, off to the side or lower down after a worse one.
-    this.round += 1;
-    const pick = createRandom(hashString(`spot:${this.seed}:${this.round}`))();
-    const sides = [{ dx: -11, low: 0 }, { dx: 11, low: 0 }, { dx: -6, low: 3 }, { dx: 7, low: 3 }];
-    const shy = [{ dx: 0, low: 7 }, { dx: -12, low: 2 }, { dx: 12, low: 2 }];
-    const options = mood === 'warmer' || mood === 'close' ? [{ dx: 0, low: 0 }] : mood === 'cold' || mood === 'worse' ? shy : sides;
-    const fresh = options.filter((option) => option.dx !== this.spot.dx || option.low !== this.spot.low);
-    const to = (fresh.length ? fresh : options)[Math.floor(pick * (fresh.length || options.length))] ?? { dx: 0, low: 0 };
+    // Peekaboo: each new step of trust brings it up somewhere new (eyes in
+    // the middle, an ear from the left, a peek from the right, then up in
+    // the middle). A step back never happens: trust is the best offer so far.
+    const to = spotFor(this.targetReveal);
     if (to.dx !== this.spot.dx || to.low !== this.spot.low) {
       if (!motion.reduced) {
         this.move = { from: this.spot, to, start: now };
@@ -380,6 +385,12 @@ export class Scene {
         return { dx: 0, dy: step(duck), face: t < 0.55 ? 'ignores' : 'idle', t };
       }
     }
+  }
+
+  /** The first row of the sprite with anything in it: crown or ear tips. */
+  private headRow(): number {
+    const index = this.creatureFor('idle').findIndex((row) => row.some(Boolean));
+    return index < 0 ? 0 : index;
   }
 
   /** Where it peeks from right now, ducking out of view between spots. */
@@ -571,7 +582,7 @@ export class Scene {
       drawGrid(ctx, sprite, left, y, { scale: s });
       headTop = y;
     } else {
-      const visible = 26 + this.reveal * 2;
+      const visible = 26 + this.reveal * (this.peekStyle ? 2.4 : 2);
       const [joltX, joltY] = this.joltOffset(time);
       const pose = this.beatPose(time);
       const leanX = this.lean && time < this.lean.until ? this.lean.dx : 0;
@@ -586,7 +597,9 @@ export class Scene {
         const at = this.spotNow(time);
         x += at.dx;
         spotDy = at.dy;
-        const lightRow = this.reveal < 0.9 ? 0 : Math.round(9 + this.reveal * 6);
+        // Light creeps down its body: a fifth of it at one heart, four fifths at two hearts and a ?.
+        const head = this.headRow();
+        const lightRow = this.reveal < 0.9 ? 0 : Math.round(head + 1 + ((this.reveal - 0.5) / 2.5) * (28 - head));
         const mystery = lightRow ? this.litFor(face, lightRow) : this.silhouetteFor(face);
         ctx.save();
         ctx.beginPath();
