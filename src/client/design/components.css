@@ -1852,7 +1852,19 @@ h3,
 }
 
 /* Nothing to press: the bubble is the line alone. */
-.buddy-actions:has(.buddy-go[hidden]) {
+.buddy-actions:has(.buddy-go[hidden]):has(.buddy-skip[hidden]) {
+  display: none;
+}
+
+/* Skip to the end: quiet small text beside the button, for players who just
+   want the wrap-up. Full height tap target, no box. */
+.buddy-skip {
+  min-height: var(--tap-target);
+  font-size: var(--text-sm);
+  color: var(--color-ink-soft);
+}
+
+.buddy-skip[hidden] {
   display: none;
 }
 

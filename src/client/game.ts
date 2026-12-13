@@ -1313,7 +1313,9 @@ function presentGuide(fresh: boolean): void {
     pointAt(view, fresh);
     return;
   }
-  showStep(view, fresh, `Step ${index + 1} of ${plan.length}: ${GUIDE_TEXT[next.id].label}. ${view.line}`);
+  // Two or more extras left: a quiet way past them all, straight to the wrap-up.
+  const extras = plan.filter((step) => step.status === 'todo' && SKIPPABLE.includes(step.id)).length;
+  showStep({ ...view, skipAll: SKIPPABLE.includes(next.id) && extras >= 2 }, fresh, `Step ${index + 1} of ${plan.length}: ${GUIDE_TEXT[next.id].label}. ${view.line}`);
 }
 
 const reducedMotion = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1346,6 +1348,19 @@ function laterGuide(): void {
   guideMoved = true;
   saveGuide(skipStep(guideMemory, id));
   if (id === 'place') setArranging(false);
+  renderGuide(true);
+}
+
+/** The steps "Skip to the end" leaves for later: the extras after the gift. */
+const SKIPPABLE: readonly GuideId[] = ['home', 'name', 'vote', 'tip'];
+
+/** Leave every extra step (name, tomorrow's place, tip) for later and go straight to the wrap-up. */
+function skipToEnd(): void {
+  let memory = guideMemory;
+  for (const step of todayPlan()) if (step.status === 'todo' && SKIPPABLE.includes(step.id)) memory = skipStep(memory, step.id);
+  guideMoved = true;
+  saveGuide(memory);
+  for (const selector of Object.values(foldFor)) $<HTMLDetailsElement>(selector).open = false;
   renderGuide(true);
 }
 
@@ -3576,6 +3591,9 @@ function bindControls(): void {
       if (!coaching()) goGuide();
     },
     later: () => (coaching() ? endCoach() : laterGuide()),
+    skipAll: () => {
+      if (!coaching()) skipToEnd();
+    },
   });
   for (const id of ['#finale-x', '#finale-close']) $(id).addEventListener('click', closeFinale);
   $('#finale-visitor').addEventListener('click', () => {

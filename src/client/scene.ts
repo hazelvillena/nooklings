@@ -110,6 +110,15 @@ function layer(width: number, height: number): [HTMLCanvasElement, CanvasRenderi
 /** The nook in world pixels: the hole and its rim of stones, the nookling fully revealed (32 px tall above HOLE_BOTTOM) and its bubble beside the head. */
 const NOOK_AREA = { left: HOLE.x - HOLE.rx - 5, top: HOLE_BOTTOM - 32 - 9, right: HOLE.x + 26, bottom: HOLE_BOTTOM + 2 };
 
+/**
+ * What the camera always keeps in frame, in world pixels: the nook while it
+ * hides (with room for a peek from either side and its bubble), and once
+ * befriended, also the path where it lands, its feet and shadow. A short
+ * frame slides the view, and only zooms out if that is not enough.
+ */
+const IN_VIEW = { left: HOLE.x - 36, right: HOLE.x + 36, top: NOOK_AREA.top - 2, bottom: NOOK_AREA.bottom + 4 };
+const IN_VIEW_OUT = { ...IN_VIEW, bottom: HOLE_BOTTOM + 8 + CREATURE_SIZE + 4 };
+
 export class Scene {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly world: World;
@@ -117,6 +126,8 @@ export class Scene {
   /** Where the world's art starts on the canvas, in device pixels (wide screens). */
   private offsetX = 0;
   private offsetY = 0;
+  /** The last scale and offsets painted, so a camera move repaints the layers. */
+  private camera = '';
   private groundLayer: HTMLCanvasElement | undefined;
   private rimLayer: HTMLCanvasElement | undefined;
   private backdrop: { key: string; grid: Grid; left: number; top: number } | undefined;
@@ -211,9 +222,16 @@ export class Scene {
       this.scale = width / WORLD_WIDTH;
       height = Math.round(WORLD_HEIGHT * this.scale);
     }
+    // Never crop the nookling: zoom out just enough for the nook (and, once
+    // befriended, where it stands) to fit, then slide the view to show it.
+    const keep = this.befriended ? IN_VIEW_OUT : IN_VIEW;
+    this.scale = Math.min(this.scale, height / (keep.bottom - keep.top), width / (keep.right - keep.left));
+    const centerY = (height - WORLD_HEIGHT * this.scale) / 2;
     this.offsetX = Math.round((width - WORLD_WIDTH * this.scale) / 2);
-    this.offsetY = Math.round((height - WORLD_HEIGHT * this.scale) / 2);
-    if (this.canvas.width === width && this.canvas.height === height && this.groundLayer) return;
+    this.offsetY = Math.round(Math.min(height - keep.bottom * this.scale, Math.max(-keep.top * this.scale, centerY)));
+    const camera = `${this.scale}:${this.offsetX}:${this.offsetY}`;
+    if (this.canvas.width === width && this.canvas.height === height && this.groundLayer && camera === this.camera) return;
+    this.camera = camera;
     this.canvas.width = width;
     this.canvas.height = height;
     this.paintStatic();
@@ -280,7 +298,10 @@ export class Scene {
 
   setBefriended(value: boolean): void {
     if (value && !this.befriended) this.hopStart = performance.now();
+    const changed = value !== this.befriended;
     this.befriended = value;
+    // Where it lands must be in frame too.
+    if (changed) this.resize();
     if (value) this.expression = 'loves';
   }
 

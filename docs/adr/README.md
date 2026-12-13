@@ -51,3 +51,4 @@ One file per decision, numbered, never rewritten; supersede with a new ADR inste
 | [0045](0045-the-win-moment-a-key-under-the-strip.md) | The win gets its moment, the key sits under the strip, the field note keeps to one line | Accepted |
 | [0046](0046-peekaboo-reveal-and-a-mood-per-offer.md) | A peekaboo reveal, and a mood after every offer | Accepted |
 | [0046](0046-a-clear-first-screen.md) | A clear first screen: nothing to read before the first offer, and no note on Wild Saturday | Accepted |
+| [0047](0047-never-crop-the-nookling-and-skip-to-the-end.md) | Never crop the nookling, and a quiet "Skip to the end" | Accepted |

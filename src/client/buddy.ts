@@ -38,6 +38,8 @@ export type BuddyView = {
   pointNow?: boolean;
   /** Phones: dock at the top (over the scene) instead of the bottom. */
   dock?: 'top' | 'bottom';
+  /** Offer a quiet "Skip to the end": leave the rest of today's steps for later. */
+  skipAll?: boolean;
 };
 
 const IDLE_MS = 5000;
@@ -53,6 +55,7 @@ const art = query<HTMLElement>('#buddy-art');
 const say = query<HTMLParagraphElement>('#buddy-say');
 const go = query<HTMLButtonElement>('#buddy-go');
 const later = query<HTMLButtonElement>('#buddy-later');
+const skipAll = query<HTMLButtonElement>('#buddy-skip');
 const live = query<HTMLParagraphElement>('#buddy-live');
 const paw = query<HTMLElement>('#buddy-paw');
 
@@ -77,7 +80,7 @@ export function setBuddy(key: string, grid: Grid): void {
   art.replaceChildren(gridCanvas(grid, 2, ''));
 }
 
-export function onBuddy(handlers: { go: () => void; later: () => void }): void {
+export function onBuddy(handlers: { go: () => void; later: () => void; skipAll: () => void }): void {
   go.addEventListener('click', () => {
     // The step moves somewhere else: step aside until the next spot is known,
     // so the card never lingers over the new target (back after 1.5 s at most).
@@ -87,6 +90,7 @@ export function onBuddy(handlers: { go: () => void; later: () => void }): void {
     handlers.go();
   });
   later.addEventListener('click', handlers.later);
+  skipAll.addEventListener('click', handlers.skipAll);
   // Any tap or key means you're not stuck: the arrow waits again.
   const awake = (): void => {
     paw.hidden = true;
@@ -150,6 +154,7 @@ export function showStep(
   say.textContent = next.line;
   go.hidden = !next.action;
   go.textContent = next.action ?? '';
+  skipAll.hidden = !next.skipAll;
   spot([...(next.target ? [next.target] : []), ...(next.also ?? [])], fresh);
   if (changed) {
     replay(card, 'is-hop');
