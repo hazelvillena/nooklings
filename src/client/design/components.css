@@ -2417,3 +2417,58 @@ h3,
     animation: none;
   }
 }
+
+/* Prototype (?peek=c): what the nookling says after an offer, beside its head. */
+.peek-say {
+  position: absolute;
+  z-index: 2;
+  max-width: 150px;
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-highlight);
+  border: 2px solid var(--color-ink);
+  box-shadow: var(--shadow-sm);
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  line-height: 1.2;
+  pointer-events: none;
+}
+
+/* The tail: a small step of pixels pointing down at its head. */
+.peek-say::after {
+  content: '';
+  position: absolute;
+  bottom: -8px;
+  left: 8px;
+  width: 8px;
+  height: 6px;
+  background: var(--color-highlight);
+  border: 2px solid var(--color-ink);
+  border-top: 0;
+  border-right: 0;
+}
+
+.peek-say.is-left::after {
+  left: auto;
+  right: 8px;
+  border-left: 0;
+  border-right: 2px solid var(--color-ink);
+}
+
+.peek-say.is-new {
+  animation: peek-say-in var(--duration-base) var(--ease-pop);
+}
+
+@keyframes peek-say-in {
+  from {
+    transform: translateY(6px) scale(0.9);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .peek-say.is-new {
+    animation: none;
+  }
+}

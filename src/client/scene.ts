@@ -22,6 +22,19 @@ const EYE_GLINT = '#ffe27a';
 const EYE_ROW = 18;
 
 type Bubble = { reaction: Reaction; until: number };
+/**
+ * How a whole offer went, next to the best one before it (prototype,
+ * ?peek=a|b|c in preview). cold: nothing wanted. mixed: no hearts, some
+ * wanted in other spots. worse / same / warmer: fewer, as many or more
+ * hearts than the best so far. close: one lure to go.
+ */
+export type RoundMood = 'cold' | 'mixed' | 'worse' | 'same' | 'warmer' | 'close';
+/** a: body language. b: it takes the lures. c: body language and a line in its voice. */
+export type PeekStyle = 'a' | 'b' | 'c';
+type Beat = { mood: RoundMood; start: number; duration: number };
+/** Style b: an offered lure resting on the rim, and what happens to it. */
+type RimLure = { lure: Lure; slot: number; spots: number; state: 'land' | 'rest' | 'eat' | 'sniff' | 'flick' | 'roll'; start: number };
+type Burst = { kind: 'heart' | 'spark'; x: number; y: number; start: number; drift: number };
 type Flying = { lure: Lure; start: number; duration: number };
 type Sparkle = { x: number; y: number; phase: number };
 /** Small living details that make a place feel inhabited. */
@@ -66,6 +79,15 @@ const BUBBLE_GRIDS: Record<Reaction, Grid> = {
   hush: artGrid(BUBBLES.hush.art, BUBBLES.hush.color),
 };
 
+const MINI_HEART = artGrid(['x.x', 'xxx', '.x.'], '#ff5a5f');
+const SPARK = artGrid(['.x.', 'xxx', '.x.'], '#ffd23f');
+const DOTS = artGrid(['x.x.x'], '#f3efe2');
+const BANG = artGrid(['x', 'x', 'x', '.', 'x'], '#ffd23f');
+const QUERY = artGrid(['xx.', '..x', '.x.', '...', '.x.'], '#ffd23f');
+const SWEAT = artGrid(['.x.', 'xxx', 'xxx', '.x.'], '#8fd0ff');
+/** How long the whole-offer beat lasts, by mood. */
+const BEAT_MS: Record<RoundMood, number> = { cold: 1500, mixed: 1100, worse: 1200, same: 900, warmer: 1100, close: 1400 };
+
 function layer(width: number, height: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -102,6 +124,14 @@ export class Scene {
   private readonly ambient: Ambient[] = [];
   private readonly creatureCache = new Map<Expression, Grid>();
   private readonly silhouetteCache = new Map<Expression, Grid>();
+  /** Prototype: livelier peeks after each offer. Unset keeps today's look. */
+  private peekStyle: PeekStyle | undefined;
+  private beat: Beat | undefined;
+  private rimLures: RimLure[] = [];
+  private bursts: Burst[] = [];
+  /** Style b: the nookling leans toward a lure on the rim. */
+  private lean: { dx: number; start: number; until: number } | undefined;
+  private pawGrid: Grid | undefined;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -193,6 +223,32 @@ export class Scene {
     if (instant) this.reveal = level;
   }
 
+  /** Prototype: pick a peek style (?peek=a|b|c in preview). */
+  setPeekStyle(style: PeekStyle | undefined): void {
+    this.peekStyle = style;
+  }
+
+  /**
+   * After an offer: one beat of body language for how the whole offer went.
+   * It plays while the player picks again, so it never slows the game.
+   */
+  peek(mood: RoundMood): void {
+    if (!this.peekStyle) return;
+    const now = performance.now();
+    this.beat = { mood, start: now, duration: BEAT_MS[mood] };
+    this.lean = undefined;
+    // Style b: any lure it was unsure of rolls back to you.
+    for (const rim of this.rimLures) if (rim.state === 'sniff') Object.assign(rim, { state: 'roll', start: now + 250 });
+    const head = HOLE_BOTTOM - 26 - this.reveal * 2;
+    if (mood === 'warmer' || mood === 'close') {
+      const count = mood === 'close' ? 6 : 4;
+      for (let index = 0; index < count; index += 1) {
+        this.bursts.push({ kind: mood === 'close' && index % 2 ? 'spark' : 'heart', x: HOLE.x - 16 + (index * 32) / (count - 1), y: head + 2, start: now + 120 + index * 70, drift: index % 2 ? 1 : -1 });
+      }
+    }
+    haptic(mood === 'close' ? [8, 40, 8, 40, 8] : mood === 'warmer' ? [10, 30, 10] : 6);
+  }
+
   setBefriended(value: boolean): void {
     if (value && !this.befriended) this.hopStart = performance.now();
     this.befriended = value;
@@ -206,9 +262,23 @@ export class Scene {
       const lure = offer[index];
       const reaction = reactions[index];
       if (!lure || !reaction) continue;
-      if (!this.skipping) this.flying = { lure, start: performance.now(), duration: motion.lureFlight };
-      await this.pause(motion.lureFlight);
-      this.flying = undefined;
+      if (this.peekStyle === 'b') {
+        if (index === 0) this.rimLures = [];
+        const rim: RimLure = { lure, slot: index, spots: offer.length, state: 'land', start: performance.now() };
+        this.rimLures.push(rim);
+        await this.pause(motion.lureFlight);
+        const now = performance.now();
+        const at = this.rimSpot(index, offer.length);
+        if (reaction === 'loves') Object.assign(rim, { state: 'eat', start: now });
+        else if (reaction === 'ignores') Object.assign(rim, { state: 'flick', start: now });
+        else Object.assign(rim, { state: reaction === 'curious' ? 'sniff' : 'rest', start: now });
+        if (reaction !== 'hush' && !motion.reduced) this.lean = { dx: Math.max(-4, Math.min(4, Math.round((at.x + 6 - HOLE.x) / 4))), start: now, until: now + motion.reactionHold + 200 };
+        if (reaction === 'loves') this.bursts.push({ kind: 'heart', x: HOLE.x - 1, y: HOLE_BOTTOM - 30, start: now + 200, drift: index % 2 ? 1 : -1 });
+      } else {
+        if (!this.skipping) this.flying = { lure, start: performance.now(), duration: motion.lureFlight };
+        await this.pause(motion.lureFlight);
+        this.flying = undefined;
+      }
       // A hush gives nothing away: the nookling just keeps watching.
       this.expression = reaction === 'hush' ? 'idle' : reaction;
       this.bubble = { reaction, until: performance.now() + Math.max(motion.reactionHold, 350) };
@@ -229,6 +299,125 @@ export class Scene {
   private async pause(ms: number): Promise<void> {
     const end = performance.now() + ms;
     while (!this.skipping && performance.now() < end) await wait(Math.min(40, end - performance.now()));
+  }
+
+  /** Style b: where an offered lure rests on the rim (its top left). */
+  private rimSpot(slot: number, spots: number): { x: number; y: number } {
+    const gap = spots > 3 ? 11 : 14;
+    const x = Math.round(HOLE.x - 6 - ((spots - 1) * gap) / 2 + slot * gap);
+    return { x, y: HOLE_BOTTOM - 9 };
+  }
+
+  /** The beat's pose: a nudge in art pixels and a face, or nothing. */
+  private beatPose(time: number): { dx: number; dy: number; face?: Expression; t: number } | undefined {
+    if (!this.beat) return undefined;
+    const t = (time - this.beat.start) / this.beat.duration;
+    if (t >= 1) {
+      this.beat = undefined;
+      return undefined;
+    }
+    if (motion.reduced) {
+      const face: Record<RoundMood, Expression> = { cold: 'ignores', mixed: 'curious', worse: 'ignores', same: 'idle', warmer: 'loves', close: 'loves' };
+      return { dx: 0, dy: 0, face: face[this.beat.mood], t };
+    }
+    const step = (value: number) => Math.round(value);
+    const ease = (from: number, to: number, a: number, b: number) => (t <= a ? from : t >= b ? to : from + (to - from) * ((t - a) / (b - a)));
+    switch (this.beat.mood) {
+      case 'close': {
+        // Pops right up, trembles with excitement, then settles high.
+        const rise = t < 0.15 ? ease(0, -10, 0, 0.15) : t < 0.75 ? -10 : ease(-10, 0, 0.75, 1);
+        const shake = t > 0.15 && t < 0.75 ? (Math.floor(time / 50) % 2 ? 1 : -1) : 0;
+        return { dx: shake, dy: step(rise), face: 'loves', t };
+      }
+      case 'warmer': {
+        // A happy double bounce, ending higher than before.
+        const hop = Math.abs(Math.sin(Math.min(1, t / 0.7) * Math.PI * 2)) * (t < 0.35 ? 8 : 4);
+        return { dx: 0, dy: -step(hop), face: 'loves', t };
+      }
+      case 'same': {
+        // A slow tilt one way, then the other: hm.
+        const sway = t < 0.8 ? Math.round(Math.sin(t * Math.PI * 2.5) * 2) : 0;
+        return { dx: sway, dy: 0, face: 'curious', t };
+      }
+      case 'mixed': {
+        // Looks left, looks right, leaning out to see better.
+        const look = t < 0.25 ? -3 : t < 0.55 ? 3 : t < 0.8 ? -1 : 0;
+        return { dx: look, dy: step(ease(0, -3, 0, 0.2) - ease(0, -3, 0.8, 1)), face: 'curious', t };
+      }
+      case 'worse': {
+        // Droops down, then slowly comes back up.
+        const sink = t < 0.25 ? ease(0, 7, 0, 0.25) : t < 0.6 ? 7 : ease(7, 0, 0.6, 1);
+        return { dx: 0, dy: step(sink), face: 'ignores', t };
+      }
+      case 'cold': {
+        // Ducks all the way down, then just the eyes creep back.
+        const duck = t < 0.12 ? ease(0, 22, 0, 0.12) : t < 0.55 ? 22 : ease(22, 0, 0.55, 1);
+        return { dx: 0, dy: step(duck), face: t < 0.55 ? 'ignores' : 'idle', t };
+      }
+    }
+  }
+
+  /** The nookling's paws, curled over the rim when it leans out. */
+  private paws(): Grid {
+    if (!this.pawGrid) this.pawGrid = artGrid(['xxx', 'xxx'], this.day.creature.palette.base);
+    return this.pawGrid;
+  }
+
+  /** Style b: the offered lures on the rim. */
+  private paintRimLures(time: number, headTop: number): void {
+    const s = this.scale;
+    const keep: RimLure[] = [];
+    for (const rim of this.rimLures) {
+      const at = this.rimSpot(rim.slot, rim.spots);
+      const t = time - rim.start;
+      let x = at.x;
+      let y = at.y;
+      let gone = false;
+      if (rim.state === 'land') {
+        const k = Math.min(1, t / Math.max(1, motion.lureFlight));
+        y = Math.round(WORLD_HEIGHT - 6 + (at.y - (WORLD_HEIGHT - 6)) * k - Math.sin(k * Math.PI) * 10);
+      } else if (rim.state === 'eat') {
+        // Snatched into the hole, toward its mouth.
+        const k = Math.min(1, t / 260);
+        x = Math.round(at.x + (HOLE.x - 6 - at.x) * k);
+        y = Math.round(at.y + (headTop + 14 - at.y) * k);
+        gone = k >= 1;
+      } else if (rim.state === 'sniff') {
+        // Wobbles while it sniffs.
+        x += t >= 0 && t < 500 && !motion.reduced ? Math.floor(time / 80) % 2 : 0;
+      } else if (rim.state === 'flick') {
+        // Flicked away, off to the side and out of view.
+        const k = Math.min(1, t / 620);
+        const away = at.x + 6 < HOLE.x ? -1 : at.x + 6 > HOLE.x ? 1 : rim.slot % 2 ? 1 : -1;
+        x = Math.round(at.x + away * k * 60);
+        y = Math.round(at.y - Math.sin(k * Math.PI) * 18 + k * k * 40);
+        gone = k >= 1;
+      } else if (rim.state === 'roll') {
+        // Rolls back down to you.
+        if (t > 0) {
+          const k = Math.min(1, t / 520);
+          y = Math.round(at.y + k * k * 70);
+          gone = k >= 1;
+        }
+      }
+      if (gone) continue;
+      keep.push(rim);
+      drawGrid(this.ctx, lureGrid(rim.lure), x, y, { scale: s });
+    }
+    this.rimLures = keep;
+  }
+
+  private paintBursts(time: number): void {
+    const s = this.scale;
+    this.bursts = this.bursts.filter((burst) => time - burst.start < 900);
+    for (const burst of this.bursts) {
+      const t = (time - burst.start) / 900;
+      if (t < 0) continue;
+      const x = Math.round(burst.x + burst.drift * t * 6);
+      const y = Math.round(burst.y - t * 18);
+      if (t > 0.75 && Math.floor(time / 60) % 2) continue;
+      drawGrid(this.ctx, burst.kind === 'heart' ? MINI_HEART : SPARK, x, y, { scale: s });
+    }
   }
 
   /* Static layers ----------------------------------------------------- */
@@ -326,12 +515,25 @@ export class Scene {
     } else {
       const visible = 26 + this.reveal * 2;
       const [joltX, joltY] = this.joltOffset(time);
-      const top = Math.round(HOLE_BOTTOM - visible) + bob + joltY;
-      const shown = this.reveal < 0.5 ? this.silhouetteFor(expression) : sprite;
-      drawGrid(ctx, shown, left + joltX, top, { clipBottom: HOLE_BOTTOM + 1, scale: s });
+      const pose = this.beatPose(time);
+      const leanX = this.lean && time < this.lean.until ? this.lean.dx : 0;
+      const top = Math.round(HOLE_BOTTOM - visible) + bob + joltY + (pose?.dy ?? 0);
+      const face = pose?.face && !this.bubble ? (pose.face === 'idle' && blinking ? 'blink' : pose.face) : expression;
+      const shown = this.reveal < 0.5 ? this.silhouetteFor(face) : this.creatureFor(face);
+      const x = left + joltX + (pose?.dx ?? 0) + leanX;
+      drawGrid(ctx, shown, x, top, { clipBottom: HOLE_BOTTOM + 1, scale: s });
       if (this.rimLayer) ctx.drawImage(this.rimLayer, ...rimAt);
+      // Once it trusts you, its paws rest on the rim (not while it hops or ducks).
+      if (this.peekStyle && this.reveal >= 1.8 && Math.abs(top - bob - Math.round(HOLE_BOTTOM - visible)) <= 2) {
+        const pawY = HOLE_BOTTOM - 3;
+        drawGrid(ctx, this.paws(), x + 9, pawY, { scale: s });
+        drawGrid(ctx, this.paws(), x + 18, pawY, { scale: s });
+      }
       headTop = top;
+      if (this.peekStyle === 'b') this.paintRimLures(time, top);
+      if (pose) this.paintBeatMarks(pose.t, time, top, x);
     }
+    if (this.peekStyle) this.paintBursts(time);
 
     this.paintAmbient(time);
 
@@ -374,6 +576,33 @@ export class Scene {
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     requestAnimationFrame((next) => this.frame(next));
+  }
+
+  /** The beat's marks beside its head: !, ?, ..., a sweat drop. */
+  private paintBeatMarks(t: number, time: number, headTop: number, x: number): void {
+    if (!this.beat || this.bubble) return;
+    const s = this.scale;
+    const blinkOff = t > 0.85 && Math.floor(time / 70) % 2 === 1;
+    if (blinkOff) return;
+    const lift = motion.reduced ? 0 : Math.floor(time / 160) % 2;
+    const side = x + 27;
+    switch (this.beat.mood) {
+      case 'close':
+        drawGrid(this.ctx, BANG, side, headTop - 4 - lift, { scale: s });
+        break;
+      case 'mixed':
+      case 'same':
+        drawGrid(this.ctx, this.beat.mood === 'same' ? DOTS : QUERY, side, headTop + (this.beat.mood === 'same' ? 2 : -2) - lift, { scale: s });
+        break;
+      case 'worse':
+        if (t > 0.15) drawGrid(this.ctx, SWEAT, x + 24, headTop + 6 + Math.min(4, Math.floor(t * 8)), { scale: s });
+        break;
+      case 'cold':
+        if (t > 0.1 && t < 0.7) drawGrid(this.ctx, DOTS, HOLE.x - 3, HOLE.y - 2 - lift, { scale: s });
+        break;
+      default:
+        break;
+    }
   }
 
   /**

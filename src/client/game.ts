@@ -72,7 +72,7 @@ import {
 } from '../shared/nooklings';
 import { exitExpandedMode, navigateTo, showLoginPrompt } from '@devvit/web/client';
 import { creatureGrid, gridCanvas, lureGrid, silhouette, type Grid } from './pixels';
-import { Scene } from './scene';
+import { Scene, type PeekStyle, type RoundMood } from './scene';
 import { atlasSummary, placePicture, renderAtlas } from './atlas';
 import { HomeScene, type Friend, type Keepsake } from './home';
 import { dressedGrid, giftGrid } from './decor';
@@ -2066,6 +2066,72 @@ function alreadyTried(lures: readonly Lure[]): boolean {
   return lures.length === slots() && game.rows.some((row) => row.offer.every((lure, index) => lure === lures[index]));
 }
 
+/** Prototype (preview only): ?peek=a|b|c picks a livelier peek after each offer. */
+const PEEK_PARAM = new URLSearchParams(window.location.search).get('peek');
+const PEEK: PeekStyle | undefined = PEEK_PARAM === 'a' || PEEK_PARAM === 'b' || PEEK_PARAM === 'c' ? PEEK_PARAM : undefined;
+
+/** How a whole offer went, next to the best one before it. */
+function moodOf(reactions: readonly Reaction[], before: readonly OfferResult[]): RoundMood {
+  const hearts = (list: readonly Reaction[]) => list.filter((r) => r === 'loves').length;
+  const loved = hearts(reactions);
+  const best = Math.max(0, ...before.map((row) => hearts(row.reactions)));
+  if (loved && loved === slots() - 1 && loved > best) return 'close';
+  if (loved > best) return 'warmer';
+  if (loved && loved < best) return 'worse';
+  if (loved) return 'same';
+  if (reactions.includes('curious')) return best ? 'worse' : 'mixed';
+  return best ? 'worse' : 'cold';
+}
+
+/** Style c: what the nookling says after an offer, two ways each. */
+const PEEK_LINES: Record<RoundMood, [string, string]> = {
+  close: ['So close! Just one more...', 'Ooh! Almost, almost!'],
+  warmer: ['Ooh, warmer!', 'Mm! More like {heart}!'],
+  same: ['Hmm... same as before.', 'Hm. Not better, not worse.'],
+  mixed: ['Nice treats... wrong spots.', 'I like some of those. Not there, though.'],
+  worse: ['The one before was nicer...', 'Hmm. I liked last time better.'],
+  cold: ['Hmph. Not those.', 'Nope. None of those.'],
+};
+
+let sayTimer = 0;
+/** Style c: a speech bubble beside the nookling, for a moment. */
+function say(mood: RoundMood, result: OfferResult): void {
+  const heart = result.offer.find((_, index) => result.reactions[index] === 'loves');
+  const lines = PEEK_LINES[mood];
+  const pick = (heart || mood !== 'warmer' ? lines[game.rows.length % 2] : undefined) ?? lines[0];
+  const text = pick.replace('{heart}', heart ? `the ${LURE_LABELS[heart].toLowerCase()}` : 'that');
+  let bubble = sceneFrame.querySelector<HTMLParagraphElement>('.peek-say');
+  if (!bubble) {
+    bubble = h('p', { className: 'peek-say', attrs: { 'aria-hidden': 'true' } });
+    sceneFrame.append(bubble);
+  }
+  bubble.textContent = text;
+  bubble.hidden = false;
+  const nook = nookOnScreen();
+  const frame = sceneFrame.getBoundingClientRect();
+  if (nook) {
+    // Up beside its head, on a side clear of the offers-left badge; the tail points at it.
+    const width = nook.right - nook.left;
+    const top = Math.max(8, nook.top - frame.top + width * 0.1 - bubble.offsetHeight);
+    const badge = hud.getBoundingClientRect();
+    const place = (onRight: boolean): boolean => {
+      bubble.classList.toggle('is-left', !onRight);
+      bubble.style.top = `${top}px`;
+      bubble.style.left = onRight ? `${nook.right - frame.left - width * 0.3}px` : '';
+      bubble.style.right = onRight ? '' : `${frame.right - nook.left - width * 0.3}px`;
+      const box = bubble.getBoundingClientRect();
+      return box.left >= frame.left && box.right <= frame.right && (!badge.width || apart(box, badge, 4));
+    };
+    if (!place(true)) place(false);
+  }
+  replay(bubble, 'is-new');
+  bubble.hidden = false;
+  window.clearTimeout(sayTimer);
+  sayTimer = window.setTimeout(() => {
+    if (bubble) bubble.hidden = true;
+  }, 2600);
+}
+
 async function offer(): Promise<void> {
   const offered = fullDish();
   if (!offered || busy || alreadyTried(offered)) return;
@@ -2109,6 +2175,7 @@ async function offer(): Promise<void> {
       }
     });
 
+    const roundMood = moodOf(result.reactions, game.rows);
     game = reply.game;
     puzzle.game = game;
     // Hearts stay in their spots for the next offer; the rest of the dish clears.
@@ -2123,6 +2190,10 @@ async function offer(): Promise<void> {
     if (isAnyOffer(reply.answer)) puzzle.answer = reply.answer;
     if (Array.isArray(reply.quotes)) puzzle.quotes = reply.quotes;
     scene.setReveal(trustLevel());
+    if (!game.befriended) {
+      scene.peek(roundMood);
+      if (PEEK === 'c') say(roundMood, result);
+    }
     journeys.offerCommitted(game.rows.length);
 
     if (game.befriended) {
@@ -3627,6 +3698,7 @@ async function start(): Promise<void> {
     }
     els.scene.setAttribute('aria-label', `A nookling hiding in ${HIDEOUT_LABELS[hideout]}, ${place.name}`);
     scene = new Scene(els.scene, puzzle.seed, today);
+    scene.setPeekStyle(PEEK);
     scene.setReveal(game.finished ? 3 : trustLevel(), true);
     if (game.befriended) scene.setBefriended(true);
     bindControls();
