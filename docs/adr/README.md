@@ -49,3 +49,4 @@ One file per decision, numbered, never rewritten; supersede with a new ADR inste
 | [0043](0043-every-offer-in-view.md) | Every offer stays in view | Accepted |
 | [0044](0044-clue-strip-and-side-by-side-desktop.md) | A clue strip under the nookling, green for right, side by side on desktop | Accepted |
 | [0045](0045-the-win-moment-a-key-under-the-strip.md) | The win gets its moment, the key sits under the strip, the field note keeps to one line | Accepted |
+| [0046](0046-peekaboo-reveal-and-a-mood-per-offer.md) | A peekaboo reveal, and a mood after every offer | Accepted |

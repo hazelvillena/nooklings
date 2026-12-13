@@ -2076,9 +2076,13 @@ function alreadyTried(lures: readonly Lure[]): boolean {
   return lures.length === slots() && game.rows.some((row) => row.offer.every((lure, index) => lure === lures[index]));
 }
 
-/** Prototype (preview only): ?peek=a|b|c picks a livelier peek after each offer. */
+/**
+ * How the nookling peeks (ADR 0046): c, the peekaboo reveal with a mood and a
+ * line after each offer. In preview, ?peek=a|b picks the other prototypes and
+ * ?peek=off the old reveal, to compare.
+ */
 const PEEK_PARAM = new URLSearchParams(window.location.search).get('peek');
-const PEEK: PeekStyle | undefined = PEEK_PARAM === 'a' || PEEK_PARAM === 'b' || PEEK_PARAM === 'c' ? PEEK_PARAM : undefined;
+const PEEK: PeekStyle | undefined = PEEK_PARAM === 'off' ? undefined : PEEK_PARAM === 'a' || PEEK_PARAM === 'b' ? PEEK_PARAM : 'c';
 
 /** How a whole offer went, next to the best one before it. */
 function moodOf(reactions: readonly Reaction[], before: readonly OfferResult[]): RoundMood {
