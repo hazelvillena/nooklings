@@ -2116,15 +2116,22 @@ function say(mood: RoundMood, result: OfferResult): void {
   replay(bubble, 'is-new');
   bubble.hidden = false;
   window.clearTimeout(sayTimer);
-  sayTimer = window.setTimeout(() => {
-    if (bubble) bubble.hidden = true;
-  }, 2600);
+  // Up long enough to read, by its length: players glance down to the lures and back.
+  sayTimer = window.setTimeout(hideSay, motion.readHold(text));
+}
+
+/** The next offer starts: the last line makes way for the new reactions. */
+function hideSay(): void {
+  window.clearTimeout(sayTimer);
+  const bubble = sceneFrame.querySelector<HTMLParagraphElement>('.peek-say');
+  if (bubble) bubble.hidden = true;
 }
 
 async function offer(): Promise<void> {
   const offered = fullDish();
   if (!offered || busy || alreadyTried(offered)) return;
   busy = true;
+  hideSay();
   renderBasket();
   setStatus('You hold out your offering...');
   // While the nookling reacts, the coach steps back and nothing is ringed;

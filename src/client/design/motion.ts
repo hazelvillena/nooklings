@@ -25,6 +25,9 @@ export const motion = {
   /** How long the win holds on the nookling, out with its hearts, before the
      reward card (a tap skips). Kept with reduced motion: it's a pause, not a move. */
   winHold: reduced ? 1400 : 2600,
+  /** How long the nookling's speech bubble stays up: long enough to read
+     after a glance away to the lures. Not motion, so kept with reduced motion. */
+  readHold: (text: string): number => Math.min(8000, 4500 + text.length * 70),
   /** Idle bob frame length; pixel art moves in steps, not tweens. */
   bobFrame: 520,
   /** Ease from the current value toward a target each frame (0..1). */
