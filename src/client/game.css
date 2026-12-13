@@ -3437,8 +3437,12 @@ body.has-buddy {
   font-size: var(--text-2xs);
 }
 
-/* Phones: the field note keeps to one line. If it's cut, it ends in "more"
-   and a tap opens it in full. */
+/* The field note: the full sentence on wide windows, the short form on
+   phones, always one line there (ADR 0045). */
+.field-note-short {
+  display: none;
+}
+
 @media not all and (min-width: 640px) and (min-aspect-ratio: 1/1) {
   .field-note {
     white-space: nowrap;
@@ -3451,26 +3455,19 @@ body.has-buddy {
     margin: 0 var(--space-2) 0 0;
   }
 
-  .field-note.is-clipped {
-    position: relative;
-    padding-right: calc(var(--space-3) + 3.2em);
-    cursor: pointer;
+  .field-note-full {
+    display: none;
   }
 
-  .field-note.is-clipped::after {
-    content: 'more';
-    position: absolute;
-    top: 50%;
-    right: var(--space-3);
-    transform: translateY(-50%);
+  .field-note-short {
+    display: inline;
+  }
+}
+
+/* The narrowest phones: a size smaller, so the short note still fits. */
+@media (max-width: 340px) {
+  .field-note {
     font-size: var(--text-xs);
-    font-weight: 700;
-    text-decoration: underline;
-  }
-
-  .field-note.is-open {
-    white-space: normal;
-    cursor: pointer;
   }
 }
 

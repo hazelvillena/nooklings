@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { getAnswer, getClue, useAnswerSalt } from './puzzle';
+import { clueShort, clueText } from '../../shared/rules';
 
 // Tests use their own key; the real one is a secret setting on Reddit.
 useAnswerSalt('test-salt-not-the-real-one');
@@ -794,5 +795,15 @@ void describe('field names are kinds, not names', () => {
     assert.equal(aKind({ name: 'Oakling' }), 'an oakling');
     assert.equal(theNookling({ name: 'Tumble' }), 'the tumble');
     assert.equal(theNookling({ name: 'Tumble' }, 'Pip'), 'Pip');
+  });
+});
+
+void describe('clueShort', () => {
+  void it('shortens every clue to one short line and leaves other text alone', () => {
+    assert.equal(clueShort(clueText({ type: 'fond', kind: 'shiny' })), 'Likes shiny: bell or lamp');
+    assert.equal(clueShort(clueText({ type: 'never', kind: 'nutty' })), 'Never nutty: acorn');
+    assert.equal(clueShort(clueText({ type: 'first', kind: 'soft' })), 'Starts with soft: feather or ribbon');
+    assert.equal(clueShort(clueText({ type: 'last', kind: 'sweet' })), 'Ends with sweet: berry or honey');
+    assert.equal(clueShort('Something else.'), 'Something else.');
   });
 });

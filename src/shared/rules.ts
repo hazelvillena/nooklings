@@ -333,6 +333,25 @@ export function cluesFor(answer: readonly Lure[]): Clue[] {
   return all;
 }
 
+/**
+ * The same clue in a few words, for a field note that keeps to one line on
+ * a phone (ADR 0045). Reads the sentence clueText wrote, so it needs no new
+ * field from the server; anything else comes back as it was.
+ */
+export function clueShort(text: string): string {
+  const forms: [RegExp, (kind: string, names: string) => string][] = [
+    [/^It's fond of (\w+) things \((.+)\)\.$/, (kind, names) => `Likes ${kind}: ${names}`],
+    [/^It never touches anything (\w+) \((.+)\)\.$/, (kind, names) => `Never ${kind}: ${names}`],
+    [/^It always starts with something (\w+) \((.+)\)\.$/, (kind, names) => `Starts with ${kind}: ${names}`],
+    [/^It saves something (\w+) for last \((.+)\)\.$/, (kind, names) => `Ends with ${kind}: ${names}`],
+  ];
+  for (const [pattern, short] of forms) {
+    const match = pattern.exec(text);
+    if (match?.[1] && match[2]) return short(match[1], match[2]);
+  }
+  return text;
+}
+
 export function clueText(clue: Clue): string {
   const kind = KIND_WORDS[clue.kind];
   const names = LURE_KINDS[clue.kind].map((lure) => LURE_LABELS[lure].toLowerCase()).join(' or ');
