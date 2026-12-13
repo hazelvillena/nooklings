@@ -922,14 +922,6 @@ function fitOffers(): void {
   };
   const clearOf = (box: DOMRect | Box): boolean => Boolean(nook) && apart(box, nook!, room) && box.bottom + room <= frame.bottom;
 
-  // The badge.
-  const badge = hud.getBoundingClientRect();
-  let badgeInBar = Boolean(badge.width) && !clearOf(badge);
-  if (badgeInBar) {
-    sceneBar.append(hud);
-    if (!showBar()) return;
-  }
-
   // A stand-in row before the first offer, so the layout is settled from the start.
   const probe = rows.length ? undefined : historyRow({ offer: Array<Lure>(slots()).fill('berry'), reactions: [], befriended: false }, 0);
   if (probe) {
@@ -937,7 +929,6 @@ function fitOffers(): void {
     els.history.append(probe);
     offersBox.hidden = false;
   }
-  const count = probe ? 1 : rows.length;
 
   // The strip: every row, wrapped.
   sceneBar.classList.add('has-offers');
@@ -945,48 +936,12 @@ function fitOffers(): void {
   // The key to the marks sits right under them, so a miss is read in place.
   if (els.legend.parentElement !== sceneBar) sceneBar.append(els.legend);
   showBar();
-  // The nook moved up with the smaller frame: the badge may now touch it.
-  if (!badgeInBar && hud.getBoundingClientRect().width && !clearOf(hud.getBoundingClientRect())) {
-    sceneBar.append(hud);
-    badgeInBar = true;
-  }
-  if (badgeInBar) placeBarBadge(count);
+  // Offers left always stays in the scene's top-left corner (ADR 0045). If
+  // the full badge would touch the nook, the twist's tag steps out and only
+  // the pips stay (the status and the strip already show the twist).
+  const badge = hud.getBoundingClientRect();
+  if (badge.width && !clearOf(badge)) hud.classList.add('is-untagged');
   if (probe) probe.remove();
-}
-
-/**
- * The badge in the bar takes the free slots at the end of the first line:
- * the dots, else "3 left", else without the twist's tag (the dish and the
- * status already show the twist). If every slot holds a row, it sits at the
- * end of the status line instead of adding a line.
- */
-function placeBarBadge(count: number): void {
-  const columns = getComputedStyle(sceneBar).gridTemplateColumns.split(' ').filter(Boolean).length || 1;
-  const free = (columns - (count % columns)) % columns;
-  const rowW = rowWidth(slots());
-  for (const step of [[], ['is-count'], ['is-untagged'], ['is-count', 'is-untagged']]) {
-    hud.classList.remove('is-count', 'is-untagged');
-    hud.classList.add(...step);
-    const span = Math.ceil((hud.getBoundingClientRect().width + ROW_GAP) / (rowW + ROW_GAP));
-    if (span <= free) {
-      hud.style.gridColumn = `${-1 - span} / -1`;
-      return;
-    }
-  }
-  // No free slot: the end of the status line, if it shows.
-  if (!placeByStatus()) hud.style.gridColumn = '-2 / -1';
-}
-
-/** The badge at the end of the status line, compact; false while the status is hidden. */
-function placeByStatus(): boolean {
-  if (els.status.hidden || !els.status.getBoundingClientRect().height) return false;
-  hud.classList.add('is-by-status', 'is-count');
-  hud.style.removeProperty('grid-column');
-  els.status.after(hud);
-  const pad = parseFloat(getComputedStyle(els.status).paddingTop) || 0;
-  hud.style.top = `${els.status.offsetTop + pad}px`;
-  els.status.style.paddingRight = `${Math.ceil(hud.getBoundingClientRect().width) + 2 * ROW_GAP}px`;
-  return true;
 }
 
 new ResizeObserver(() => fitOffers()).observe(sceneFrame);
@@ -1481,9 +1436,9 @@ function coachView(beat: CoachBeat): BuddyView {
     return { ...playing, line: `Offer them!${keys}`, target: els.offerButton, focus: els.offerButton };
   }
   // Read: what to do with the marks that just showed (the paw points at them).
-  const left = maxTries() - game.rows.length;
+  // Offers left is on the scene already; the line is just the advice (ADR 0045).
   const advice = markAdvice(game.rows[0]?.reactions ?? []);
-  return { ...playing, line: `${advice} ${left} ${left === 1 ? 'offer' : 'offers'} left.`, target: els.history };
+  return { ...playing, line: advice, target: els.history };
 }
 
 /** Draw the coach for where the first round is; ends it (and How to play counts as seen) once it's over. */
