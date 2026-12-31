@@ -14,5 +14,8 @@ Everything about how Nooklings is designed and built. Keep it current: update th
 | [reddit-setup.md](reddit-setup.md) | Devvit login, test subreddit, demo post |
 | [ux-audit.md](ux-audit.md) | Daily and cozy game research, what fell short, what changed |
 | [playtest.md](playtest.md) | Full playtest and stress test: every path, 8 screens, keyboard, errors, slow network, scored against the judging criteria |
+| [app/release.md](app/release.md) | The iPhone and Android app: running it, costs, and the steps to both stores |
+| [app/store-listing.md](app/store-listing.md) | Store names, descriptions and answers, ready to paste |
+| [app/privacy.md](app/privacy.md) | The app's privacy policy, linked from the app and both stores |
 | [adr/](adr/) | Architecture decision records, one per decision |
 | [TEMPLATE-README.md](TEMPLATE-README.md) | The original README of Reddit's demo template we started from |

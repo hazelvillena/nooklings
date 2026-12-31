@@ -53,3 +53,4 @@ One file per decision, numbered, never rewritten; supersede with a new ADR inste
 | [0046](0046-a-clear-first-screen.md) | A clear first screen: nothing to read before the first offer, and no note on Wild Saturday | Accepted |
 | [0047](0047-never-crop-the-nookling-and-skip-to-the-end.md) | Never crop the nookling, and a quiet "Skip to the end" | Accepted |
 | [0048](0048-guide-progress-on-the-server-and-welcome-back.md) | Today's guide is kept on the server, and a simple welcome back | Accepted |
+| [0050](0050-a-standalone-app-from-the-same-game.md) | A standalone iPhone and Android app from the same game | Accepted |

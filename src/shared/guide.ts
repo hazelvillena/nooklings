@@ -18,7 +18,8 @@ export type GuideFacts = {
   named: boolean;
   /** null when today has no place vote (practice posts). */
   voted: boolean | null;
-  tipped: boolean;
+  /** null where there is no next player to leave a tip for (the app). */
+  tipped: boolean | null;
 };
 
 /** What only the guide remembers, per post. */
@@ -85,7 +86,7 @@ export function guidePlan(facts: GuideFacts, memory: GuideMemory): GuideStep[] {
   }
   steps.push(status('name', facts.named));
   if (facts.voted !== null) steps.push(status('vote', facts.voted));
-  steps.push(status('tip', facts.tipped));
+  if (facts.tipped !== null) steps.push(status('tip', facts.tipped));
   return steps;
 }
 
