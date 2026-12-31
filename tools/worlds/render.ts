@@ -5,10 +5,12 @@ import { creatureGrid, type Expression, type Grid } from '../../src/client/pixel
 import { ANIMALS } from './animals';
 import { ANIMALS2 } from './animals2';
 import { ANIMALS3 } from './animals3';
+import { ANIMALS4 } from './animals4';
 import { Paint } from './paint';
 import * as scenes from './scenes';
 import * as scenes2 from './scenes2';
 import * as scenes3 from './scenes3';
+import * as scenes4 from './scenes4';
 import { buildWorld } from '../../src/client/world';
 import { generateDay, PLACES } from '../../src/shared/nooklings';
 
@@ -26,9 +28,9 @@ function png(grid: Grid, scale: number): Buffer {
 
 const [out = '/tmp/worlds', ...only] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
-const all = { ...ANIMALS, ...ANIMALS2, ...ANIMALS3 };
+const all = { ...ANIMALS, ...ANIMALS2, ...ANIMALS3, ...ANIMALS4 };
 const draw = (key: string, expression: Expression = 'idle'): Grid => creatureGrid(all[key]!.creature, expression, all[key]!.parts);
-const build = { ...scenes, ...scenes2, ...scenes3 } as unknown as Record<string, () => scenes.World>;
+const build = { ...scenes, ...scenes2, ...scenes3, ...scenes4 } as unknown as Record<string, () => scenes.World>;
 const compose = (world: scenes.World, key: string): Grid => { const p = new Paint(world.ground.g.map((row) => [...row])); p.stamp(draw(key), 84, 47, 77); p.stamp(world.rim); return p.g; };
 for (const key of Object.keys(all)) {
   if (only.length && !only.includes(key)) continue;
