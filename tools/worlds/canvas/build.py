@@ -79,18 +79,18 @@ strip('Places-today','Places in the game today','One meadow layout and five hidi
 drawn={w[1] for w in worlds}
 rbg={'Sea':'#bfe6e2','Sky':'#dcd6f7','Underground':'#e6c9a4','Old forest':'#c3c9ec','Still water':'#f9cfe0','Snow and ice':'#cfe6f5','Fire and stone':'#f7b98a','Tiny world':'#ffdc7a','Caves and crystals':'#dcc4f5','Dry lands':'#f9c9a0','Fields and gardens':'#fbd08a','Jungle':'#c4e8b0','Special days':'#ffffff'}
 def rows(items):
-    return ''.join(f'<li style="display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-top: 2px solid rgba(29,26,36,0.16); font-size: 22px; line-height: 1.3"><span style="font-weight: 700">{html.escape(e["place"])}{" (drawn)" if e["place"] in drawn else ""}</span><span style="font-weight: 500; text-align: right">{html.escape(e["name"])}, {html.escape(e["animal"])}</span></li>\n' for e in items)
+    return ''.join(f'<li style="display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-top: 2px solid rgba(29,26,36,0.16); font-size: 22px; line-height: 1.3"><span style="font-weight: 700">{html.escape(e["place"])}</span><span style="font-weight: 500; text-align: right">{html.escape(e["name"])}, {html.escape(e["animal"])}</span></li>\n' for e in items)
 cols=''
 for n,bg in rbg.items():
-    items=[e for e in YEAR if e['realm']==n]
+    items=[e for e in YEAR if e['realm']==n and e['place'] in drawn]
     extra='grid-column: 1 / -1; ' if n=='Special days' else ''
     cols+=f'<div style="{extra}background: {bg}; padding: 26px 28px 20px; display: flex; flex-direction: column; gap: 12px">\n<h2 style="margin: 0; {D}; font-weight: 600; font-size: 32px; line-height: 1.1">{n}</h2>\n<ul style="margin: 0; padding: 0; list-style: none">\n{rows(items)}</ul>\n</div>\n'
 y3=y2+488+320
-HY=5070
-add('Year-map','A year of places and nooklings',0,y3,3440,HY,f'''<div style="width: 3440px; min-height: {HY}px; box-sizing: border-box; background: #fbf3dc; color: #1d1a24; {B}; padding: 48px; display: flex; flex-direction: column; gap: 36px">
+HY=2760
+add('Year-map','All the places and nooklings',0,y3,3440,HY,f'''<div style="width: 3440px; min-height: {HY}px; box-sizing: border-box; background: #fbf3dc; color: #1d1a24; {B}; padding: 48px; display: flex; flex-direction: column; gap: 36px">
 <div style="display: flex; align-items: baseline; gap: 36px">
-<h1 style="margin: 0; {D}; font-weight: 600; font-size: 60px; line-height: 1.1; white-space: nowrap">A year of places and nooklings</h1>
-<p style="margin: 0; font-size: 26px; font-weight: 500; line-height: 1.4; max-width: 2000px">There are 365 in all: twelve kinds of world with thirty places each, plus five special days. Every place gets its own drawing and its own nookling. {len(drawn)} are drawn so far.</p>
+<h1 style="margin: 0; {D}; font-weight: 600; font-size: 60px; line-height: 1.1; white-space: nowrap">All the places and nooklings</h1>
+<p style="margin: 0; font-size: 26px; font-weight: 500; line-height: 1.4; max-width: 2000px">{len(drawn)} in all: twelve kinds of world, plus five special days that come round once a year. Every place has its own drawing and its own nookling.</p>
 </div>
 <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px">
 {cols}</div>
