@@ -1,0 +1,46 @@
+/** Renders the study to PNG files: node tools/worlds/render.mjs <out dir> [world ...] */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { deflateSync, crc32 } from 'node:zlib';
+import { creatureGrid, type Grid } from '../../src/client/pixels';
+import { ANIMALS, draw } from './animals';
+import { Paint } from './paint';
+import * as scenes from './scenes';
+import { buildWorld } from '../../src/client/world';
+import { generateDay, PLACES } from '../../src/shared/nooklings';
+
+function png(grid: Grid, scale: number): Buffer {
+  const h = grid.length; const w = grid[0]?.length ?? 0; const row = w * scale * 4 + 1; const raw = Buffer.alloc(row * h * scale);
+  for (let y = 0; y < h; y += 1) {
+    const line = Buffer.alloc(row);
+    for (let x = 0; x < w; x += 1) { const c = grid[y]?.[x]; if (!c) continue; const n = parseInt(c.slice(1), 16); for (let s = 0; s < scale; s += 1) line.writeUInt32BE(((n << 8) | 255) >>> 0, 1 + (x * scale + s) * 4); }
+    for (let s = 0; s < scale; s += 1) line.copy(raw, (y * scale + s) * row);
+  }
+  const chunk = (type: string, data: Buffer): Buffer => { const body = Buffer.concat([Buffer.from(type), data]); const out = Buffer.alloc(8 + data.length + 4); out.writeUInt32BE(data.length); body.copy(out, 4); out.writeUInt32BE(crc32(body), 8 + data.length); return out; };
+  const head = Buffer.alloc(13); head.writeUInt32BE(w * scale); head.writeUInt32BE(h * scale, 4); head.set([8, 6, 0, 0, 0], 8);
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))]);
+}
+
+const [out = '/tmp/worlds', ...only] = process.argv.slice(2);
+mkdirSync(out, { recursive: true });
+const compose = (world: scenes.World, key: string): Grid => { const p = new Paint(world.ground.g.map((row) => [...row])); p.stamp(draw(key), 84, 47, 77); p.stamp(world.rim); return p.g; };
+for (const key of Object.keys(ANIMALS)) {
+  if (only.length && !only.includes(key)) continue;
+  writeFileSync(`${out}/${key}.png`, png(compose((scenes as unknown as Record<string, () => scenes.World>)[key]!(), key), 2));
+  writeFileSync(`${out}/a-${key}.png`, png(draw(key), 6));
+  writeFileSync(`${out}/b-${key}.png`, png(draw(key, 'loves'), 6));
+}
+const looks: Record<string, scenes.PondLook> = {
+  autumn: { ...scenes.POND_DAY, water: ['#8a8f6a', '#6f7a5c', '#56624e'], pad: ['#f0c45a', '#cf8a34', '#96562a'], petal: ['#fff0c8', '#ffb45a', '#e06a34'], small: ['#fff4d8', '#ffd890', '#e8a050'], ink: '#33251c', dark: '#4a1c1c', extra: 'leaves' },
+  night: { ...scenes.POND_DAY, water: ['#33408f', '#232c70', '#181e54'], pad: ['#5fa0a8', '#34707f', '#224c62'], petal: ['#f0ecff', '#b4a4f4', '#6f5cc8'], heart: ['#fffbd0', '#ffe27a', '#c4a04a'], small: ['#ffffff', '#dcd8ff', '#a49ae8'], ink: '#0c0f30', dark: '#1a0f3c', extra: 'stars' },
+  rain: { ...scenes.POND_DAY, water: ['#a4b8c4', '#8aa2b2', '#70899c'], pad: ['#9cc8a0', '#5f9a80', '#3c7068'], petal: ['#ffffff', '#e4eef4', '#a8bccc'], heart: ['#eaf6b0', '#c4d86a', '#8aa044'], small: ['#fff4f8', '#ffd0dc', '#e098b0'], ink: '#24384a', dark: '#2c3a50', extra: 'rain' },
+};
+if (!only.length || only.includes('looks')) for (const [name, look] of Object.entries(looks)) writeFileSync(`${out}/pond-${name}.png`, png(compose(scenes.pond(look, `pond-${name}`), 'pond'), 2));
+
+if (!only.length || only.includes('today')) for (const [name, seed] of [['Meadow', 'cast:Dimple'], ['Mossy ruins', 'cast:Tumble'], ['Birch wood', 'cast:Grublet'], ['Crystal hollow', 'cast:Puffkin']] as const) {
+  const place = PLACES.find((item) => item.name === name)!;
+  const { ground, rim } = buildWorld(seed, place, place.hideouts[0]!);
+  const p = new Paint(ground.map((row) => [...row]));
+  p.stamp(creatureGrid(generateDay(seed).creature), 84, 47, 77);
+  p.stamp(rim);
+  writeFileSync(`${out}/today-${name.toLowerCase().replace(' ', '-')}.png`, png(p.g, 2));
+}
