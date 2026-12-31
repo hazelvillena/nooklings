@@ -106,7 +106,7 @@ Redwood hollow, banana slug, Bananoo
 Stepping-stone stream, wood frog, Croakley
 Bluebell carpet, fawn, Speckla
 Autumn maples, red squirrel, Russet
-Mushroom staircase, toad, Toadsworth
+Mushroom staircase, toad, Toadimus
 Lichen boulders, glass lizard, Lichette
 Charcoal clearing, robin chick, Cinderella
 Bramble tunnel, wren chick, Brambo
