@@ -35,6 +35,8 @@ function gameOnPhone(): Plugin {
 export default defineConfig({
   root: here('.'),
   base: './',
+  // The game's own picture files travel inside the app, so it stays offline.
+  publicDir: here('../public'),
   plugins: [gameOnPhone()],
   define: { __APP_VERSION__: JSON.stringify(version) },
   server: { fs: { allow: [here('..')] } },
