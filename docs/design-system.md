@@ -119,6 +119,7 @@ Hierarchy, top to bottom: the world (largest, the thing you look at), then the t
 
 ## Adding things
 
+- **A world:** draw a scene in `tools/worlds/scenes*.ts`, its animal in `src/client/worlds/animals*.ts`, add its line to `tools/worlds/catalog.ts` and its card color to `tints.json`, then run `node tools/worlds/bake.mjs` (ADR 0049).
 - **A place:** add an entry to `PLACES` in `src/shared/palettes.ts` with its water, props, hideouts and lore. Scene, theme and UI pick it up.
 - **A hiding spot or prop:** add it to `HIDEOUTS` or `PROPS` in `palettes.ts`, then draw it in `hideoutGrid()` or `propGrid()` in `src/client/world.ts`.
 - **A creature palette or part:** add to `CREATURE_PALETTES` or the part lists, then draw the part in `creatureGrid()`.

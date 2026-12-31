@@ -1,6 +1,7 @@
 import { context, requestExpandedMode, showToast } from '@devvit/web/client';
 import { readPostData } from '../shared/postData';
-import { aKind, capitalize, kindName, emptyHedge, generateDay, getUtcDate, HIDEOUT_LABELS, LURES, arrivalLabel, pickedPlace, specialDay, specialPhrase, slotsFor, triesFor, TWISTS, twistFor, type Hedge } from '../shared/nooklings';
+import { aKind, capitalize, kindName, emptyHedge, generateDay, getUtcDate, hidingSpot, LURES, arrivalLabel, pickedPlace, specialDay, specialPhrase, slotsFor, triesFor, TWISTS, twistFor, type Day, type Hedge } from '../shared/nooklings';
+import { setAnimalParts } from './pixels';
 import { Scene } from './scene';
 import { applyTheme } from './design/theme';
 
@@ -94,17 +95,30 @@ async function fetchState(): Promise<FeedState | undefined> {
   return undefined;
 }
 
+async function loadAnimalParts(): Promise<void> {
+  try {
+    setAnimalParts((await import('./worlds')).partsFor);
+  } catch {
+    // It still peeks out, just without its ears.
+  }
+}
+
+/** Draw the day. The card's words never wait for this. */
+async function showScene(canvas: HTMLCanvasElement, seed: string, day: Day, state: 'hiding' | 'spotted' | 'friend'): Promise<void> {
+  // An animal nookling's painters come along only on the days they're needed.
+  if (day.creature.world) await loadAnimalParts();
+  const scene = new Scene(canvas, seed, day);
+  if (state === 'friend') scene.setBefriended(true);
+  // After a miss, it still peeks out at you from the nook.
+  else if (state === 'spotted') scene.setReveal(3, true);
+}
+
 async function start(): Promise<void> {
   const { known, subreddit, seed, date, players, friends, befriended, finished, streak, latest, yesterday, nickname, goal, goalMet } = await load();
   const day = generateDay(seed);
-  const { creature, place, hideout } = day;
+  const { creature, place } = day;
   applyTheme(place, creature);
-  if (canvas) {
-    const scene = new Scene(canvas, seed, day);
-    if (befriended) scene.setBefriended(true);
-    // After a miss, it still peeks out at you from the nook.
-    else if (finished) scene.setReveal(3, true);
-  }
+  if (canvas) void showScene(canvas, seed, day, befriended ? 'friend' : finished ? 'spotted' : 'hiding');
   const twist = twistFor(seed);
   const tries = triesFor(seed);
   const slots = slotsFor(seed);
@@ -130,7 +144,7 @@ async function start(): Promise<void> {
         ? `${capitalize(aKind(creature))} slipped away today`
         : special
           ? `A legendary ${specialPhrase(seed) ?? 'nookling'} is hiding!`
-          : `Who's hiding in ${HIDEOUT_LABELS[hideout]}?`;
+          : `Who's hiding ${hidingSpot(day)}?`;
   }
   if (line) {
     // One warm line (two on a phone); very short cards swap it for a few words.

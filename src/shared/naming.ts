@@ -89,8 +89,9 @@ export function parseTip(body: string): string | undefined {
 
 /** "Place: Mossy ruins" -> that place's name, if it is one of the choices. */
 export function parsePlaceVote(body: string, choices: readonly string[]): string | undefined {
-  const match = /(?:^|\n)[\s*_>]*place[\s*_]*[:\-–][\s*_]*([A-Za-z][A-Za-z ]{1,30})/i.exec(body);
-  const said = match?.[1]?.trim().toLowerCase();
+  const match = /(?:^|\n)[\s*_>]*place[\s*_]*[:\-–][\s*_]*([A-Za-z][A-Za-z '’-]{1,40})/i.exec(body);
+  // Phones type a curly apostrophe: "Rainbow’s end".
+  const said = match?.[1]?.trim().toLowerCase().replaceAll('’', "'");
   if (!said) return undefined;
   return choices.find((choice) => said.startsWith(choice.toLowerCase()));
 }

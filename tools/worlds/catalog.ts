@@ -2,6 +2,8 @@
  * The year of worlds: 365 places, each with one animal nookling.
  * One line each: place, animal, name. Twelve kinds of world with thirty
  * places, plus five special days. The order here is not the calendar.
+ * The first 12 of each kind, one more and the special days are drawn (150 in
+ * all, ADR 0049); the rest are ideas for later.
  */
 export type Entry = { realm: string; place: string; animal: string; name: string };
 

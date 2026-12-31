@@ -1,5 +1,5 @@
 import { context, redis, reddit } from '@devvit/web/server';
-import { aKind, generateDay, getUtcDate, kindName, seedDate, seedEdition, PLACES, placeChoices, seedWithPlace, TWISTS, twistFor, winningPlace } from '../../shared/nooklings';
+import { aKind, generateDay, getUtcDate, findPlace, kindName, seedDate, seedEdition, placeChoices, seedWithPlace, TWISTS, twistFor, whereIs, winningPlace, type Place } from '../../shared/nooklings';
 import { countPlaceVotes, finalizeName, finalNames } from './naming';
 import { getStats, goldDays, keys } from './store';
 import { nextGoal, triesFor, weeklyRecap, type RecapDay } from '../../shared/nooklings';
@@ -76,16 +76,16 @@ async function recentSeeds(date: string): Promise<string[]> {
  * votes the usual rotation decides, unless it would repeat yesterday's place
  * (possible after a pick); then the first choice on offer stands in.
  */
-async function closePlaceVote(date: string): Promise<(typeof PLACES)[number] | undefined> {
+async function closePlaceVote(date: string): Promise<Place | undefined> {
   const previous = await redis.get(CURRENT_DAILY_POST);
   if (!previous || !isPostId(previous)) return undefined;
   try {
     const tally = await countPlaceVotes(previous);
     const name = winningPlace(tally);
-    if (name) return PLACES.find((place) => place.name === name);
+    if (name) return findPlace(name);
     const yesterday = generateDay(await getPostSeed(previous)).place.name;
     if (generateDay(date).place.name !== yesterday) return undefined;
-    return PLACES.find((place) => place.name === tally[0]?.name);
+    return findPlace(tally[0]?.name);
   } catch (error) {
     console.warn('Could not count the place vote:', error);
     return undefined;
@@ -136,10 +136,10 @@ export async function createDailyPost(date = getUtcDate(), options: CreateOption
 
   const post = await reddit.submitCustomPost({
     title: options.demo
-      ? `Nooklings · practice · Something is rustling in the ${place.name.toLowerCase()}`
+      ? `Nooklings · practice · Something is rustling ${whereIs(place)}`
       : options.edition
-        ? `Nooklings · ${dayLabel} · A fresh nookling is rustling in the ${place.name.toLowerCase()}${twistTitle}`
-        : `Nooklings · ${dayLabel} · Something is rustling in the ${place.name.toLowerCase()}${twistTitle}`,
+        ? `Nooklings · ${dayLabel} · A fresh nookling is rustling ${whereIs(place)}${twistTitle}`
+        : `Nooklings · ${dayLabel} · Something is rustling ${whereIs(place)}${twistTitle}`,
     textFallback: { text: 'A shy new nookling is hiding today. Open the post to make a friend.' },
     // The feed card's own copy of the day, for when the game's server can't answer.
     postData: { date, seed },

@@ -13,7 +13,11 @@ const CREAM = '#fffaf0';
 export type Pt = readonly [number, number];
 
 /** The dark opening, and the lip that covers the nookling's feet. */
+/** The colors of the last nook drawn, which bake.ts keeps as the place's palette. */
+export const lastNook = { light: '', base: '', shade: '', dark: '', ink: '' };
+
 export function nook(p: Paint, [light, base, shade]: Tones, dark: string, ink: string, lip = 4.2, smooth = false): Grid {
+  Object.assign(lastNook, { light, base, shade, dark, ink });
   p.oval(HOLE.x, HOLE.y, HOLE.rx + 1, HOLE.ry + 1, ink);
   p.oval(HOLE.x, HOLE.y, HOLE.rx, HOLE.ry, shade);
   p.oval(HOLE.x, HOLE.y + 1, HOLE.rx - 1.5, HOLE.ry - 1.5, dark);

@@ -17,6 +17,13 @@ import {
   VISITORS_PER_DAY,
   castMember,
   starterNames,
+  datedWorld,
+  specialDay,
+  easter,
+  placeSlug,
+  worldByKey,
+  WORLD_PLACES,
+  WORLDS_START,
   CAST,
   isFieldName,
   clampSpot,
@@ -80,6 +87,7 @@ import {
   MAX_TRIES,
   type Lure,
 } from '../../shared/nooklings';
+import { WORLD_LIST } from '../../shared/worldList';
 
 void describe('evaluateOffer', () => {
   void it('loves every lure in the right spot', () => {
@@ -298,7 +306,8 @@ void describe('the cast', () => {
     assert.equal(generateDay('2026-12-07').creature.name, 'Dimple');
     // Renamed: the old seed still finds it.
     assert.equal(generateDay('cast:Pipkin').creature.name, 'Dimple');
-    assert.equal(generateDay(`2026-12-07`).creature.name, generateDay('2027-01-26').creature.name);
+    // The fiftieth is the last of the cast to have a day of its own.
+    assert.equal(generateDay('2027-01-25').creature.name, CAST[49]?.name);
     assert.equal(generateDay('cast:Mopsy').creature.name, 'Mopsy');
     assert.ok(isFieldName('mopsy'));
   });
@@ -306,7 +315,7 @@ void describe('the cast', () => {
 
 void describe('daily rotation', () => {
   void it('never repeats a place or a look two days running, and visits every place each cycle', () => {
-    const dates = Array.from({ length: 700 }, (_, index) => new Date(Date.UTC(2026, 0, 1 + index)).toISOString().slice(0, 10));
+    const dates = Array.from({ length: 390 }, (_, index) => new Date(Date.UTC(2026, 0, 1 + index)).toISOString().slice(0, 10));
     const days = dates.map((date) => generateDay(date));
     days.slice(1).forEach((today, index) => {
       const yesterday = days[index];
@@ -529,6 +538,80 @@ void describe('Four-spot Friday', () => {
       }
     }
     assert.ok(wins / all.length >= 0.95);
+  });
+});
+
+void describe('the 150 worlds', () => {
+  const dates = (from: string, count: number): string[] =>
+    Array.from({ length: count }, (_, index) => new Date(Date.parse(`${from}T00:00:00Z`) + index * 86_400_000).toISOString().slice(0, 10));
+
+  void it('has 150 worlds, each with its own place, name and picture key', () => {
+    assert.equal(WORLD_LIST.length, 150);
+    for (const field of ['key', 'place', 'name'] as const) assert.equal(new Set(WORLD_LIST.map((world) => world[field].toLowerCase())).size, 150, field);
+    assert.equal(new Set(WORLD_PLACES.map(placeSlug)).size, 150);
+    const taken = new Set([...PLACES.map((place) => place.name), ...CAST.map((member) => member.name)].map((name) => name.toLowerCase()));
+    for (const world of WORLD_LIST) {
+      assert.ok(!taken.has(world.place.toLowerCase()) && !taken.has(world.name.toLowerCase()), `${world.key} reuses a name`);
+      assert.match(world.name, /^[A-Z][a-z]{2,13}$/);
+      assert.ok(isFieldName(world.name));
+    }
+  });
+
+  void it('leaves every earlier day alone, and starts the day after the fiftieth nookling', () => {
+    assert.equal(generateDay('2027-01-25').place.world, undefined);
+    assert.equal(generateDay(WORLDS_START).creature.name, 'Ollopod');
+    assert.equal(generateDay(WORLDS_START).place.name, 'Kelp forest');
+    for (const seed of ['seed-1', 'demo-abc', 'cast:Mopsy', 'visitor-2027-03-01-1']) assert.equal(generateDay(seed).place.world, undefined);
+  });
+
+  void it('visits a different world every day for 140 days, and never the same kind two days running', () => {
+    const days = dates(WORLDS_START, 140).map((date) => generateDay(date));
+    assert.equal(new Set(days.map((day) => day.creature.name)).size, 140);
+    const year = dates(WORLDS_START, 365).map((date) => generateDay(date).place.name);
+    year.slice(1).forEach((name, index) => assert.notEqual(name, year[index]));
+    const realms = days.map((day) => worldByKey(day.place.world)?.realm);
+    realms.slice(1).forEach((realm, index) => assert.notEqual(realm, realms[index]));
+  });
+
+  void it('keeps the five special days for their own dates', () => {
+    assert.equal(easter(2027), '03-28');
+    assert.equal(easter(2028), '04-16');
+    const special = dates('2027-02-01', 730).filter((date) => worldByKey(generateDay(date).place.world)?.realm === 'Special days');
+    assert.deepEqual(special, ['2027-02-14', '2027-03-28', '2027-06-21', '2027-10-31', '2028-01-01', '2028-02-14', '2028-04-16', '2028-06-21', '2028-10-31', '2029-01-01']);
+    for (const date of special) {
+      assert.equal(generateDay(date).creature.rarity, 'legendary');
+      assert.ok(specialDay(date));
+    }
+  });
+
+  void it('lets the sub pick a world, with the nookling who lives there', () => {
+    const offered = placeChoices(['2027-01-25', '2027-01-24', '2027-01-23']);
+    assert.equal(offered.length, PLACE_CHOICES);
+    assert.ok(offered.every((place) => place.world));
+    const soon = new Set(dates(WORLDS_START, 40).map((date) => generateDay(date).place.name));
+    assert.ok(offered.every((place) => !soon.has(place.name)));
+    const picked = seedWithPlace(WORLDS_START, offered[0]!);
+    assert.equal(pickedPlace(picked)?.name, offered[0]?.name);
+    assert.equal(generateDay(picked).place.name, offered[0]?.name);
+    assert.equal(generateDay(picked).creature.world, offered[0]?.world);
+    // No vote before a day that has its own world, and an old place can't return.
+    assert.deepEqual(placeChoices(['2027-02-13']), []);
+    assert.equal(generateDay(`${WORLDS_START}@meadow`).place.name, 'Kelp forest');
+  });
+
+  void it('reads every world back from a "Place:" comment and from its seed', () => {
+    const names = WORLD_PLACES.map((place) => place.name);
+    for (const place of WORLD_PLACES) {
+      assert.equal(parsePlaceVote(`Place: ${place.name.replace("'", '’')}`, names.filter((name) => name === place.name || !place.name.startsWith(name))), place.name);
+      if (!datedWorld('2027-05-05')) assert.equal(pickedPlace(seedWithPlace('2027-05-05', place))?.name, place.name);
+    }
+  });
+
+  void it('turns the atlas over to the worlds: old places stay only if visited', () => {
+    const pages = atlasProgress(['2026-12-07', WORLDS_START], true);
+    assert.equal(pages.length, 151);
+    assert.equal(pages.filter((page) => page.visits > 0).length, 2);
+    assert.equal(discoveriesFor(WORLDS_START, []).newPlace, true);
   });
 });
 

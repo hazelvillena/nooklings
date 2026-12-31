@@ -42,7 +42,8 @@ export const CREATURE_PALETTES: readonly CreaturePalette[] = [
 
 /** Where today's nookling hides. Every hideout has a dark opening it peeks out of. */
 export const HIDEOUTS = ['hedge', 'stump', 'log', 'rocks', 'roots'] as const;
-export type Hideout = (typeof HIDEOUTS)[number];
+/** The five drawn hideouts, or the one nook that is part of a world's picture. */
+export type Hideout = (typeof HIDEOUTS)[number] | 'nook';
 
 export const HIDEOUT_LABELS: Record<Hideout, string> = {
   hedge: 'a hollow in the hedge',
@@ -50,6 +51,7 @@ export const HIDEOUT_LABELS: Record<Hideout, string> = {
   log: 'a fallen log',
   rocks: 'a pile of mossy rocks',
   roots: 'the roots of a big tree',
+  nook: 'a snug little nook',
 };
 
 /** Scenery scattered around the hideout to build the place. */
@@ -82,6 +84,8 @@ export type Place = {
   props: readonly Prop[];
   /** What a visit leaves in the player's home: one prop in this place's colors. */
   keepsake: Prop;
+  /** Set for one of the 150 worlds: its picture's key (see worlds.ts). */
+  world?: string;
 };
 
 export const PLACES: readonly Place[] = [

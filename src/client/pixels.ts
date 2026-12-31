@@ -177,6 +177,15 @@ export type AnimalParts = {
   over?: (grid: Grid, f: Frame, eyeY: number) => void;
 };
 
+/**
+ * Where creatureGrid finds an animal's painters. They are 150 small drawings,
+ * so the feed card only fetches them on a day that needs them (ADR 0049).
+ */
+let animalParts: (world: string | undefined) => AnimalParts = () => ({});
+export function setAnimalParts(lookup: (world: string | undefined) => AnimalParts): void {
+  animalParts = lookup;
+}
+
 /** Relative brightness of a #rrggbb color, 0 (black) to 1 (white). */
 function lightness(hex: string): number {
   const [r = 0, g = 0, b = 0] = [1, 3, 5].map((index) => parseInt(hex.slice(index, index + 2), 16) || 0);
@@ -580,7 +589,7 @@ function drawPattern(grid: Grid, creature: Creature, f: Frame, eyeY: number, ran
  * read as one hand-drawn creature rather than stacked stickers. Small ones
  * are drawn smaller, standing on the same ground line as everyone else.
  */
-export function creatureGrid(creature: Creature, expression: Expression = 'idle', parts: AnimalParts = {}): Grid {
+export function creatureGrid(creature: Creature, expression: Expression = 'idle', parts: AnimalParts = animalParts(creature.world)): Grid {
   const grid = emptyGrid(CREATURE_SIZE, CREATURE_SIZE);
   const { palette } = creature;
   const random = createRandom(hashString(`${creature.name}:${creature.body}:${creature.crown}`));

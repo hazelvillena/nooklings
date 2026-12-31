@@ -8,6 +8,7 @@
  */
 import { generateDay } from './day';
 import { PLACES, type Hideout, type Place } from './palettes';
+import { WORLD_PLACES } from './worlds';
 
 export type PlaceProgress = {
   place: Place;
@@ -31,10 +32,11 @@ export const NOOK_NAMES: Record<Hideout, string> = {
   log: 'Log',
   rocks: 'Rocks',
   roots: 'Roots',
+  nook: 'Nook',
 };
 
 /** Progress for every place, in atlas order, from the seeds a player has played. */
-export function atlasProgress(seeds: readonly string[]): PlaceProgress[] {
+export function atlasProgress(seeds: readonly string[], worldsOpen = false): PlaceProgress[] {
   const found = new Map<string, { visits: number; nooks: Set<Hideout> }>();
   for (const seed of seeds) {
     const { place, hideout } = generateDay(seed);
@@ -43,7 +45,11 @@ export function atlasProgress(seeds: readonly string[]): PlaceProgress[] {
     entry.nooks.add(hideout);
     found.set(place.name, entry);
   }
-  return PLACES.map((place) => {
+  // The old places can't be reached once the worlds open, nor the worlds
+  // before that: either way, a page only waits for places you can still visit.
+  const visited = (place: Place): boolean => found.has(place.name);
+  const pages = worldsOpen ? [...PLACES.filter(visited), ...WORLD_PLACES] : [...PLACES, ...WORLD_PLACES.filter(visited)];
+  return pages.map((place) => {
     const entry = found.get(place.name);
     const nooks = place.hideouts.filter((nook) => entry?.nooks.has(nook));
     return { place, visits: entry?.visits ?? 0, nooks, explored: nooks.length === place.hideouts.length };

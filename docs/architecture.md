@@ -13,6 +13,8 @@ src/
     palettes.ts        Creature parts, body colors, places, hiding spots, props
     random.ts          Seeded randomness (FNV-1a + mulberry32)
     api.ts             Request/response types, share grid
+    worlds.ts          The 150 worlds: lineup, special days, start date (ADR 0049)
+    worldList.ts       Their names, lore, colors and nooklings (written by the bake)
     atlas.ts           Places collection: visits, nooks found, discoveries
   server/
     index.ts           Hono app: /api, /internal (menus, triggers)
@@ -31,6 +33,7 @@ src/
     world.ts           Paints a day's world: ground, water, props, hiding spot
     home.ts            Home scene: befriended nooklings wander, tap to say hi
     atlas.ts           Renders the places atlas (postcards)
+    worlds/            The animal nooklings' painters, and loading world pictures
     postcards.ts       Hazel's postcard art, inlined into a lazy chunk
     assets/postcards/  Postcard WebP files
     scene.ts           Animated pixel scene at device resolution (world, creature, reactions)
@@ -82,6 +85,7 @@ All in `src/server/core/store.ts` (`keys`) and `core/post.ts`: `nk:game:{post}:{
 | `node tools/preview/drive.mjs /tmp/shots` | Headless playthrough screenshots at 2x (preview must be running) |
 | `node tools/preview/drive.mjs /tmp/places --places` | One scene screenshot per place |
 | `node tools/preview/in-reddit/shoot.cjs /tmp/in-reddit` | Storyboard of the game in a schematic Reddit feed, phone and desktop |
+| `node tools/worlds/bake.mjs` | Redraw the 150 worlds into `public/worlds` and rewrite `src/shared/worldList.ts` |
 | `npm test` | Unit tests |
 | `npm run type-check` / `npm run lint` | Types and lint |
 
