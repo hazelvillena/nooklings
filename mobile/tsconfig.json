@@ -1,0 +1,11 @@
+{
+  "extends": "../tools/tsconfig.base.json",
+  "compilerOptions": {
+    "composite": false,
+    "noEmit": true,
+    "types": ["node"],
+    "customConditions": ["browser"],
+    "strictPropertyInitialization": false
+  },
+  "include": ["art", "src/**/*", "test/**/*", "vite.config.ts", "capacitor.config.ts"]
+}

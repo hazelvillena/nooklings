@@ -1,0 +1,99 @@
+name: Mobile
+
+# The iPhone and Android apps (mobile/): checks the offline game, builds both
+# apps, and opens each one on a simulated phone. The Android test build and
+# the screenshots are kept with the run. Nothing here signs or uploads.
+on:
+  push:
+    branches: ['main']
+    paths: ['mobile/**', 'src/client/**', 'src/shared/**', '.github/workflows/mobile.yml']
+  pull_request:
+    paths: ['mobile/**', 'src/client/**', 'src/shared/**', '.github/workflows/mobile.yml']
+
+permissions:
+  contents: read
+
+env:
+  BUILD_NUMBER: ${{ github.run_number }}
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: 24.18.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      # The game's own fonts come from the root package.
+      - run: npm ci --no-fund --ignore-scripts
+        working-directory: .
+      - run: npm ci --no-fund
+      - run: npm run type-check
+      - run: npm test
+      - run: npm run build
+      - run: npx cap sync android
+      - name: Build the test app and the store bundle (unsigned)
+        run: ./gradlew --console=plain assembleDebug bundleRelease
+        working-directory: mobile/android
+      - name: Allow the emulator to use the machine's virtualisation
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Open it on an Android phone
+        uses: ReactiveCircus/android-emulator-runner@c9c93e6ba9c4194322e114c40970d5983d9a07cc # v2.38.0
+        with:
+          api-level: 36
+          arch: x86_64
+          target: google_apis
+          profile: pixel_7
+          working-directory: mobile
+          script: ./test/smoke-android.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: android
+          path: |
+            mobile/android/app/build/outputs/apk/debug/app-debug.apk
+            mobile/smoke
+
+  ios:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: 24.18.0
+      - run: npm ci --no-fund --ignore-scripts
+        working-directory: .
+      - run: npm ci --no-fund
+      - run: npm run build
+      - run: npx cap sync ios
+      - name: Build for the simulator
+        run: xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/build CODE_SIGNING_ALLOWED=NO build -quiet
+      - name: Build the store version for a real iPhone (unsigned)
+        run: xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -derivedDataPath ios/build CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="$BUILD_NUMBER" build -quiet
+      - name: Open it on an iPhone
+        run: ./test/smoke-ios.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ios
+          path: mobile/smoke

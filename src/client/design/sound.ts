@@ -27,7 +27,8 @@ export function setMuted(muted: boolean): void {
 function audio(): AudioContext | undefined {
   if (isMuted() || typeof window === 'undefined' || !('AudioContext' in window)) return undefined;
   context ??= new AudioContext();
-  if (context.state === 'suspended') void context.resume();
+  // Also 'interrupted', which iOS uses after a call or a trip to another app.
+  if (context.state !== 'running') void context.resume();
   return context;
 }
 

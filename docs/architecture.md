@@ -2,6 +2,8 @@
 
 Devvit Web app: a plain TypeScript client in Reddit's iframe and a Hono server in Devvit's serverless runtime, with Redis for state. No game engine, no image files: all art is drawn in code.
 
+The iPhone and Android app in `mobile/` is this same client with an offline engine in place of the server ([ADR 0049](adr/0049-a-standalone-app-from-the-same-game.md)).
+
 ## Code map
 
 ```text
@@ -36,10 +38,17 @@ src/
     scene.ts           Animated pixel scene at device resolution (world, creature, reactions)
     pixels.ts          Pixel grids: nooklings, lures (12x12), outlines
     decor.ts           Gifts: keepsakes, accessories and stump upgrades
+    host.ts            Everything the game asks of Reddit; the app swaps this file
+    solo.ts            The app's own words where Reddit's don't apply
     icons.ts           Small pixel icons (facts, rank, onboarding)
     journeys.ts        Analytics events
     design/            Design system: tokens, components, theme, motion, dom, sound
 tools/preview/         Local preview server + headless screenshot driver
+mobile/                The iPhone and Android app (docs/app/release.md)
+  src/local-game.ts    The offline engine: puzzle, save, home, names, places
+  src/host.ts          The phone's share sheet, reminders and links, in place of src/client/host.ts
+  android/, ios/       Native projects (Capacitor)
+  art/                 Draws icons, splash screens and store pictures
 ```
 
 ## Data flow
