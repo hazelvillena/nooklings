@@ -3532,3 +3532,8 @@ body.has-buddy {
     min-height: 20dvh;
   }
 }
+
+/* Reddit-only pieces, in the phone app (solo.ts). */
+.not-here {
+  display: none !important;
+}

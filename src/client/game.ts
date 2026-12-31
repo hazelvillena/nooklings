@@ -15,6 +15,7 @@ import {
   HIDEOUT_LABELS,
   isReaction,
   isValidOffer,
+  shareGrid,
   LURE_LABELS,
   LURES,
   luresFor,
@@ -73,7 +74,8 @@ import {
   type Yard,
   clueShort,
 } from '../shared/nooklings';
-import { exitExpandedMode, navigateTo, showLoginPrompt } from '@devvit/web/client';
+import { closeGame, dayFinished, openLink, reminder, request, shareText, signInPrompt, solo } from './host';
+import { soloWords } from './solo';
 import { creatureGrid, gridCanvas, lureGrid, setAnimalParts, silhouette, type Grid } from './pixels';
 import { partsFor } from './worlds';
 import { Scene, type PeekStyle, type RoundMood } from './scene';
@@ -411,14 +413,14 @@ function isGuest(): boolean {
 /** Reddit's sign-in; the page comes back signed in and the round is kept. */
 function signIn(): void {
   journeys.signInAsked();
-  showLoginPrompt();
+  signInPrompt();
 }
 
 async function api(path: string, init?: RequestInit): Promise<unknown> {
   let response: Response;
   const withGuest = `${path}${path.includes('?') ? '&' : '?'}g=${guestId()}${visitorRound ? `&visitor=${visitorRound}` : ''}`;
   try {
-    response = await fetch(`/api${withGuest}`, {
+    response = await request(withGuest, {
       ...init,
       headers: { 'content-type': 'application/json', ...(init?.headers ?? {}) },
     });
@@ -998,7 +1000,7 @@ function answerCards(line: HTMLElement, answer: readonly Lure[], scale: number):
 
 function renderShare(): void {
   els.shareButton.disabled = puzzle.shared;
-  els.shareButton.textContent = puzzle.shared ? 'Shared!' : 'Share to comments';
+  els.shareButton.textContent = solo ? 'Share' : puzzle.shared ? 'Shared!' : 'Share to comments';
   const link = $<HTMLButtonElement>('#share-link');
   link.hidden = !puzzle.shared || !puzzle.sharedUrl;
   // The reply itself uses Reddit's familiar colored squares; in the game the
@@ -1069,7 +1071,7 @@ function renderResult(celebrate = false): void {
   $('#tip-state').textContent = puzzle.noteLeft ? 'Posted, thank you' : 'For the next player';
   renderGuide();
   const friends = shareOf(stats.befriended, stats.players);
-  $('#everyone-state').textContent = stats.players ? `${friends}% made friends` : '';
+  $('#everyone-state').textContent = !stats.players ? '' : solo ? `${stats.befriended} of ${stats.players} befriended` : `${friends}% made friends`;
 }
 
 /** Logged out: one clear way to keep today's friend, in place of sharing. */
@@ -1109,7 +1111,7 @@ function renderQuotes(): void {
       h('li', {}, [
         h(
           'button',
-          { className: 'quote', attrs: { type: 'button', title: 'Open this comment on Reddit' }, on: { click: () => navigateTo(quote.url) } },
+          { className: 'quote', attrs: { type: 'button', title: 'Open this comment on Reddit' }, on: { click: () => openLink(quote.url) } },
           [
             h('span', { className: 'quote-text', text: quote.text }),
             h('span', { className: 'quote-meta', text: `u/${quote.user} · ${quote.score} ${quote.score === 1 ? 'point' : 'points'} · reply ↗` }),
@@ -1201,7 +1203,7 @@ function todayPlan(): GuideStep[] {
       ...(gift ? { gift: { placeable: isPlaceable(gift.gift) } } : {}),
       named: Boolean(puzzle.myName) || Boolean(puzzle.nickname?.final),
       voted: puzzle.placeVote ? Boolean(puzzle.placeVote.mine) : null,
-      tipped: puzzle.noteLeft,
+      tipped: solo ? null : puzzle.noteLeft,
     },
     guideMemory
   );
@@ -1581,7 +1583,7 @@ function showTipsNudge(): void {
   const tips = $<HTMLDetailsElement>('#tips');
   const summary = tips.querySelector<HTMLElement>('summary') ?? tips;
   replay(tips, 'is-pulse');
-  coachInline({ line: 'Stuck? Tips just opened below.', label: 'tips', target: summary }, [], '', true);
+  coachInline({ line: `Stuck? ${solo ? 'Hints' : 'Tips'} just opened below.`, label: solo ? 'hints' : 'tips', target: summary }, [], '', true);
 }
 
 function markIntroSeen(): void {
@@ -1713,6 +1715,7 @@ function renderSubGoal(): void {
   const { target, met } = puzzle.goal;
   const friends = puzzle.stats.befriended;
   const sub = puzzle.subreddit ? `r/${puzzle.subreddit}` : 'The sub';
+  els.subGoal.hidden = solo;
   els.subGoal.classList.toggle('is-met', met);
   els.subGoalFill.style.setProperty('--value', `${Math.min(100, Math.round((friends / Math.max(1, target)) * 100))}%`);
   els.subGoalCopy.replaceChildren(
@@ -1745,7 +1748,13 @@ function renderNaming(): void {
   const mine = puzzle.myName;
   // A backing can move until the day ends; your own suggestion is your comment and stays.
   const locked = Boolean(mine) && !puzzle.myNameBacked;
-  if (nickname?.final) {
+  if (solo) {
+    els.namingCopy.replaceChildren(
+      ...(mine
+        ? [`You named this ${species} `, h('strong', { text: mine }), `. You can change it until ${arrivalLabel()}.`]
+        : [`It's ${aKind(today.creature)}, a kind of nookling, with no name yet. What will you call it?`])
+    );
+  } else if (nickname?.final) {
     els.namingCopy.replaceChildren(`The sub named this ${species} `, h('strong', { text: nickname.name }), `, suggested by u/${nickname.by}.`);
   } else if (mine && !locked) {
     els.namingCopy.replaceChildren(
@@ -1768,25 +1777,27 @@ function renderNaming(): void {
   // Your own suggestion always shows, even before it climbs into the top three.
   const chips = mine && !puzzle.topNames.some((entry) => entry.name === mine) ? [...puzzle.topNames, { name: mine, votes: 1 }] : puzzle.topNames;
   els.nameChips.replaceChildren(
-    ...(open ? chips : []).map((entry, index) =>
+    ...(open || solo ? chips : []).map((entry, index) =>
       h(
         'button',
         {
-          className: `name-chip${entry.name === mine ? ' is-mine' : ''}${index === 0 && entry.votes > 0 ? ' is-lead' : ''}`,
-          attrs: { type: 'button', 'aria-label': `Back ${entry.name}, ${votes(entry.votes)}`, 'aria-pressed': String(entry.name === mine), ...(locked ? { disabled: '' } : {}) },
+          className: `name-chip${entry.name === mine ? ' is-mine' : ''}${index === 0 && entry.votes > 0 && !solo ? ' is-lead' : ''}`,
+          attrs: { type: 'button', 'aria-label': solo ? `Name it ${entry.name}` : `Back ${entry.name}, ${votes(entry.votes)}`, 'aria-pressed': String(entry.name === mine), ...(locked ? { disabled: '' } : {}) },
           on: { click: () => void suggestName(entry.name) },
         },
         [
-          h('span', { className: 'name-rank', text: `#${index + 1}` }),
+          ...(solo ? [] : [h('span', { className: 'name-rank', text: `#${index + 1}` })]),
           h('strong', { text: entry.name }),
-          h('span', { className: 'name-votes', text: entry.name === mine ? '✓ Your pick' : votes(entry.votes) }),
+          h('span', { className: 'name-votes', text: entry.name === mine ? '✓ Your pick' : solo ? 'An idea' : votes(entry.votes) }),
         ]
       )
     )
   );
-  els.nameForm.hidden = !open || locked;
+  els.nameForm.hidden = solo ? false : !open || locked;
   const top = puzzle.topNames[0];
-  $('#name-state').textContent = nickname?.final
+  $('#name-state').textContent = solo
+    ? (mine ?? 'Up to you')
+    : nickname?.final
     ? `Named ${nickname.name}`
     : mine
       ? `You back ${mine}`
@@ -1806,9 +1817,13 @@ function renderPlaceVote(): void {
   if (!vote) return;
   const mine = vote.mine;
   const leader = [...vote.choices].sort((a, b) => b.votes - a.votes)[0];
-  $('#place-state').textContent = mine ? `You picked ${mine}` : leader && leader.votes ? `${leader.name} leads` : 'Pick one';
+  $('#place-state').textContent = mine ? `You picked ${mine}` : !solo && leader && leader.votes ? `${leader.name} leads` : 'Pick one';
   els.placeCopy.replaceChildren(
-    ...(mine
+    ...(solo
+      ? mine
+        ? ["Tomorrow's nookling hides in ", h('strong', { text: mine }), `. Change it until ${arrivalLabel()}.`]
+        : ["Pick where tomorrow's nookling hides. It's up to you."]
+      : mine
       ? ['You picked ', h('strong', { text: mine }), `. Changed your mind? Tap another until ${arrivalLabel()}, when the most votes win.`]
       : [`Pick where tomorrow's nookling hides. Most votes by ${arrivalLabel()} wins.`])
   );
@@ -1819,10 +1834,10 @@ function renderPlaceVote(): void {
         'button',
         {
           className: `name-chip${entry.name === mine ? ' is-mine' : ''}`,
-          attrs: { type: 'button', 'aria-label': `Pick ${entry.name}, ${votes(entry.votes)}`, 'aria-pressed': String(entry.name === mine) },
+          attrs: { type: 'button', 'aria-label': solo ? `Pick ${entry.name}` : `Pick ${entry.name}, ${votes(entry.votes)}`, 'aria-pressed': String(entry.name === mine) },
           on: { click: () => void pickPlace(entry.name) },
         },
-        [h('strong', { text: entry.name }), h('span', { className: 'name-votes', text: entry.name === mine ? '✓ Your pick' : votes(entry.votes) })]
+        [h('strong', { text: entry.name }), h('span', { className: 'name-votes', text: entry.name === mine ? '✓ Your pick' : solo ? 'Go here' : votes(entry.votes) })]
       )
     )
   );
@@ -1849,7 +1864,7 @@ async function pickPlace(place: string): Promise<void> {
     renderGuide();
     haptic([10, 30, 10]);
     sound.tap();
-    setStatus(`You picked ${chosen} for tomorrow. Most votes by ${arrivalLabel()} wins.`);
+    setStatus(solo ? `Tomorrow's nookling will hide in ${chosen}.` : `You picked ${chosen} for tomorrow. Most votes by ${arrivalLabel()} wins.`);
   } catch (error) {
     els.placeError.hidden = false;
     els.placeError.textContent = error instanceof Error ? error.message : 'Could not pick a place right now.';
@@ -1890,6 +1905,15 @@ async function suggestName(raw: string): Promise<void> {
     if (existing) existing.votes += 1;
     else puzzle.topNames = [...puzzle.topNames, { name: chosen, votes: 1 }];
     puzzle.topNames.sort((a, b) => b.votes - a.votes);
+    // Alone on the phone, your name sticks at once, everywhere it shows.
+    if (solo) {
+      puzzle.nickname = { name: chosen, by: '', votes: 1, final: true };
+      els.nameInput.value = '';
+      renderAll();
+      haptic([10, 30, 10]);
+      setStatus(`${chosen} it is! It likes that.`);
+      return;
+    }
     renderNaming();
     haptic([10, 30, 10]);
     setStatus(
@@ -1926,8 +1950,8 @@ function visitorLink(): Array<string | HTMLElement> {
 
 function renderNextStep(): void {
   const canJoin = puzzle.subreddit !== '' && !puzzle.joined && !isGuest();
-  els.joinButton.hidden = !canJoin;
-  els.joinButton.textContent = `Join r/${puzzle.subreddit}`;
+  els.joinButton.hidden = solo ? reminder.isOn() : !canJoin;
+  els.joinButton.textContent = solo ? 'Remind me tomorrow' : `Join r/${puzzle.subreddit}`;
   const paint = () => {
     // After the guide's finale, the day is simply done until the next one.
     loadGuide();
@@ -1946,6 +1970,12 @@ function renderNextStep(): void {
 async function join(): Promise<void> {
   els.joinButton.disabled = true;
   try {
+    if (solo) {
+      const on = await reminder.turnOn();
+      renderNextStep();
+      setStatus(on ? 'Done. A quiet nudge when a new nookling is hiding.' : 'Reminders are off for Nooklings in your phone’s settings.');
+      return;
+    }
     await api('/subscribe', { method: 'POST' });
     puzzle.joined = true;
     journeys.joined();
@@ -2007,7 +2037,7 @@ function showIntro(): void {
   }
   $<HTMLSpanElement>('#intro-arrival').textContent = arrivalLabel();
   const after = tipsUnlockAfter(puzzle.seed);
-  $<HTMLSpanElement>('#intro-tips-after').textContent = `${after}${after === 1 ? 'st' : after === 2 ? 'nd' : after === 3 ? 'rd' : 'th'}`;
+  if (!solo) $<HTMLSpanElement>('#intro-tips-after').textContent = `${after}${after === 1 ? 'st' : after === 2 ? 'nd' : after === 3 ? 'rd' : 'th'}`;
   introPage(1);
   els.intro.showModal();
 }
@@ -2017,7 +2047,7 @@ function introPage(page: 1 | 2): void {
   $('#intro-page-1').hidden = page !== 1;
   $('#intro-page-2').hidden = page !== 2;
   $('#intro-back').hidden = page !== 2;
-  $('#intro-title').textContent = page === 1 ? 'HOW TO PLAY' : 'PLAY TOGETHER';
+  $('#intro-title').textContent = page === 1 ? 'HOW TO PLAY' : solo ? 'EVERY DAY' : 'PLAY TOGETHER';
   $('#intro-start').textContent = page === 1 ? 'Next' : "Let's go";
   $('#intro-start').dataset.page = String(page);
   document.querySelectorAll('.intro-dots > span').forEach((dot, index) => dot.classList.toggle('is-on', index === page - 1));
@@ -2423,10 +2453,18 @@ function showFinish(befriended: boolean): void {
     sub.textContent = 'Out of offers for today.';
   }
   const same = befriended ? (distribution[tries - 1] ?? 0) : players - friends;
+  const tile = (value: string, label: string, mine: boolean): HTMLElement =>
+    h('div', { className: `finish-stat${mine ? ' is-mine' : ''}` }, [h('dt', { text: value }), h('dd', { text: label })]);
   // Two small tiles side by side: a number, then a few words.
   const stat = (value: number, label: string, mine: boolean): HTMLElement =>
-    h('div', { className: `finish-stat${mine ? ' is-mine' : ''}` }, [h('dt', { text: `${value}%` }), h('dd', { text: label })]);
-  $('#finish-stats').replaceChildren(
+    tile(`${value}%`, label, mine);
+  // Alone on the phone, the numbers are your own.
+  if (solo) {
+    $('#finish-stats').replaceChildren(
+      tile(String(friends), friends === 1 ? 'friend made' : 'friends made', befriended),
+      tile(String(players), players === 1 ? 'day played' : 'days played', !befriended)
+    );
+  } else $('#finish-stats').replaceChildren(
     stat(shareOf(friends, players), `of ${players} ${players === 1 ? 'player' : 'players'} made friends`, false),
     befriended
       ? stat(shareOf(same, players), same <= 1 ? `did it in ${tries}: you're first!` : `did it in ${tries}, like you`, true)
@@ -2435,10 +2473,12 @@ function showFinish(befriended: boolean): void {
   // Your part in the sub's goal, and the gold card it unlocks for everyone.
   const goal = puzzle.goal;
   const goalLine = $('#finish-goal');
-  goalLine.hidden = !befriended && !goal.met;
+  goalLine.hidden = solo ? !goal.met : !befriended && !goal.met;
   goalLine.replaceChildren(
     goldChip(),
-    goal.met
+    solo
+      ? 'A sharp eye! This one gets a gold card.'
+      : goal.met
       ? `Sub goal reached: gold card for all!`
       : `+1 for the sub goal: ${friends}/${goal.target} today`
   );
@@ -2546,6 +2586,7 @@ async function winMoment(): Promise<void> {
 
 /** A fresh finish: the result opens on the reward card, and the friend is already home. */
 function finishDay(befriended: boolean): void {
+  dayFinished();
   // A visitor doesn't move in: no gift, no Home dot.
   if (!isVisitor()) newFriendSeed = puzzle.seed;
   setStatus(
@@ -2616,18 +2657,18 @@ async function loadNotes(badgeOnly = false): Promise<void> {
         els.notesBadge.textContent = String(notes.length);
         els.notesBadge.hidden = false;
         replay(els.notesBadge, 'is-new');
-        setStatus(`${els.status.textContent ?? ''} Stuck? ${notes.length === 1 ? 'A tip' : 'Tips'} just opened below.`);
+        setStatus(`${els.status.textContent ?? ''} Stuck? ${solo ? 'Hints' : notes.length === 1 ? 'A tip' : 'Tips'} just opened below.`);
       }
       return;
     }
     els.notesBadge.hidden = true;
     if (reply.locked === true) {
       const after = tipsUnlockAfter(puzzle.seed);
-      els.notesIntro.textContent = `Tips unlock after your ${after === 2 ? '2nd' : after === 3 ? '3rd' : `${after}th`} offer, with 2 to go. Have a go first!`;
+      els.notesIntro.textContent = `${solo ? 'Hints' : 'Tips'} unlock after your ${after === 2 ? '2nd' : after === 3 ? '3rd' : `${after}th`} offer, with 2 to go. Have a go first!`;
       return;
     }
     els.notesIntro.textContent = notes.length
-      ? 'Left by earlier players, also as spoiler-tagged replies in the comments. Tap ♥ or upvote there so the helpful ones rise.'
+      ? solo ? 'Two things the woods let slip. Tap to read.' : 'Left by earlier players, also as spoiler-tagged replies in the comments. Tap ♥ or upvote there so the helpful ones rise.'
       : 'No tips yet. Finish today and leave the first one.';
     notes.forEach((note, index) => els.notes.append(noteItem(note, index)));
   } catch (error) {
@@ -2666,7 +2707,7 @@ function noteItem(note: PublicNote, index: number): HTMLLIElement {
       className: 'sticky',
       style: { '--tilt': `${index % 2 ? 0.7 : -0.6}deg`, 'animation-delay': `${index * motion.stagger}ms` },
     },
-    [hiddenTip(note.text), like]
+    solo ? [hiddenTip(note.text)] : [hiddenTip(note.text), like]
   );
 }
 
@@ -2761,6 +2802,7 @@ function renderRank(friends: number): void {
   els.rankNext.textContent = rank.next
     ? `${rank.next.at - friends} more ${rank.next.at - friends === 1 ? 'nookling' : 'nooklings'} to ${rank.next.title}`
     : 'The highest rank in the woods';
+  els.flairToggle.hidden = solo;
   els.flairToggle.setAttribute('aria-pressed', String(wearingFlair));
   els.flairToggle.textContent = wearingFlair ? 'Remove flair' : 'Wear as flair';
   els.flairToggle.title = wearingFlair ? 'Shown next to your name in this sub. Tap to take it off.' : 'Show your rank next to your name in this sub';
@@ -2814,10 +2856,11 @@ function renderFieldGuide(entries: readonly JournalEntry[]): void {
   els.countGuide.textContent = subGuide.length ? String(subGuide.length) : '';
   // Naming is status: the sub's most prolific namers lead the guide.
   const namers = new Map<string, number>();
-  for (const page of subGuide) if (!page.starter) namers.set(page.by, (namers.get(page.by) ?? 0) + 1);
+  if (!solo) for (const page of subGuide) if (!page.starter) namers.set(page.by, (namers.get(page.by) ?? 0) + 1);
   const leaders = [...namers.entries()].filter(([, count]) => count > 1).sort((a, b) => b[1] - a[1]).slice(0, 3);
   const starters = subGuide.some((page) => page.starter);
-  els.guideIntro.replaceChildren(
+  if (solo) els.guideIntro.textContent = subGuide.length ? 'Every nookling you have named.' : 'Name today’s nookling and it goes in this book.';
+  else els.guideIntro.replaceChildren(
     h('strong', { className: 'guide-head', text: starters ? 'Names' : 'Names the sub picked' }),
     starters ? 'Suggest a name for today’s nookling. The top one lands here tomorrow.' : 'Suggested in the comments each day. The top vote sticks.'
   );
@@ -2838,7 +2881,9 @@ function renderFieldGuide(entries: readonly JournalEntry[]): void {
           h('span', { className: 'guide-meta', text: `${shortDate(seedDate(page.seed) ?? page.seed)} · ${place.name}` }),
           page.starter
             ? h('span', { className: 'guide-by', text: 'Starter name' })
-            : h('span', { className: 'guide-by', text: `by u/${page.by}` }),
+            : solo
+              ? h('span', { className: 'guide-by', text: capitalize(aKind(creature)) })
+              : h('span', { className: 'guide-by', text: `by u/${page.by}` }),
         ]),
         ...(mine ? [h('span', { className: 'guide-mine', text: mine.befriended ? 'Friend' : 'Spotted' })] : []),
       ];
@@ -3297,7 +3342,7 @@ async function loadJournal(): Promise<void> {
     els.journalIntro.hidden = entries.length > 0 && !gold;
     els.journalIntro.classList.toggle('gold-legend', entries.length > 0);
     els.journalIntro.replaceChildren(
-      ...(entries.length ? [goldChip(), 'Gold: the sub reached its goal together that day'] : ['Meet today’s nookling to add your first card.'])
+      ...(entries.length ? [goldChip(), solo ? 'Gold: befriended in 2 offers or fewer' : 'Gold: the sub reached its goal together that day'] : ['Meet today’s nookling to add your first card.'])
     );
     entries.forEach((entry, index) => {
       const { creature, place } = generateDay(entry.seed);
@@ -3512,7 +3557,19 @@ function readNoteDraft(): NoteDraft {
   if (templateNeedsSlot(template)) draft.slot = Number(els.noteSlot.value) || 0;
   return draft;
 }
+/** The result as spoiler-free text, for the phone's share sheet. */
+function resultText(): string {
+  const day = shortDate(puzzle.date);
+  const score = game.befriended ? `befriended in ${game.rows.length}/${maxTries()}` : `it slipped away, X/${maxTries()}`;
+  return `Nooklings, ${day}: ${score}\n${shareGrid(game.rows)}`;
+}
+
 async function share(): Promise<void> {
+  if (solo) {
+    const sent = await shareText(resultText()).catch(() => false);
+    if (sent) setStatus('Shared, with no spoilers.');
+    return;
+  }
   els.shareButton.disabled = true;
   try {
     const reply = await api('/share-score', { method: 'POST' });
@@ -3626,7 +3683,7 @@ function bindControls(): void {
   // The red square on each window is a real close button.
   $('#exit-button').addEventListener('click', (event) => {
     try {
-      exitExpandedMode(event);
+      closeGame(event);
     } catch {
       // Not in an expanded Reddit view (e.g. the preview); nothing to close.
     }
@@ -3732,10 +3789,10 @@ function bindControls(): void {
   els.shareButton.addEventListener('click', () => void share());
   els.joinButton.addEventListener('click', () => void join());
   $('#share-link').addEventListener('click', () => {
-    if (puzzle.sharedUrl) navigateTo(puzzle.sharedUrl);
+    if (puzzle.sharedUrl) openLink(puzzle.sharedUrl);
   });
   els.nameButton.addEventListener('click', () => {
-    if (puzzle.namingUrl) navigateTo(puzzle.namingUrl);
+    if (puzzle.namingUrl) openLink(puzzle.namingUrl);
   });
   els.nameForm.addEventListener('submit', (event) => {
     event.preventDefault();
@@ -3770,6 +3827,7 @@ async function start(): Promise<void> {
     if (!isPuzzle(reply)) throw new Error('The woods answered in riddles. Reload to try again.');
     puzzle = reply;
     game = reply.game;
+    if (solo) soloWords();
     document.body.classList.toggle('is-guest', isGuest());
     document.body.classList.toggle('is-visitor', isVisitor());
     if (!isGuest()) forgetGuest();

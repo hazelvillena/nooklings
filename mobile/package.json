@@ -1,0 +1,38 @@
+{
+  "name": "nooklings-mobile",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "type-check": "tsc --noEmit",
+    "test": "rolldown test/local-game.test.ts --platform node --format esm --file dist-test/local-game.test.mjs && node --test dist-test/local-game.test.mjs",
+    "art": "node art/render.mjs",
+    "sync": "npm run build && cap sync",
+    "android": "npm run sync && cap open android",
+    "ios": "npm run sync && cap open ios",
+    "play": "rolldown test/answers.ts --platform node --format esm --file dist-test/answers.mjs && node test/play.mjs"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/haptics": "^9.0.0",
+    "@capacitor/ios": "^9.2.1",
+    "@capacitor/local-notifications": "^9.0.1",
+    "@capacitor/preferences": "^9.0.3",
+    "@capacitor/share": "^9.0.3",
+    "@capacitor/splash-screen": "^9.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1",
+    "@types/node": "^24.19.5",
+    "typescript": "^6.0.3",
+    "vite": "^8.3.7",
+    "rolldown": "1.2.19"
+  }
+}

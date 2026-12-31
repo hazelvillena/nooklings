@@ -321,8 +321,24 @@ export function generateDay(seed: string): Day {
  */
 export const ARRIVAL_UTC_HOUR = 12;
 
-/** When the next nookling arrives: the next 12:00 UTC. */
+/** Set in the phone app, where a day starts at this hour on the phone's own clock. */
+let localArrivalHour: number | undefined;
+
+/**
+ * Start days on the phone's own clock instead of at 12:00 UTC. Reddit needs
+ * one moment for everyone, since a day is one shared post; the app has no one
+ * to line up with, so a new nookling comes in the morning everywhere.
+ */
+export function useLocalArrival(hour: number | undefined): void {
+  localArrivalHour = hour;
+}
+
+/** When the next nookling arrives: the next 12:00 UTC (in the app, the next local morning). */
 export function nextArrival(now = new Date()): Date {
+  if (localArrivalHour !== undefined) {
+    const later = now.getHours() >= localArrivalHour ? 1 : 0;
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate() + later, localArrivalHour);
+  }
   const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), ARRIVAL_UTC_HOUR);
   return new Date(now.getTime() >= today ? today + 86_400_000 : today);
 }
@@ -342,6 +358,11 @@ export function arrivalLabel(now = new Date()): string {
  * switch made Dec 7 last two days, once.)
  */
 export function getUtcDate(date = new Date()): string {
+  if (localArrivalHour !== undefined) {
+    const early = date.getHours() < localArrivalHour ? 1 : 0;
+    // Noon UTC on the local calendar day, so the ISO date is that day everywhere.
+    return new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate() - early, 12)).toISOString().slice(0, 10);
+  }
   return new Date(date.getTime() - ARRIVAL_UTC_HOUR * 3_600_000).toISOString().slice(0, 10);
 }
 
