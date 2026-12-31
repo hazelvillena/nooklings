@@ -63,6 +63,10 @@ One puzzle, the whole sub at once, and each visitor makes it better for the next
 
 Fifty hand-designed nooklings, one a day: a tiny sprout who naps in teacups, a one-eyed ghost with a cold blue flame, a horned loaf with glowing eyes, a snail who carries its house, a legendary star. Each has its own face, size and nature.
 
+## 150 worlds to come
+
+From January 26, 2027, each day opens a world of its own: a kelp forest, a snow globe town, the inside of a tulip, each with an animal nookling who lives there. See them all in the [art library](docs/library.md).
+
 ## Home
 
 - **Your yard.** A meadow around a big old stump where every friend wanders about. Tap one to say hi. New players find three welcome nooklings there, each with a gift out, who make room as real friends move in.

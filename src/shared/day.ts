@@ -1,7 +1,9 @@
-import { CREATURE_PALETTES, PLACES, type Body, type Crown, type CreaturePalette, type Eyes, type Feature, type Hideout, type Mouth, type Pattern, type Place, type Tail } from './palettes';
+import { CREATURE_PALETTES, HIDEOUT_LABELS, PLACES, type Body, type Crown, type CreaturePalette, type Eyes, type Feature, type Hideout, type Mouth, type Pattern, type Place, type Tail } from './palettes';
 import { CAST, type CastMember } from './roster';
 import { createRandom, hashString, pick, shuffled } from './random';
 import { visitorDate, visitorNumber } from './rules';
+import { datedWorld, easter, hasWorlds, WORLD_PLACES, worldByKey, worldCandidates, worldCreature, worldFor, worldPlace } from './worlds';
+import { WORLD_LIST } from './worldList';
 
 /**
  * The daily content engine. A seed (the UTC date for daily posts) decides the
@@ -29,6 +31,10 @@ export type Creature = {
   size: number;
   /** Holiday visitors wear a striped scarf in the day's two colors. */
   scarf?: readonly [string, string];
+  /** Set for the animal nooklings of the 150 worlds: whose painters to use. */
+  world?: string;
+  /** The animal it takes after, like "tree frog". */
+  animal?: string;
 };
 
 /** How rare today's nookling is. Rarer ones sparkle and get a gold card. */
@@ -47,7 +53,7 @@ export type Day = { creature: Creature; place: Place; hideout: Hideout };
 /** True for any name the field guide gives a nookling, like "Bramble". */
 export function isFieldName(name: string): boolean {
   const lower = name.toLowerCase();
-  return CAST.some((member) => member.name.toLowerCase() === lower);
+  return CAST.some((member) => member.name.toLowerCase() === lower) || WORLD_LIST.some((world) => world.name.toLowerCase() === lower);
 }
 
 /** Days since the cast's first day: 2026-12-07 is Dimple. */
@@ -153,7 +159,11 @@ export function specialPhrase(seed: string): string | undefined {
 /** The special visitor for a daily seed, if today is one of those dates. */
 export function specialDay(seed: string): string | undefined {
   const date = seedDate(seed);
-  return date ? SPECIAL_DAYS[date.slice(5)] : undefined;
+  if (!date) return undefined;
+  // Two more special days came with the 150 worlds.
+  if (hasWorlds(date) && date.slice(5) === easter(Number(date.slice(0, 4)))) return 'Easter nookling';
+  if (hasWorlds(date) && date.endsWith('-06-21')) return 'Midsummer nookling';
+  return SPECIAL_DAYS[date.slice(5)];
 }
 
 /**
@@ -184,7 +194,12 @@ export function placeSlug(place: Pick<Place, 'name'>): string {
 /** The place the sub picked for this seed, if it did. */
 export function pickedPlace(seed: string): Place | undefined {
   const slug = DAILY_SEED.exec(seed)?.[2];
-  return slug ? PLACES.find((place) => placeSlug(place) === slug) : undefined;
+  if (!slug) return undefined;
+  const date = seedDate(seed);
+  // From the first day of the worlds, only a world can be picked, and a day
+  // with its own world keeps it.
+  if (hasWorlds(date)) return datedWorld(date) ? undefined : WORLD_PLACES.find((place) => placeSlug(place) === slug);
+  return PLACES.find((place) => placeSlug(place) === slug);
 }
 
 /** A daily seed with the sub's pick in it. */
@@ -221,8 +236,38 @@ export function rotation<T>(list: readonly T[], salt: string, day: number): T {
   return order[day - cycle * length] as T;
 }
 
+/** A day of the new lineup: a world and the nookling who lives there. */
+function worldDay(seed: string, date: string): Day {
+  const world = worldFor(date, pickedPlace(seed)?.world, seedEdition(seed));
+  const place = worldPlace(world.key);
+  if (!place) throw new Error(`No place for world ${world.key}.`);
+  const creature = worldCreature(world);
+  if (specialDay(seed)) creature.rarity = 'legendary';
+  // The five special days are dressed by their own drawing.
+  const scarf = world.realm === 'Special days' ? undefined : HOLIDAY_SCARVES[date.slice(5)];
+  if (scarf) creature.scarf = scarf;
+  return { creature, place, hideout: 'nook' };
+}
+
+/** The place mid-sentence: "in the mossy ruins", "behind the waterfall". */
+export function whereIs(place: Pick<Place, 'name' | 'world'>): string {
+  return worldByKey(place.world)?.where ?? `in the ${place.name.toLowerCase()}`;
+}
+
+/** Where the day's nookling hides: "in an old tree stump", "behind the waterfall". */
+export function hidingSpot({ place, hideout }: Pick<Day, 'place' | 'hideout'>): string {
+  return place.world ? whereIs(place) : `in ${HIDEOUT_LABELS[hideout]}`;
+}
+
+/** Any place by its name, old or new. */
+export function findPlace(name: string | undefined): Place | undefined {
+  return PLACES.find((place) => place.name === name) ?? WORLD_PLACES.find((place) => place.name === name);
+}
+
 /** Same seed, same nookling and place, on every device and on the server. */
 export function generateDay(seed: string): Day {
+  const date = seedDate(seed);
+  if (hasWorlds(date)) return worldDay(seed, date);
   // The sub's place pick changes the place only, never the nookling.
   const edition = seedEdition(seed);
   const random = createRandom(hashString(`look:${seedDate(seed) ?? seed}${edition > 1 ? `~${edition}` : ''}`));
@@ -342,11 +387,15 @@ export function colorDistance(a: string, b: string): number {
 /**
  * Places the sub may pick for tomorrow: four places not seen in the last
  * three days (today's seed and the two before it), so picks can't loop.
+ * Once tomorrow is a day of the new lineup, the choices are worlds instead,
+ * and there is no vote on the eve of a day that has its own world.
  */
 export function placeChoices(recentSeeds: readonly string[]): Place[] {
   const recent = new Set(recentSeeds.map((seed) => generateDay(seed).place.name));
+  const today = seedDate(recentSeeds[0] ?? '');
+  const tomorrow = today ? new Date(Date.parse(`${today}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10) : undefined;
   // Four at most, seeded by today, so the vote stays a quick pick.
-  const fresh = PLACES.filter((place) => !recent.has(place.name));
+  const fresh = (hasWorlds(tomorrow) ? worldCandidates(tomorrow) : PLACES).filter((place) => !recent.has(place.name));
   const order = shuffled(createRandom(hashString(`choices:${recentSeeds[0] ?? ''}`)), fresh).slice(0, PLACE_CHOICES);
   return fresh.filter((place) => order.includes(place));
 }

@@ -39,6 +39,12 @@ All 13 places, each at its hiding spots, with the day's nookling peeking out.
 
 ![Places](images/library/places.png)
 
+## The 150 worlds
+
+Every world with its nookling peeking out, in the order they visit from 2027-01-26. See ADR 0049.
+
+![The 150 worlds](images/library/worlds.png)
+
 ## Postcards
 
 Finding all three nooks in a place turns it into a painted postcard.

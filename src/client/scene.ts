@@ -1,5 +1,6 @@
-import { createRandom, hashString, type Day, type Lure, type Reaction } from '../shared/nooklings';
+import { createRandom, hashString, worldByKey, type Day, type Lure, type Reaction } from '../shared/nooklings';
 import { CREATURE_SIZE, creatureGrid, drawGrid, emptyGrid, INK, lureGrid, outline, silhouette, type Expression, type Grid } from './pixels';
+import { drawWorldGround, drawWorldRim, drawWorldSides, loadWorldArt } from './worlds/art';
 import { buildBackdrop, buildWorld, HOLE, HOLE_BOTTOM, WORLD_HEIGHT, WORLD_WIDTH, type World } from './world';
 import { haptic, motion, wait } from './design/motion';
 
@@ -14,6 +15,8 @@ import { haptic, motion, wait } from './design/motion';
  */
 /** Narrowest slice of the world a cropped (phone) scene may show, in art pixels. */
 const MIN_COLS = 120;
+/** The same for one of the 150 worlds: the nook, its collar and a little around it. */
+const WORLD_MIN_COLS = 90;
 /** How long the nookling's hop, wiggle or duck lasts after each reaction. */
 const JOLT_MS = 420;
 /** Warm glow for eyes watching from a dark hole. */
@@ -122,6 +125,8 @@ const IN_VIEW_OUT = { ...IN_VIEW, bottom: HOLE_BOTTOM + 8 + CREATURE_SIZE + 4 };
 export class Scene {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly world: World;
+  /** Today's picture, when the place is one of the 150 worlds and it has loaded. */
+  private art: HTMLImageElement | undefined;
   private scale = 1;
   /** Where the world's art starts on the canvas, in device pixels (wide screens). */
   private offsetX = 0;
@@ -173,7 +178,17 @@ export class Scene {
     for (let index = 0; index < (rare ? 7 : 0); index += 1) {
       this.sparkles.push({ x: random() * 40 - 4, y: random() * 30 - 6, phase: random() });
     }
-    const kind = AMBIENT_BY_PLACE[day.place.name] ?? 'mote';
+    if (day.place.world) {
+      loadWorldArt(day.place.world).then(
+        (art) => {
+          this.art = art;
+          this.paintStatic();
+        },
+        // Offline: the plain nook stays, and the round plays the same.
+        () => undefined
+      );
+    }
+    const kind = AMBIENT_BY_PLACE[day.place.name] ?? worldByKey(day.place.world)?.air ?? 'mote';
     const life = createRandom(hashString(`ambient:${seed}`));
     const count = kind === 'firefly' ? 9 : kind === 'mote' ? 7 : 4;
     for (let index = 0; index < count; index += 1) {
@@ -226,6 +241,9 @@ export class Scene {
     // befriended, where it stands) to fit, then slide the view to show it.
     const keep = this.befriended ? IN_VIEW_OUT : IN_VIEW;
     this.scale = Math.min(this.scale, height / (keep.bottom - keep.top), width / (keep.right - keep.left));
+    // A world is one picture with a top and a bottom, so in a tall frame the
+    // camera moves in to fill the height before anything is mirrored.
+    if (this.day.place.world && height > WORLD_HEIGHT * this.scale) this.scale = Math.max(this.scale, Math.min(height / WORLD_HEIGHT, width / WORLD_MIN_COLS));
     const centerY = (height - WORLD_HEIGHT * this.scale) / 2;
     this.offsetX = Math.round((width - WORLD_WIDTH * this.scale) / 2);
     this.offsetY = Math.round(Math.min(height - keep.bottom * this.scale, Math.max(-keep.top * this.scale, centerY)));
@@ -516,10 +534,12 @@ export class Scene {
     const [ground, groundCtx] = layer(this.canvas.width, this.canvas.height);
     this.paintSides(groundCtx);
     groundCtx.translate(this.offsetX, this.offsetY);
-    drawGrid(groundCtx, this.world.ground, 0, 0, { scale: this.scale });
+    if (this.art) drawWorldGround(groundCtx, this.art, this.scale);
+    else drawGrid(groundCtx, this.world.ground, 0, 0, { scale: this.scale });
     const [rim, rimCtx] = layer(this.canvas.width, this.canvas.height);
     rimCtx.translate(this.offsetX, this.offsetY);
-    drawGrid(rimCtx, this.world.rim, 0, 0, { scale: this.scale });
+    if (this.art) drawWorldRim(rimCtx, this.art, this.scale);
+    else drawGrid(rimCtx, this.world.rim, 0, 0, { scale: this.scale });
     this.groundLayer = ground;
     this.rimLayer = rim;
   }
@@ -527,6 +547,13 @@ export class Scene {
   /** Screens bigger than the world: more of today's place all around it. */
   private paintSides(ctx: CanvasRenderingContext2D): void {
     if (this.offsetX <= 0 && this.offsetY <= 0) return;
+    if (this.art) {
+      ctx.save();
+      ctx.translate(this.offsetX, this.offsetY);
+      drawWorldSides(ctx, this.art, this.scale, { x: this.offsetX / this.scale, y: Math.max(this.offsetY, this.canvas.height - this.offsetY - WORLD_HEIGHT * this.scale) / this.scale }, this.day.place.ground);
+      ctx.restore();
+      return;
+    }
     const left = -Math.ceil(Math.max(0, this.offsetX) / this.scale) - 1;
     const top = -Math.ceil(Math.max(0, this.offsetY) / this.scale) - 1;
     const cols = WORLD_WIDTH - 2 * left;

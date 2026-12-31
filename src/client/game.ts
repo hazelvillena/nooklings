@@ -8,6 +8,8 @@ import {
   FIELD_RANKS,
   fieldRank,
   generateDay,
+  hasWorlds,
+  hidingSpot,
   getUtcDate,
   nextArrival,
   HIDEOUT_LABELS,
@@ -74,7 +76,8 @@ import {
 } from '../shared/nooklings';
 import { closeGame, dayFinished, openLink, reminder, request, shareText, signInPrompt, solo } from './host';
 import { soloWords } from './solo';
-import { creatureGrid, gridCanvas, lureGrid, silhouette, type Grid } from './pixels';
+import { creatureGrid, gridCanvas, lureGrid, setAnimalParts, silhouette, type Grid } from './pixels';
+import { partsFor } from './worlds';
 import { Scene, type PeekStyle, type RoundMood } from './scene';
 import { atlasSummary, placePicture, renderAtlas } from './atlas';
 import { HomeScene, type Friend, type Keepsake } from './home';
@@ -107,6 +110,9 @@ import { applyTheme } from './design/theme';
  * answer, progress and community state; this file renders it, gathers the
  * player's picks, and choreographs the feedback and reward moments.
  */
+
+// Home and the journal draw every friend you have made, so the game always has the animals.
+setAnimalParts(partsFor);
 
 const $ = query;
 
@@ -602,7 +608,7 @@ function renderTwist(): void {
   note.hidden = false;
   $('#intro-twist-name').textContent = name;
   // A holiday on a twist day: both rules, so the legendary one isn't a surprise.
-  $('#intro-twist-rule').textContent = special ? `${short} And a ${specialPhrase(puzzle.seed) ?? 'holiday nookling'}, always legendary.` : short;
+  $('#intro-twist-rule').textContent = special ? `${short} And ${/^[AEIOU]/.test(specialPhrase(puzzle.seed) ?? '') ? 'an' : 'a'} ${specialPhrase(puzzle.seed) ?? 'holiday nookling'}, always legendary.` : short;
   tip.hidden = !twistTip;
   tip.textContent = twistTip ? `Tip: ${twistTip}` : '';
   if (twist === 'four') {
@@ -2390,9 +2396,9 @@ function renderReward(celebrate: boolean): void {
   els.revealRarity.textContent = RARITY_LABELS[creature.rarity];
   // A field card: three facts with little icons, then the day's note taped on.
   const facts: [FactIcon, string, string][] = [
-    ['found', 'Found in', `${place.name}, ${HIDEOUT_LABELS[hideout].replace(/^an? /, '')}`],
+    ['found', place.world ? 'Found' : 'Found in', place.world ? capitalize(hidingSpot(today)) : `${place.name}, ${HIDEOUT_LABELS[hideout].replace(/^an? /, '')}`],
     ['size', 'Size', `${creature.size} cm`],
-    ['nature', 'Nature', creature.temperament],
+    ['nature', creature.animal ? capitalize(creature.animal) : 'Nature', creature.temperament],
   ];
   els.revealFacts.replaceChildren(
     ...facts.map(([icon, term, value]) =>
@@ -3224,7 +3230,7 @@ function aboutCard(entry: JournalEntry, creature: Creature, place: string): void
     ['Nature', creature.temperament],
     ['Size', `${creature.size} cm`],
   ];
-  facts.unshift(['Kind', kindName(creature)]);
+  facts.unshift(['Kind', creature.animal ? `${kindName(creature)}, ${/^[aeiou]/.test(creature.animal) ? 'an' : 'a'} ${creature.animal}` : kindName(creature)]);
   if (!entry.nickname) facts.splice(1, 0, ['Name', entry.seed === puzzle.seed ? `none yet, picked at ${arrivalLabel()}` : 'none stuck that day']);
   if (entry.gold) facts.push(['Sub goal', 'reached together that day']);
   openDetail({
@@ -3244,11 +3250,11 @@ function openPlace(progress: PlaceProgress, entries: readonly JournalEntry[]): v
   const friends = met.filter((entry) => entry.befriended).map((entry) => entry.nickname ?? generateDay(entry.seed).creature.name);
   const facts: [string, string][] = [
     ['Visits', String(progress.visits)],
-    ['Nooks', `${progress.nooks.length} of ${progress.place.hideouts.length}: ${progress.place.hideouts.filter((nook) => progress.nooks.includes(nook)).map((nook) => NOOK_NAMES[nook]).join(', ') || 'none yet'}`],
+    ...(progress.place.world ? [] : [['Nooks', `${progress.nooks.length} of ${progress.place.hideouts.length}: ${progress.place.hideouts.filter((nook) => progress.nooks.includes(nook)).map((nook) => NOOK_NAMES[nook]).join(', ') || 'none yet'}`] satisfies [string, string]]),
     ['Friends', friends.length ? friends.join(', ') : 'none yet'],
   ];
   openDetail({
-    kicker: progress.explored ? 'EXPLORED' : 'PLACE',
+    kicker: progress.explored && !progress.place.world ? 'EXPLORED' : 'PLACE',
     title: progress.place.name,
     art: placePicture(progress, entries, 2),
     ground: progress.place.ground,
@@ -3319,15 +3325,18 @@ async function loadJournal(): Promise<void> {
     const friends = entries.filter((entry) => entry.befriended).length;
     // Welcome friends bring their places along, so a new atlas isn't empty.
     const placed = [...entries, ...welcomeEntries.filter((entry) => !entries.some((own) => own.seed === entry.seed))];
-    const atlas = atlasSummary(placed);
+    const worldsOpen = hasWorlds(seedDate(puzzle.seed) ?? getUtcDate());
+    const atlas = atlasSummary(placed, worldsOpen);
     els.countPlaces.textContent = `${atlas.visited}/${atlas.total}`;
     els.countNooklings.textContent = friends ? String(friends) : '';
     renderRank(friends);
     renderHome(entries);
     els.atlasIntro.textContent = atlas.visited
-      ? `${atlas.visited} of ${atlas.total} places visited, ${atlas.explored} explored. Find all 3 nooks in a place to turn it into a postcard.`
+      ? worldsOpen
+        ? `${atlas.visited} of ${atlas.total} places visited. Each new day brings another postcard.`
+        : `${atlas.visited} of ${atlas.total} places visited, ${atlas.explored} explored. Find all 3 nooks in a place to turn it into a postcard.`
       : 'Each place you visit gets a postcard here.';
-    renderAtlas(els.atlas, placed, (place) => openPlace(place, placed));
+    renderAtlas(els.atlas, placed, (place) => openPlace(place, placed), worldsOpen);
     renderHomeStats(friends, entries.length - friends);
     const gold = entries.some((entry) => entry.gold);
     els.journalIntro.hidden = entries.length > 0 && !gold;
@@ -3824,7 +3833,7 @@ async function start(): Promise<void> {
     if (!isGuest()) forgetGuest();
     forgetAfterReset(reply.reset, reply.seed);
     today = generateDay(puzzle.seed);
-    const { creature, place, hideout } = today;
+    const { creature, place } = today;
     applyTheme(place, creature);
     placeLabel = seedDate(puzzle.seed) || puzzle.visitor ? place.name : `Practice · ${place.name}`;
     els.placeName.textContent = placeLabel;
@@ -3833,7 +3842,7 @@ async function start(): Promise<void> {
       $('#visitor-label').textContent = `Practice ${puzzle.visitor} of ${VISITORS_PER_DAY} · just for fun`;
       $('#tips').hidden = true;
     }
-    els.scene.setAttribute('aria-label', `A nookling hiding in ${HIDEOUT_LABELS[hideout]}, ${place.name}`);
+    els.scene.setAttribute('aria-label', place.world ? `A nookling hiding ${hidingSpot(today)}` : `A nookling hiding ${hidingSpot(today)}, ${place.name}`);
     scene = new Scene(els.scene, puzzle.seed, today);
     scene.setPeekStyle(PEEK);
     scene.setReveal(game.finished ? 3 : trustLevel(), true);
@@ -3869,7 +3878,7 @@ async function start(): Promise<void> {
         ? `A legendary ${specialPhrase(puzzle.seed) ?? 'nookling'} is hiding!`
         : twist !== 'none'
           ? `${TWISTS[twist].name}: ${TWISTS[twist].short}`
-          : `Something is hiding in ${HIDEOUT_LABELS[hideout]}.`;
+          : `Something is hiding ${hidingSpot(today)}.`;
       setStatus(`${opener} Pick ${slots()} lures.`);
     }
 

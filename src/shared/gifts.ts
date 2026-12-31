@@ -1,4 +1,5 @@
 import { generateDay } from './day';
+import { worldByKey } from './worlds';
 import { createRandom, hashString, pick } from './random';
 
 /**
@@ -126,7 +127,7 @@ export function isGift(value: unknown): value is Gift {
 /** The two gifts a nookling offers: one from its place, one from itself. Same for every player. */
 export function giftChoices(seed: string): [Gift, Gift] {
   const { place } = generateDay(seed);
-  const fromPlace = PLACE_GIFTS[place.name] ?? 'bench';
+  const fromPlace = PLACE_GIFTS[place.name] ?? worldByKey(place.world)?.gift ?? 'bench';
   const random = createRandom(hashString(`gift:${seed}`));
   const keepsake = pick(random, KEEPSAKE_GIFTS.filter((gift) => gift !== fromPlace));
   // The friend's own pick: a keepsake, something to wear, or the stump's next upgrade.

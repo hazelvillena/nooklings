@@ -153,7 +153,7 @@ export const CREATURE_SIZE = 32;
 export type Expression = 'idle' | 'blink' | 'loves' | 'curious' | 'ignores';
 
 /** Where a nookling's parts sit, worked out once from its body and scale. */
-type Frame = {
+export type Frame = {
   cx: number;
   cy: number;
   rx: number;
@@ -163,6 +163,28 @@ type Frame = {
   u: (offset: number) => number;
   k: number;
 };
+
+/**
+ * Extra painters that turn the shared body and face into one animal (an
+ * owl's ear tufts, a frog's raised eyes). They run inside the build, before
+ * the outline, so the parts merge into one creature.
+ */
+export type AnimalParts = {
+  /** Raises the face this many pixels, for eyes that sit on top of the head. */
+  eyeLift?: number;
+  behind?: (grid: Grid, f: Frame, eyeY: number) => void;
+  front?: (grid: Grid, f: Frame, eyeY: number) => void;
+  over?: (grid: Grid, f: Frame, eyeY: number) => void;
+};
+
+/**
+ * Where creatureGrid finds an animal's painters. They are 150 small drawings,
+ * so the feed card only fetches them on a day that needs them (ADR 0049).
+ */
+let animalParts: (world: string | undefined) => AnimalParts = () => ({});
+export function setAnimalParts(lookup: (world: string | undefined) => AnimalParts): void {
+  animalParts = lookup;
+}
 
 /** Relative brightness of a #rrggbb color, 0 (black) to 1 (white). */
 function lightness(hex: string): number {
@@ -567,7 +589,7 @@ function drawPattern(grid: Grid, creature: Creature, f: Frame, eyeY: number, ran
  * read as one hand-drawn creature rather than stacked stickers. Small ones
  * are drawn smaller, standing on the same ground line as everyone else.
  */
-export function creatureGrid(creature: Creature, expression: Expression = 'idle'): Grid {
+export function creatureGrid(creature: Creature, expression: Expression = 'idle', parts: AnimalParts = animalParts(creature.world)): Grid {
   const grid = emptyGrid(CREATURE_SIZE, CREATURE_SIZE);
   const { palette } = creature;
   const random = createRandom(hashString(`${creature.name}:${creature.body}:${creature.crown}`));
@@ -595,9 +617,10 @@ export function creatureGrid(creature: Creature, expression: Expression = 'idle'
   // A wide nookling with a tail steps left a little so the tail stays in frame.
   const cx = 16 - (creature.tail === 'none' ? 0 : Math.max(0, Math.min(4, Math.ceil(16 + rx + 5 - 30))));
   const f: Frame = { cx, cy, rx, ry, top: cy - ry, k, u: (offset) => Math.max(1, Math.round(offset * k)) };
-  const eyeY = Math.round(cy - 1 - k);
+  const eyeY = Math.round(cy - 1 - k) - (parts.eyeLift ?? 0);
 
   drawTail(grid, creature, f);
+  parts.behind?.(grid, f, eyeY);
   drawBackCrown(grid, creature, f);
 
   // Body with a soft highlight and shade, like gouache on a pixel grid.
@@ -614,6 +637,7 @@ export function creatureGrid(creature: Creature, expression: Expression = 'idle'
 
   drawPattern(grid, creature, f, eyeY, random);
   drawFrontCrown(grid, creature, f, eyeY);
+  parts.front?.(grid, f, eyeY);
 
   // Feet: two little nubs under the body. Ghosts float instead.
   if (creature.body !== 'ghost') {
@@ -624,6 +648,7 @@ export function creatureGrid(creature: Creature, expression: Expression = 'idle'
   }
 
   drawFace(grid, creature, expression, f, eyeY);
+  parts.over?.(grid, f, eyeY);
   if (creature.scarf) drawScarf(grid, creature.scarf, cx, cy, rx, ry);
   const drawn = outline(grid);
   // Legendary nooklings carry a few sparkles with them, wherever they go.

@@ -8,6 +8,7 @@
  *   api.ts       request and response shapes
  *   atlas.ts     the places collection (visited places, nooks found)
  *   roster.ts    the cast: fifty hand-designed nooklings
+ *   worlds.ts    the 150 worlds, each with its own animal nookling
  */
 export * from './rules';
 export * from './day';
@@ -18,3 +19,4 @@ export * from './atlas';
 export * from './naming';
 export * from './gifts';
 export * from './roster';
+export * from './worlds';

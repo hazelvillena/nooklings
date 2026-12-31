@@ -132,6 +132,15 @@ Friends earn a field rank: Seedling (1), Forager (3), Tracker (7), Naturalist (1
 Before your first offer, two glowing eyes watch from the hole, on the feed card too. As you get closer it leans out and its colors show.
 
 
+## The 150 worlds
+
+From 2027-01-26 each day is one of **150 worlds** (`src/shared/worlds.ts`, ADR 0049): a kelp forest, the inside of a hive, a rowing boat among lilies, a pumpkin with the lights on. Each has its own picture, hiding spot and animal nookling, from Ollopod the sea otter to Batrick the vampire bat.
+
+- Daily posts walk the list in order. Twelve kinds of world take turns, so neighbours look different, and the round of 145 repeats after about five months. December 24, 25 and 31 borrow the snow globe, igloos and northern lights.
+- Five worlds belong to their day and are always legendary: New Year (January 1), Valentine's (February 14), Easter, midsummer (June 21) and Halloween (October 31).
+- The vote for tomorrow's place offers four worlds from further along the list; the winner brings its own nookling.
+- The cast of fifty keeps every day before that date, and still turns up as visitors, welcome friends and practice rounds.
+
 ## The dish keeps its places
 
 Removing a lure empties only its own spot. After each offer, lures that got a heart stay put in the next dish (marked ♥), so you only move the rest. Tap a spot to take its lure out.

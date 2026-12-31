@@ -909,6 +909,9 @@ function hideoutGrid(hideout: Hideout, place: Place, random: () => number): { bo
   const g = fineGrid(WORLD_WIDTH, WORLD_HEIGHT);
   const leafy: Material = { light: place.hedgeLight, base: place.hedge, shade: place.hedgeShade };
   switch (hideout) {
+    case 'nook':
+      // Part of a world's own picture; there is nothing to build here.
+      return { body: g, rimMaterial: leafy };
     case 'hedge': {
       for (let index = 0; index < 30; index += 1) {
         const x = 28 + random() * (WORLD_WIDTH - 56);
@@ -1151,8 +1154,18 @@ function rimGrid(material: Material, place: Place): Grid {
   return outline(rim, place.outline);
 }
 
+/** One of the 150 worlds before its picture arrives (or if it can't): its color, and the nook. */
+function waitingWorld(place: Place): World {
+  const ground = fineGrid(WORLD_WIDTH, WORLD_HEIGHT);
+  rect(ground, 0, 0, WORLD_WIDTH - 1, WORLD_HEIGHT - 1, place.ground);
+  oval(ground, HOLE.x, HOLE.y, HOLE.rx + 8, HOLE.ry + 7, place.path);
+  paintHole(ground, place);
+  return { ground, rim: rimGrid({ light: place.flowerCenter, base: place.hedgeLight, shade: place.hedge }, place) };
+}
+
 /** Build the static world for a day. Cheap enough to run once per load. */
 export function buildWorld(seed: string, place: Place, hideout: Hideout): World {
+  if (place.world) return waitingWorld(place);
   const random = createRandom(hashString(`world:${seed}`));
   const ground = fineGrid(WORLD_WIDTH, WORLD_HEIGHT);
   paintGround(ground, place, random);
@@ -1194,6 +1207,10 @@ export function buildPostcard(seed: string, place: Place, hideout: Hideout, frie
  */
 export function buildBackdrop(seed: string, place: Place, left: number, top: number, cols: number, rows: number): Grid {
   const grid = fineGrid(cols, rows);
+  if (place.world) {
+    rect(grid, 0, 0, cols - 1, rows - 1, place.ground);
+    return grid;
+  }
   const random = createRandom(hashString(`backdrop:${left}:${top}:${seed}`));
   const inWorld = (wx: number, wy: number): boolean => wx >= 0 && wx < WORLD_WIDTH && wy >= 0 && wy < WORLD_HEIGHT;
   const fl = left * D;
