@@ -7,7 +7,8 @@ const config: CapacitorConfig = {
   webDir: 'www',
   backgroundColor: '#b8de6f',
   plugins: {
-    SplashScreen: { launchAutoHide: false, backgroundColor: '#b8de6f' },
+    // main.ts hides it once the scene is drawn; the timer is only a safety net.
+    SplashScreen: { launchAutoHide: true, launchShowDuration: 5000, backgroundColor: '#b8de6f' },
     SystemBars: { insetsHandling: 'native', initialViewportFitValueHint: 'cover' },
     LocalNotifications: { smallIcon: 'ic_stat_nookling', iconColor: '#46632f' },
   },

@@ -17,3 +17,4 @@ adb exec-out screencap -p > "$out/android-2-game.png"
 adb logcat -d > "$out/android.log"
 adb shell pidof "$app"
 if grep -E "FATAL EXCEPTION|Capacitor/Console.*(Error|Uncaught)" "$out/android.log"; then exit 1; fi
+node test/past-splash.mjs "$out/android-2-game.png"

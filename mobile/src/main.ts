@@ -28,6 +28,14 @@ function goBack(): void {
   else void App.minimizeApp();
 }
 
+/**
+ * Take the opening screen away. iPhones ignore the first ask if it comes while
+ * that screen is still fading in, and never look back, so ask again.
+ */
+function openCurtain(): void {
+  for (const wait of [0, 300, 1000, 2500]) window.setTimeout(() => void SplashScreen.hide(), wait);
+}
+
 async function start(): Promise<void> {
   await localGame.ready;
   const opened = localGame.today().date;
@@ -48,7 +56,7 @@ async function start(): Promise<void> {
     void App.addListener('backButton', goBack);
     void refreshReminders();
     // Let the first frame land, so the splash gives way to a drawn scene.
-    requestAnimationFrame(() => requestAnimationFrame(() => void SplashScreen.hide()));
+    requestAnimationFrame(() => requestAnimationFrame(openCurtain));
   }
 }
 
