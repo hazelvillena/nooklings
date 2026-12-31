@@ -5,11 +5,17 @@ worlds=[('kelp','Kelp forest','Ollopod, a sea otter','Holds hands while it sleep
 N='coral swallows ants fallen lodge iceCave blackBeach web glowworm dunes lavender orchid'.split()
 W.update(zip(N,'82e634250a3bd43420ff96bb937d5553 06c5f44b9a5b9f2efcff73cacc822596 cf2f2e491f91608d3bc60bb1453ffe35 627951e8ba1f2d02071132115a239c1c 2f60fc170ee6645b4e516de290871805 9f4cf8620538f51366adea42bc534daf a8860a979af4b3c124414d75ca43a618 e7e3afe56bb570ca64f6fd90f36281bb fb2f69bcb29df7ff0303e1f52070bdca 491bc3448dd704c060ecf44a059b306c 33ebceabd8997d3922915187bb2a9d85 e1b7a80284abf0db4c33becdd4e36d62'.split()))
 A.update(zip(N,'1c36c6a7df1fac896fcd1d6c82155902 5d8d638e0cde7388ffd964ca8db2343a 9959189e0d6eed8f53841582f24df57d 5dd776bb27afb888c0fe6bd5891bfba5 0eb330e929e2e758c1da53f51ba8377a 1743891245faedd5366391378eaeb3f5 7947fb6910e94c6adf194854523e3e38 c1a225b1b78c59ea4b6ccf6ac4638d79 171cc0172d5f84f2e99a93b81a970345 73741492ccaf075950d26254b1e705ea 6b694c93c92d38284edbdc12c5aa62ea a332394545c0ed8a07f5c670bc3c11cd'.split()))
+BATCHES=json.load(open('batches.json'))
+for batch in BATCHES:
+    for k,w,a in batch['assets']: W[k]=w; A[k]=a
 YEAR=json.load(open('year.json'))
 place={e['name']:e['place'] for e in YEAR}
 tint=['#c4f0ea','#d4e8f8','#f7c8a0','#d4ecb0','#e4c4e4','#cfeaf6','#d8d0ec','#d0f0b8','#b8e4dc','#ffe0a8','#dccff8','#fbcfe6']
 for (k,name,kind,line),bg in zip(json.load(open('a2.json')),tint):
     worlds.append((k,place[name],f"{name}, {'an' if kind[0] in 'aeiou' else 'a'} {kind}",line[0].upper()+line[1:]+'.',bg))
+for batch in BATCHES:
+    for (k,name,kind,line),bg in zip(batch['animals'],batch['tint']):
+        worlds.append((k,place[name],f"{name}, {'an' if kind[0] in 'aeiou' else 'a'} {kind}",line[0].upper()+line[1:]+'.',bg))
 def page(title,w,h,body):
     return f'''<!doctype html>
 <html lang="en">
@@ -68,7 +74,7 @@ def strip(name,title,lead,items,x,y,bg,ink):
 {cells}
 </div>
 </div>''')
-y2=6*824+240
+y2=-(-len(worlds)//4)*824+240
 strip('Places-today','Places in the game today','One meadow layout and five hiding spots, in different colors.',[('meadow','Meadow'),('ruins','Mossy ruins'),('birch','Birch wood'),('crystal','Crystal hollow')],0,y2,'#fbf3dc','#1d1a24')
 drawn={w[1] for w in worlds}
 rbg={'Sea':'#bfe6e2','Sky':'#dcd6f7','Underground':'#e6c9a4','Old forest':'#c3c9ec','Still water':'#f9cfe0','Snow and ice':'#cfe6f5','Fire and stone':'#f7b98a','Tiny world':'#ffdc7a','Caves and crystals':'#dcc4f5','Dry lands':'#f9c9a0','Fields and gardens':'#fbd08a','Jungle':'#c4e8b0','Special days':'#ffffff'}
@@ -89,7 +95,7 @@ add('Year-map','A year of places and nooklings',0,y3,3440,HY,f'''<div style="wid
 <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px">
 {cols}</div>
 </div>''')
-notes={'t1':dict(x=0,y=-300,text='Twenty-four new worlds, each with its own nookling',kind='title1',maxW=3440),'t2':dict(x=0,y=y2-248,text='',kind='title1')}
+notes={'t1':dict(x=0,y=-300,text=f'{len(worlds)} new worlds, each with its own nookling',kind='title1',maxW=3440),'t2':dict(x=0,y=y2-248,text='',kind='title1')}
 del notes['t2']
 json.dump(dict(v=3,createdOnFiles=dict(v=1,at=datetime.datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')),title='Nooklings: a year of worlds',launch=dict(view='canvas'),pages=[],boards=boards,order=order,notes=notes,designSystems=[]),open('project/canvas.json','w'),indent=1)
 assert drawn<=set(e['place'] for e in YEAR), drawn-set(e['place'] for e in YEAR)
