@@ -84,9 +84,10 @@ cols=''
 for n,bg in rbg.items():
     items=[e for e in YEAR if e['realm']==n and e['place'] in drawn]
     extra='grid-column: 1 / -1; ' if n=='Special days' else ''
-    cols+=f'<div style="{extra}background: {bg}; padding: 26px 28px 20px; display: flex; flex-direction: column; gap: 12px">\n<h2 style="margin: 0; {D}; font-weight: 600; font-size: 32px; line-height: 1.1">{n}</h2>\n<ul style="margin: 0; padding: 0; list-style: none">\n{rows(items)}</ul>\n</div>\n'
+    ulx='width: 760px; ' if extra else ''
+    cols+=f'<div style="{extra}background: {bg}; padding: 26px 28px 20px; display: flex; flex-direction: column; gap: 12px">\n<h2 style="margin: 0; {D}; font-weight: 600; font-size: 32px; line-height: 1.1">{n}</h2>\n<ul style="{ulx}margin: 0; padding: 0; list-style: none">\n{rows(items)}</ul>\n</div>\n'
 y3=y2+488+320
-HY=2760
+HY=2600
 add('Year-map','All the places and nooklings',0,y3,3440,HY,f'''<div style="width: 3440px; min-height: {HY}px; box-sizing: border-box; background: #fbf3dc; color: #1d1a24; {B}; padding: 48px; display: flex; flex-direction: column; gap: 36px">
 <div style="display: flex; align-items: baseline; gap: 36px">
 <h1 style="margin: 0; {D}; font-weight: 600; font-size: 60px; line-height: 1.1; white-space: nowrap">All the places and nooklings</h1>
