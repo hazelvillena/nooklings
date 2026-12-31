@@ -1,8 +1,10 @@
-/** Fails if a screenshot is still the opening screen: one flat green and a nookling. */
+/**
+ * Fails if a screenshot is mostly one flat colour: still the opening screen
+ * (green), or something black in front of the game.
+ */
 import { readFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 
-const GREEN = [0xb8, 0xde, 0x6f];
 const file = readFileSync(process.argv[2]);
 const data = [];
 let width = 0;
@@ -23,7 +25,7 @@ for (let at = 8; at < file.length; ) {
 const raw = inflateSync(Buffer.concat(data));
 const line = width * channels;
 let above = new Uint8Array(line);
-let green = 0;
+const colours = new Map();
 for (let y = 0; y < height; y += 1) {
   const filter = raw[y * (line + 1)];
   const row = Uint8Array.from(raw.subarray(y * (line + 1) + 1, (y + 1) * (line + 1)));
@@ -35,12 +37,16 @@ for (let y = 0; y < height; y += 1) {
     const [a, b, c] = [Math.abs(guess - left), Math.abs(guess - up), Math.abs(guess - corner)];
     row[x] += [0, left, up, (left + up) >> 1, a <= b && a <= c ? left : b <= c ? up : corner][filter];
   }
-  for (let x = 0; x < line; x += channels) if (GREEN.every((value, index) => Math.abs(row[x + index] - value) < 8)) green += 1;
+  for (let x = 0; x < line; x += channels) {
+    const colour = (row[x] << 16) | (row[x + 1] << 8) | row[x + 2];
+    colours.set(colour, (colours.get(colour) ?? 0) + 1);
+  }
   above = row;
 }
-const share = green / (width * height);
-console.log(`${Math.round(share * 100)}% of the screen is the opening screen's green.`);
+const [colour, count] = [...colours].sort((one, other) => other[1] - one[1])[0];
+const share = count / (width * height);
+console.log(`${Math.round(share * 100)}% of the screen is #${colour.toString(16).padStart(6, '0')}.`);
 if (share > 0.6) {
-  console.error('Stuck on the opening screen.');
+  console.error('This is not the game: it is stuck on its opening screen, or something covers it.');
   process.exit(1);
 }
