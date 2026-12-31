@@ -1,10 +1,12 @@
 /** Renders the study to PNG files: node tools/worlds/render.mjs <out dir> [world ...] */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { deflateSync, crc32 } from 'node:zlib';
-import { creatureGrid, type Grid } from '../../src/client/pixels';
-import { ANIMALS, draw } from './animals';
+import { creatureGrid, type Expression, type Grid } from '../../src/client/pixels';
+import { ANIMALS } from './animals';
+import { ANIMALS2 } from './animals2';
 import { Paint } from './paint';
 import * as scenes from './scenes';
+import * as scenes2 from './scenes2';
 import { buildWorld } from '../../src/client/world';
 import { generateDay, PLACES } from '../../src/shared/nooklings';
 
@@ -22,10 +24,13 @@ function png(grid: Grid, scale: number): Buffer {
 
 const [out = '/tmp/worlds', ...only] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
+const all = { ...ANIMALS, ...ANIMALS2 };
+const draw = (key: string, expression: Expression = 'idle'): Grid => creatureGrid(all[key]!.creature, expression, all[key]!.parts);
+const build = { ...scenes, ...scenes2 } as unknown as Record<string, () => scenes.World>;
 const compose = (world: scenes.World, key: string): Grid => { const p = new Paint(world.ground.g.map((row) => [...row])); p.stamp(draw(key), 84, 47, 77); p.stamp(world.rim); return p.g; };
-for (const key of Object.keys(ANIMALS)) {
+for (const key of Object.keys(all)) {
   if (only.length && !only.includes(key)) continue;
-  writeFileSync(`${out}/${key}.png`, png(compose((scenes as unknown as Record<string, () => scenes.World>)[key]!(), key), 2));
+  writeFileSync(`${out}/${key}.png`, png(compose(build[key]!(), key), 2));
   writeFileSync(`${out}/a-${key}.png`, png(draw(key), 6));
   writeFileSync(`${out}/b-${key}.png`, png(draw(key, 'loves'), 6));
 }

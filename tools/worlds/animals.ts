@@ -1,18 +1,18 @@
 /** Twelve animal nooklings, one for each world: the game's body and face, plus a few parts each. */
-import { creatureGrid, ellipse, get, set, type AnimalParts, type Expression, type Frame, type Grid } from '../../src/client/pixels';
+import { ellipse, get, set, type AnimalParts, type Frame, type Grid } from '../../src/client/pixels';
 import type { Creature } from '../../src/shared/nooklings';
 
 export type Animal = { name: string; kind: string; nature: string; creature: Creature; parts: AnimalParts };
-const pal = (light: string, base: string, shade: string, accent: string): Creature['palette'] => ({ light, base, shade, accent });
+export const pal = (light: string, base: string, shade: string, accent: string): Creature['palette'] => ({ light, base, shade, accent });
 const INK = '#1d1a24';
-const base = (name: string, over: Partial<Creature>): Creature => ({ body: 'round', crown: 'none', pattern: 'plain', eyes: 'button', mouth: 'smile', features: [], tail: 'none', palette: pal('#fff', '#ccc', '#999', '#f00'), plumpness: 0.5, scale: 1, name, temperament: '', rarity: 'common', size: 12, ...over });
-const both = (draw: (side: 1 | -1) => void): void => { draw(-1); draw(1); };
+export const base = (name: string, over: Partial<Creature>): Creature => ({ body: 'round', crown: 'none', pattern: 'plain', eyes: 'button', mouth: 'smile', features: [], tail: 'none', palette: pal('#fff', '#ccc', '#999', '#f00'), plumpness: 0.5, scale: 1, name, temperament: '', rarity: 'common', size: 12, ...over });
+export const both = (draw: (side: 1 | -1) => void): void => { draw(-1); draw(1); };
 /** Paint only where the body already is. */
-const on = (g: Grid, cx: number, cy: number, rx: number, ry: number, c: string): void => {
+export const on = (g: Grid, cx: number, cy: number, rx: number, ry: number, c: string): void => {
   for (let y = Math.floor(cy - ry); y <= cy + ry; y += 1) for (let x = Math.floor(cx - rx); x <= cx + rx; x += 1) if (((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2 <= 1 && get(g, x, y)) set(g, x, y, c);
 };
-const px = (g: Grid, list: readonly (readonly [number, number])[], c: string): void => list.forEach(([x, y]) => set(g, Math.round(x), Math.round(y), c));
-const line = (g: Grid, f: Frame, ys: readonly number[], c: string): void => { for (const y of ys) for (let x = 0; x < 32; x += 1) if (get(g, x, Math.round(f.cy + y))) set(g, x, Math.round(f.cy + y), c); };
+export const px = (g: Grid, list: readonly (readonly [number, number])[], c: string): void => list.forEach(([x, y]) => set(g, Math.round(x), Math.round(y), c));
+export const line = (g: Grid, f: Frame, ys: readonly number[], c: string): void => { for (const y of ys) for (let x = 0; x < 32; x += 1) if (get(g, x, Math.round(f.cy + y))) set(g, x, Math.round(f.cy + y), c); };
 
 export const ANIMALS: Record<string, Animal> = {
   kelp: { name: 'Ollopod', kind: 'sea otter', nature: 'holds hands while it sleeps', creature: base('Ollopod', { body: 'pear', features: ['whiskers', 'nose'], mouth: 'cat', palette: pal('#b98a68', '#8a5a40', '#5c3828', '#fff0d8') }), parts: {
@@ -58,4 +58,3 @@ export const ANIMALS: Record<string, Animal> = {
     front: (g, f, e) => { both((s) => { on(g, f.cx + s * 6 + 0.5, e + 2, 3, 2.6, '#fff4e4'); on(g, f.cx + s * 3.4 + 0.5, e - 3, 1.8, 1.2, '#fff4e4'); px(g, [[f.cx + s * 5 + (s > 0 ? 0 : 1), e + 3], [f.cx + s * 5 + (s > 0 ? 0 : 1), e + 4]], '#8a3424'); }); on(g, f.cx + 0.5, e + 3, 2.8, 2.2, '#fff4e4'); on(g, f.cx + 0.5, f.cy + 6, 5.4, 2.8, '#4a2024'); } } },
 };
 
-export const draw = (key: string, expression: Expression = 'idle'): Grid => { const a = ANIMALS[key] as Animal; return creatureGrid(a.creature, expression, a.parts); };

@@ -8,12 +8,12 @@ import type { Grid } from '../../src/client/pixels';
 import { H, mix, Paint, rng, W, wavy } from './paint';
 
 export type World = { ground: Paint; rim: Grid };
-type Tones = readonly [light: string, base: string, shade: string];
+export type Tones = readonly [light: string, base: string, shade: string];
 const CREAM = '#fffaf0';
-type Pt = readonly [number, number];
+export type Pt = readonly [number, number];
 
 /** The dark opening, and the lip that covers the nookling's feet. */
-function nook(p: Paint, [light, base, shade]: Tones, dark: string, ink: string, lip = 4.2, smooth = false): Grid {
+export function nook(p: Paint, [light, base, shade]: Tones, dark: string, ink: string, lip = 4.2, smooth = false): Grid {
   p.oval(HOLE.x, HOLE.y, HOLE.rx + 1, HOLE.ry + 1, ink);
   p.oval(HOLE.x, HOLE.y, HOLE.rx, HOLE.ry, shade);
   p.oval(HOLE.x, HOLE.y + 1, HOLE.rx - 1.5, HOLE.ry - 1.5, dark);
@@ -37,7 +37,7 @@ function nook(p: Paint, [light, base, shade]: Tones, dark: string, ink: string, 
   return rim.g;
 }
 
-function star(p: Paint, x: number, y: number, c: string, big = false): void {
+export function star(p: Paint, x: number, y: number, c: string, big = false): void {
   p.dot(x, y, c);
   if (big) for (const [dx, dy] of [[0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]] as const) p.dot(x + dx, y + dy, mix(c, '#6a70b8', 0.35));
 }
