@@ -2,7 +2,7 @@
 
 Devvit Web app: a plain TypeScript client in Reddit's iframe and a Hono server in Devvit's serverless runtime, with Redis for state. No game engine, no image files: all art is drawn in code.
 
-The iPhone and Android app in `mobile/` is this same client with an offline engine in place of the server ([ADR 0049](adr/0049-a-standalone-app-from-the-same-game.md)).
+The iPhone and Android app in `mobile/` is this same client with an offline engine in place of the server ([ADR 0050](adr/0050-a-standalone-app-from-the-same-game.md)).
 
 ## Code map
 

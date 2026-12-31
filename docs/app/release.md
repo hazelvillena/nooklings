@@ -1,6 +1,6 @@
 # Running and releasing the app
 
-The iPhone and Android app lives in [`mobile/`](../../mobile/). It is the same game as on Reddit with a small offline engine in place of the server ([ADR 0049](../adr/0049-a-standalone-app-from-the-same-game.md)).
+The iPhone and Android app lives in [`mobile/`](../../mobile/). It is the same game as on Reddit with a small offline engine in place of the server ([ADR 0050](../adr/0050-a-standalone-app-from-the-same-game.md)).
 
 ## Everyday commands
 

@@ -3,7 +3,7 @@ import { exitExpandedMode, navigateTo, showLoginPrompt } from '@devvit/web/clien
 /**
  * Where the game is running, and everything it needs from there. This is the
  * Reddit side. The iPhone and Android app swaps this one file for
- * mobile/src/host.ts at build time (ADR 0049), so the game itself stays the
+ * mobile/src/host.ts at build time (ADR 0050), so the game itself stays the
  * same code in both.
  */
 

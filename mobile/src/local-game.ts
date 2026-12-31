@@ -48,7 +48,7 @@ import { welcomeFor } from '../../src/shared/welcome';
  * keeps everything in one save. No network, no account.
  *
  * The answer key is the app's own, not Reddit's: anyone can unpack an app, so
- * nothing in here may tell what today's nookling wants on Reddit (ADR 0049).
+ * nothing in here may tell what today's nookling wants on Reddit (ADR 0050).
  */
 const APP_ANSWER_KEY = 'nooklings-on-your-phone';
 

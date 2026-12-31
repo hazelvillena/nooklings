@@ -1,4 +1,4 @@
-# 0049. A standalone app from the same game
+# 0050. A standalone app from the same game
 
 - Status: Accepted
 - Date: 2026-12-31
