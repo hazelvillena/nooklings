@@ -14,6 +14,7 @@ import { ANIMALS9 } from './animals9';
 import { ANIMALS10 } from './animals10';
 import { ANIMALS11 } from './animals11';
 import { ANIMALS12 } from './animals12';
+import { ANIMALS13 } from './animals13';
 import { Paint } from './paint';
 import * as scenes from './scenes';
 import * as scenes2 from './scenes2';
@@ -27,6 +28,7 @@ import * as scenes9 from './scenes9';
 import * as scenes10 from './scenes10';
 import * as scenes11 from './scenes11';
 import * as scenes12 from './scenes12';
+import * as scenes13 from './scenes13';
 import { buildWorld } from '../../src/client/world';
 import { generateDay, PLACES } from '../../src/shared/nooklings';
 
@@ -44,9 +46,9 @@ function png(grid: Grid, scale: number): Buffer {
 
 const [out = '/tmp/worlds', ...only] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
-const all = { ...ANIMALS, ...ANIMALS2, ...ANIMALS3, ...ANIMALS4, ...ANIMALS5, ...ANIMALS6, ...ANIMALS7, ...ANIMALS8, ...ANIMALS9, ...ANIMALS10, ...ANIMALS11, ...ANIMALS12 };
+const all = { ...ANIMALS, ...ANIMALS2, ...ANIMALS3, ...ANIMALS4, ...ANIMALS5, ...ANIMALS6, ...ANIMALS7, ...ANIMALS8, ...ANIMALS9, ...ANIMALS10, ...ANIMALS11, ...ANIMALS12, ...ANIMALS13 };
 const draw = (key: string, expression: Expression = 'idle'): Grid => creatureGrid(all[key]!.creature, expression, all[key]!.parts);
-const build = { ...scenes, ...scenes2, ...scenes3, ...scenes4, ...scenes5, ...scenes6, ...scenes7, ...scenes8, ...scenes9, ...scenes10, ...scenes11, ...scenes12 } as unknown as Record<string, () => scenes.World>;
+const build = { ...scenes, ...scenes2, ...scenes3, ...scenes4, ...scenes5, ...scenes6, ...scenes7, ...scenes8, ...scenes9, ...scenes10, ...scenes11, ...scenes12, ...scenes13 } as unknown as Record<string, () => scenes.World>;
 const compose = (world: scenes.World, key: string): Grid => { const p = new Paint(world.ground.g.map((row) => [...row])); p.stamp(draw(key), 84, 47, 77); p.stamp(world.rim); return p.g; };
 for (const key of Object.keys(all)) {
   if (only.length && !only.includes(key)) continue;

@@ -370,7 +370,7 @@ Fern tree valley, bird of paradise, Paradiso`,
 Heart garden, lovebird, Lovelyn
 Painted egg meadow, bilby, Easterby
 Midsummer bonfire, glow moth, Solstina
-Lantern pumpkin night, vampire bat, Boobert`,
+Lantern pumpkin night, vampire bat, Batrick`,
 };
 
 export const YEAR: readonly Entry[] = Object.entries(LISTS).flatMap(([realm, list]) => list.split('\n').map((row) => {
