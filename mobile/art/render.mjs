@@ -10,6 +10,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { crc32, deflateSync } from 'node:zlib';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -24,13 +25,49 @@ await page.setContent(`<style>@font-face{font-family:'Pixelify Sans';src:url(dat
 await page.evaluate(() => document.fonts.ready);
 await page.addScriptTag({ path: `${root}/dist-test/art.js` });
 
-const save = (path, url) => {
+/** The same picture as a PNG with no transparency channel: a browser always adds one, and the App Store refuses it. */
+const solid = async (url) => {
+  const [width, height, pixels] = await page.evaluate(async (source) => {
+    const image = new Image();
+    image.src = source;
+    await image.decode();
+    const canvas = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height });
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(image, 0, 0);
+    const reader = new FileReader();
+    const read = new Promise((done) => { reader.onload = done; });
+    reader.readAsDataURL(new Blob([ctx.getImageData(0, 0, image.width, image.height).data]));
+    await read;
+    return [image.width, image.height, reader.result.split(',')[1]];
+  }, url);
+  const from = Buffer.from(pixels, 'base64');
+  const line = width * 3 + 1;
+  const rows = Buffer.alloc(line * height);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) from.copy(rows, y * line + 1 + x * 3, (y * width + x) * 4, (y * width + x) * 4 + 3);
+  }
+  const chunk = (type, data) => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const size = Buffer.alloc(4);
+    const check = Buffer.alloc(4);
+    size.writeUInt32BE(data.length);
+    check.writeUInt32BE(crc32(body));
+    return Buffer.concat([size, body, check]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.set([8, 2, 0, 0, 0], 8);
+  return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', header), chunk('IDAT', deflateSync(rows, { level: 9 })), chunk('IEND', Buffer.alloc(0))]);
+};
+const save = async (path, url) => {
   mkdirSync(dirname(`${root}/${path}`), { recursive: true });
-  writeFileSync(`${root}/${path}`, Buffer.from(url.split(',')[1], 'base64'));
+  // Only Android's icon layers need to be see-through.
+  writeFileSync(`${root}/${path}`, path.startsWith('android/') ? Buffer.from(url.split(',')[1], 'base64') : await solid(url));
 };
 const paint = async (picture, files) => {
   const urls = await page.evaluate(([name, sizes]) => window.paint(name, sizes), [picture, files.map(([size]) => size)]);
-  files.forEach(([, path], index) => save(path, urls[index]));
+  for (const [index, [, path]] of files.entries()) await save(path, urls[index]);
 };
 const res = 'android/app/src/main/res';
 const DENSITIES = Object.entries({ mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 });
@@ -60,7 +97,7 @@ if (process.argv.includes('shots')) {
     const source = `data:image/png;base64,${readFileSync(`${from}/${file}`, 'base64')}`;
     for (const [store, width, height] of [['iphone', 1179, 2556], ['play', 1080, 1920]]) {
       const url = await page.evaluate((args) => window.shot(...args), [source, title, ground, width, height]);
-      save(`store/${store}-${index + 1}.png`, url);
+      await save(`store/${store}-${index + 1}.png`, url);
     }
   }
 }

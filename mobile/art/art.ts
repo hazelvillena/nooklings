@@ -16,12 +16,11 @@ const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
 type Ctx = CanvasRenderingContext2D;
 
-/** `solid` leaves out the transparency channel, which the App Store refuses. */
-function canvas(width: number, height = width, solid = false): [HTMLCanvasElement, Ctx] {
+function canvas(width: number, height = width): [HTMLCanvasElement, Ctx] {
   const element = document.createElement('canvas');
   element.width = width;
   element.height = height;
-  const ctx = element.getContext('2d', { alpha: !solid });
+  const ctx = element.getContext('2d');
   if (!ctx) throw new Error('No canvas');
   ctx.imageSmoothingEnabled = false;
   return [element, ctx];
@@ -92,7 +91,7 @@ function heart(ctx: Ctx, x: number, y: number, scale: number): void {
 
 /** The square icon, no transparency: the App Store cuts its own corners. */
 function icon(): HTMLCanvasElement {
-  const [element, ctx] = canvas(1024, 1024, true);
+  const [element, ctx] = canvas(1024);
   dusk(ctx, 1024, 1024, 32, 0.6);
   stand(ctx, friend(), 512, 880, 36);
   heart(ctx, 128, 288, 20);
@@ -133,7 +132,7 @@ function silhouette(size: number, scale: number, color: string): HTMLCanvasEleme
 
 /** Opening screen: the friend alone on the Home's grass, small enough for any crop. */
 function splash(): HTMLCanvasElement {
-  const [element, ctx] = canvas(2732, 2732, true);
+  const [element, ctx] = canvas(2732);
   ctx.fillStyle = GROUND;
   ctx.fillRect(0, 0, 2732, 2732);
   stand(ctx, friend(), 1366, 1530, 22);
@@ -159,7 +158,7 @@ function words(ctx: Ctx, text: string, x: number, y: number, size: number, color
 
 /** Play's wide banner. */
 function feature(): HTMLCanvasElement {
-  const [element, ctx] = canvas(1024, 500, true);
+  const [element, ctx] = canvas(1024, 500);
   dusk(ctx, 1024, 500, 10, 0.62);
   stand(ctx, friend('cast:Grizzle'), 590, 425, 9);
   stand(ctx, friend(), 752, 455, 10);
@@ -177,7 +176,7 @@ async function shot(source: string, title: string, ground: string, width: number
   const image = new Image();
   image.src = source;
   await image.decode();
-  const [element, ctx] = canvas(width, height, true);
+  const [element, ctx] = canvas(width, height);
   ctx.imageSmoothingEnabled = true;
   ctx.fillStyle = ground;
   ctx.fillRect(0, 0, width, height);
@@ -202,8 +201,6 @@ const PICTURES = { icon, iconBackground, iconForeground, splash, splashIcon, fea
 
 export type Picture = keyof typeof PICTURES;
 
-const SOLID: Picture[] = ['icon', 'splash', 'feature'];
-
 declare global {
   interface Window {
     paint: (picture: Picture, sizes: number[]) => string[];
@@ -215,7 +212,7 @@ window.paint = (picture, sizes) => {
   const drawn = PICTURES[picture]();
   return sizes.map((width) => {
     if (width === drawn.width) return drawn.toDataURL('image/png');
-    const [element, ctx] = canvas(width, Math.round((drawn.height * width) / drawn.width), SOLID.includes(picture));
+    const [element, ctx] = canvas(width, Math.round((drawn.height * width) / drawn.width));
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(drawn, 0, 0, element.width, element.height);
